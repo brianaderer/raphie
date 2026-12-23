@@ -58,6 +58,8 @@ a name and password, since that is how a database is reached.
 - `src/cli/test-endpoint.ts` checks a URL it is given with `hasCredentials`.
 - `src/cli/test-model.ts` reads the key, the OpenAI address and the provider's limits.
 - `src/database/open-database.ts` takes `DatabaseSettings`.
+- [The agent](agent.md) imports the `ConfidenceLines` type, which `buildEmailPrompt` and
+  `treatmentOf` are given.
 - `src/cli/command.ts`, [the request log](logger.md), [the requester](requester.md) and
   [model requests](model.md) import its types; the log also uses the `LogLevel` enum.
 

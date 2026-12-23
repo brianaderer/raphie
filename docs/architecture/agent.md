@@ -8,6 +8,11 @@ Runs the model pipeline as a LangGraph graph. Today the graph is a stub with one
 the model to say hello; it stands where the real pipeline will stand, so the path from the
 command to the model and the database is exercised before any real step exists.
 
+Beside it are the parts the email graph will be built from, built and tested but not yet called
+by any graph or command: the email graph's state, the prompt built from that state in named
+segments, the treatment of the helper's confidence, the tool module's stub, and the greeting and
+sign-off the program puts round the model's body.
+
 ## Public interface
 
 | Name | File | What it does |
@@ -15,6 +20,12 @@ command to the model and the database is exercised before any real step exists.
 | `runHello(run, parts)` | `src/agent/hello.ts` | Records the run under `run.runKey` as started, runs the graph on `run.request`, stores each model call under the step `hello`, marks the run succeeded or failed, and answers with the text, the provider, the model and the number of attempts. A failure is the handler's own error, after the run has been marked failed. |
 | `HandlerChatModel` | `src/agent/handler-chat-model.ts` | A chat model to LangChain's interface that hands each call to the model request handler. System messages become the instructions, human messages the input. |
 | `UnsupportedConversationError` | `src/agent/handler-chat-model.ts` | Thrown, before anything is sent, for a conversation the handler's request cannot carry (an answer from the model among the messages, or no human message). |
+| `EmailState`, `EmailInputs`, `Tone`, `CompanyHints`, `HelperAnswer`, `RejectedDraft`, `DraftIssue` | `src/agent/email-state.ts` | The email graph's state: what the person typed, the helper's answer or that it failed and why, and the rejected drafts, oldest first, each with its number, its text and its issues. |
+| `buildEmailPrompt(state, lines)` | `src/agent/prompt/email-prompt.ts` | The email prompt for the state, as a `ModelRequest`: the fixed segments as its instructions, the varying ones as its input, in the order set by the caching decisions below. `lines` are the confidence lines from the settings. |
+| `identitySegment`, `voiceSegment`, `backgroundSegment`, `instructionSegment`, `toneSegment`, `companyInfoSegment(state, lines)`, `turnHistorySegment`, `alertSegment` | `src/agent/prompt/<segment>.ts` | One segment each, from the state alone. An empty string means the segment is left out. |
+| `treatmentOf(confidence, lines)`, `HintTreatment`, `HINTS_GIVEN` | `src/agent/confidence.ts` | Turns the helper's confidence into one of three treatments, and says which hints each gives the model. The reasoning for the lines is at the head of the file. |
+| `AgentTool`, `ToolArgument`, `AVAILABLE_TOOLS`, `toolsSegment(tools)` | `src/agent/tools/tools.ts` | The tool module's stub: a tool's definition, the list of tools (empty), and the `tools` segment built from a list. |
+| `withSalutation(body, inputs)`, `SalutationInBodyError` | `src/agent/salutation.ts` | The email as a person sees it: the greeting, the body and the sign-off. A body that already opens with a greeting or closes with a sign-off is refused. |
 | `storeModelCall(recorder, where, call)` | `src/agent/call-record.ts` | Stores every attempt of a finished model call under a run and a step: exactly what was sent, the whole response, and when it was sent and answered. |
 
 ## How it works
@@ -30,6 +41,71 @@ of a provider's package outside `src/model/providers/` ([model.md](model.md)).
 gives it one that stores the finished call with `storeModelCall`, so the call is in the database,
 whole, before the step goes on, and a failure to store it fails the step.
 
+**The prompt's segments.** Each segment is one file under `src/agent/prompt/`, a function from
+the email graph's state to its text. Fixed texts and layouts live under `src/agent/prompts/`, so
+the prompt can be read without reading code. A fixed segment's file is sent as written. A
+`*.layout.md` file is filled with the state's values by `fillLayout` (`src/agent/prompt/layout.ts`,
+the one place the `mustache` package is used, on single braces): `{name}` is a value, a block
+between `{#name}` and `{/name}` is sent once per item of a list, once for a value that is
+present, and not at all otherwise; values are sent unescaped and never read as layout, so a
+draft holding braces reaches the model unchanged; the layout's opening HTML comment is not sent.
+`readPromptText` finds the folder beside its own, so it reads `src/agent/prompts/` from the
+source and `dist/agent/prompts/` from the compiled copy, into which `npm run build` copies every
+file under `src/` that is not TypeScript (`scripts/copy-non-typescript-files.js`).
+
+**The helper's confidence.** `companyInfoSegment` asks `treatmentOf` for the treatment and sends
+one of the layout's three blocks: every hint as fact at or above the upper line, only the
+industry and the kind of company as likely from the lower line up to the upper, and nothing else
+known below the lower line, for a confidence that is missing, not a number, below 0 or above 1,
+or when the helper failed. Hints are written in plain words (`src/agent/prompt/hint-words.ts`):
+underscores become spaces, a few codes have their own spelling, true or false is yes or no, and a
+list is joined by commas. A hint the helper did not return, returned as unknown, or returned as
+an empty list is left out with its label; a treatment left with no hint to give is sent as
+nothing else known. The strategy is in `README.md`, "How the tool handles confidence".
+
+**A rejected draft.** `turnHistorySegment` sends every draft in the state, whole and as streamed,
+oldest first, with the issues of each but the latest. `alertSegment` sends the latest draft's
+number and every one of its issues. Both are empty before the first draft. Every draft in the
+state is taken to be one the guards rejected, since the prompt is built only before a draft is
+written.
+
+**Caching.** The decisions below are written, with their reasons, at the head of
+`src/agent/prompt/email-prompt.ts`, and each is held by a test in
+`tests/agent/prompt/order.test.ts`. A provider reuses its work on the opening of a prompt it has
+seen before, and charges less for that part, but only for an opening that is byte for byte the
+same; so each decision keeps the opening the same for as long as possible.
+
+1. The segments are sent in the order of how often they change: `identity`, `voice`,
+   `background`, `instruction`, `tools`, then `tone`, `company_info`, `turn_history`, `alert`.
+   The first five never change between runs; the rest change more often the later they come.
+2. The first five are the request's instructions and the last four its input, the split the
+   request handler already makes, with the instructions sent first.
+3. `tone` is the first thing that varies. With two values, there are two openings in use, and
+   every run of a tone shares its opening up to the company's details.
+4. `turn_history` only grows, and `alert` comes last. A rewrite follows the previous request
+   within seconds and matches it up to the history; `alert` is replaced on every rewrite, so
+   nothing after it is lost. A third draft's request matches the second's to the end of the
+   first draft's text.
+5. Nothing that varies is written into a fixed segment: no name, date, run key or hint.
+6. Segments are joined the same way every time: each trimmed, joined by one blank line, in the
+   same order; an empty segment is left out and leaves no blank line.
+
+One cache key per kind of request, and reading the count of cached input tokens from each
+response, belong to the request handler and its providers ([model.md](model.md)), not to this
+module.
+
+**The tool module.** `src/agent/tools/tools.ts` defines a tool as a name, a description, its
+arguments (each a name, a description, a kind and whether it must be given) and the code that
+runs it; the definitions are not tied to one provider. `AVAILABLE_TOOLS` is empty, so the `tools`
+segment is empty and left out. Nothing calls a tool's `run`.
+
+**The greeting and the sign-off.** The model writes the body only. `withSalutation` puts "Hi",
+the first word of the recipient's name and a comma on the first line, then a blank line, the
+body trimmed of the space around it, a blank line, and the sign-off: "Best," for the direct tone
+and "Warm regards," for the warm one, then "Raphie". It refuses a body whose first line, or whose
+last or second-to-last line, ends with a comma, or whose last line is the sender's name: the
+shapes a greeting and a sign-off take.
+
 **The graph.** `StateGraph` over a state of two fields, the request and the answer, with one node,
 `hello`, between `START` and `END`. It is built for each run and has no checkpointer yet
 (`plans/11-checkpointer.md`).
@@ -38,15 +114,22 @@ whole, before the step goes on, and a failure to store it fails the step.
 
 - `@langchain/langgraph` for the graph, `@langchain/core` for messages and the chat model
   interface; both are imported only in `src/agent/`.
+- `mustache`, to fill the layouts; imported only in `src/agent/prompt/layout.ts`.
+- [Configuration](config.md): the `ConfidenceLines` type. [Model requests](model.md): the
+  `ModelRequest` type the prompt is returned as.
 - [Model requests](model.md): the handler. [The database](database.md): `RunRecorder`.
   [Events](events.md): the listener's type.
 
 ## Used by
 
 - [The command line](cli.md): `src/cli/test-model.ts` runs `runHello` and prints its answer.
-- `tests/agent/`.
+- `tests/agent/`. The prompt, the confidence treatment, the tool module and the salutation are
+  used by nothing else yet; the email graph is to use them (`plans/10-agent.md`, rollout 5).
 
 ## Configuration and data
 
-It reads no settings. What it writes goes through `RunRecorder` into `pipeline_runs` and
+It reads no settings itself. `buildEmailPrompt` is given the confidence lines, which
+`readSettings` reads from `HELPER_CONFIDENCE_HIGH` and `HELPER_CONFIDENCE_LOW` (0.7 and 0.4 by
+default). It reads the files under `src/agent/prompts/` once, when each segment's module is
+loaded. What it writes goes through `RunRecorder` into `pipeline_runs` and
 `api_responses`.

@@ -89,4 +89,6 @@ person the path. When the stand-in is answering, `test-endpoint` says so before 
 ## Configuration and data
 
 It holds none. `scripts/build-if-stale.js` runs before `npm start` and compiles when `dist/cli.js`
-is missing or older than the newest file in `src/`.
+is missing or older than the newest file in `src/`. `npm run build` compiles, then runs
+`scripts/copy-non-typescript-files.js`, which copies every file under `src/` that is not
+TypeScript (the prompt texts) to the same place under `dist/`.

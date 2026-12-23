@@ -216,6 +216,27 @@ exporting a function from the state to that segment's text, and one file that or
 returns the instructions and the input. The fixed segments' texts are files of their own
 under `src/agent/prompts/`, so a prompt can be read and reviewed without reading code.
 
+As built: `buildEmailPrompt(state, lines)` in `src/agent/prompt/email-prompt.ts`, and
+`companyInfoSegment(state, lines)`, take the two confidence lines from the settings beside the
+state; every other segment takes the state alone. The layouts are filled with the `mustache`
+package, on single braces, behind `src/agent/prompt/layout.ts` *(package proposed)*. Two layouts
+gained section markers and no sent wording: each hint's line in `company-info.layout.md` sits in
+a block of its own, so a hint that is missing drops with its label, and `turn-history.layout.md`
+has a findings block, so its heading is sent once per draft and its line once per issue. A hint
+returned as unknown is left out as one not returned, and a treatment left with no hint to give
+is sent as nothing else known *(proposed)*. The state's drafts carry their issues, not the
+guards' verdicts; a draft in the state is one the guards rejected. `npm run build` copies every
+non-TypeScript file under `src/` into `dist/`, so the compiled copy reads its texts beside
+itself.
+
+**The salutation** (`src/agent/salutation.ts`), as built: `withSalutation(body, inputs)` gives
+the greeting line, a blank line, the body trimmed of the space around it, a blank line, and the
+two lines of the sign-off, as the brief's examples are laid out. A body whose first line, or
+whose last or second-to-last line, ends with a comma, or whose last line is "Raphie", is refused
+with `SalutationInBodyError` *(proposed: recognised by the shape of a salutation line, not by
+its words)*. Whether the email graph turns that refusal into an issue the model is asked to fix
+is for the graph's build.
+
 **The guards** (`plans/12-guards.md`) are a step: they take the write step's stream and
 report. What follows a rejection is decided here: the state is checkpointed, and while fewer
 than three drafts have been written the graph returns to the prompt step. The number is an
@@ -228,7 +249,9 @@ draft is rejected the run fails and no email is output.
   that runs it;
 - the module holds the list of tools, and builds the `tools` segment from it: which tools are
   available and each one's definition;
-- the list is empty, so the segment is empty and is left out of the prompt;
+- the list is empty, so the segment is empty and is left out of the prompt; its layout is
+  `src/agent/prompts/tools.layout.md`, whose one sentence of its own is a placeholder until a
+  first tool is added *(proposed)*;
 - the definitions are our own and not tied to one provider's wire format; running a tool the
   model asks for is not built. When it is, a tool's result answers its call (`AGENTS.md`,
   rule 9).
@@ -361,6 +384,19 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Rollout stages 3 and 4 built, with the salutation, on branch `build/agent-prompt`:
+  the email graph's state (`src/agent/email-state.ts`); one file per segment and the ordering
+  file under `src/agent/prompt/`, with the caching decisions at the head of
+  `src/agent/prompt/email-prompt.ts` and in `docs/architecture/agent.md`; the confidence
+  treatment in `src/agent/confidence.ts`, its lines the settings `HELPER_CONFIDENCE_HIGH` and
+  `HELPER_CONFIDENCE_LOW` (94da675); the tool module's stub in `src/agent/tools/tools.ts`
+  (87569f0); the order (46ff79c); the salutation in `src/agent/salutation.ts` (7ca239d); the
+  build copying the prompt texts into `dist/` (70533c8). The linter no longer formats
+  `src/agent/prompts/` (768beca), since those texts are sent as written. Departures, written
+  into the edge contracts above: the confidence lines are passed beside the state; the layouts'
+  section markers; unknown hints left out; the drafts carry issues, not verdicts; the tools
+  layout's placeholder sentence; the salutation's blank lines and its refusal by shape. Nothing
+  calls these yet; no model was asked.
 - 2026-12-23: The strategy for confidence written into `README.md`, and the push chain and
   the prompt-review skill told to keep it up to date. One real call was made with the
   drafted prompt through `test-model`, for the brief's first example with the direct tone; the

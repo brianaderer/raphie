@@ -1,10 +1,10 @@
-import { type Condition, issueOf, verdictOf } from "../condition.ts";
+import { issueOf, verdictOf, type WholeEmailCondition } from "../condition.ts";
 import { sentencesOf } from "../sentences.ts";
 
 const MOST_EXCLAMATION_MARKS = 1;
 const EXCLAMATION_MARK = "!";
 
-export const oneExclamationMark: Condition = {
+export const oneExclamationMark: WholeEmailCondition = {
   name: "one exclamation mark at most",
   rule: "No more than one exclamation mark in the entire email",
   async check(email) {

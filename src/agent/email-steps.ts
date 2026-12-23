@@ -1,5 +1,6 @@
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { EventName, type GuardsIssue } from "../events/events.ts";
+import { scoreAlignment } from "../guards/alignment.ts";
 import type { Guards } from "../guards/guards.ts";
 import {
   type CompanyHints,
@@ -12,13 +13,15 @@ import { treatmentOf } from "./confidence.ts";
 import { isKept, type KeptStream, replayOf, textOf } from "./draft-stream.ts";
 import { asModelFailure } from "./email-errors.ts";
 import type { EmailGraphState, EmailParts } from "./email-graph.ts";
-import type { DraftIssue, EmailState, HelperAnswer } from "./email-state.ts";
+import { type DraftIssue, type EmailState, type HelperAnswer, Tone } from "./email-state.ts";
 import { HandlerChatModel } from "./handler-chat-model.ts";
+import { companyInfoSegment } from "./prompt/company-info.ts";
 import { buildEmailPrompt } from "./prompt/email-prompt.ts";
+import { toneText } from "./prompt/tone.ts";
 import { salutationFrame, withSalutation } from "./salutation.ts";
 
 /**
- * The email graph's four steps (plans/10-agent.md, Edge contracts, The steps). Each is one
+ * The email graph's steps (plans/10-agent.md, Edge contracts, The steps). Each is one
  * function from the state to an addition to the state.
  */
 
@@ -34,8 +37,6 @@ export interface WrittenDraft {
   number: number;
   /** As the model streamed it, without a greeting or a sign-off. */
   body: string;
-  /** The body with the greeting and the sign-off the program adds. */
-  email: string;
   stream: KeptStream;
   provider: string;
   model: string;
@@ -43,6 +44,8 @@ export interface WrittenDraft {
 
 export interface PassedDraft {
   number: number;
+  /** The body with the greeting and the sign-off the program adds. */
+  email: string;
 }
 
 type StateUpdate = Partial<EmailGraphState>;
@@ -53,6 +56,7 @@ export enum EmailStep {
   Prompt = "prompt",
   Write = "write",
   Guards = "guards",
+  Alignment = "alignment",
   /** The run ends failed: every draft allowed was rejected. */
   Rejected = "rejected",
 }
@@ -111,6 +115,7 @@ function emailStateOf({ inputs, helper, drafts }: EmailGraphState): EmailState {
 export function writeStep(parts: StepParts) {
   return async (state: EmailGraphState): Promise<StateUpdate> => {
     const number = state.drafts.length + 1;
+    parts.onEvent?.({ name: EventName.DraftRequested, draftNumber: number });
     const stream: KeptStream = [];
     const chatModel = chatModelKeeping(stream, state.request, parts);
     const message = await chatModel
@@ -122,10 +127,9 @@ export function writeStep(parts: StepParts) {
         throw asModelFailure(failure, number);
       });
     const body = textOf(stream);
-    const email = withSalutation(body, state.inputs);
     // HandlerChatModel puts the provider and the model that answered on every message it returns.
     const { provider, model } = message.response_metadata as { provider: string; model: string };
-    return { latest: { number, body, email, stream, provider, model } };
+    return { latest: { number, body, stream, provider, model } };
   };
 }
 
@@ -144,7 +148,7 @@ function chatModelKeeping(stream: KeptStream, request: ModelRequest, parts: Step
   });
 }
 
-/** Every condition is run on the whole email; a rejected draft joins the state with its issues. */
+/** Every condition is run on the draft; a rejected draft joins the state with its issues. */
 export function guardsStep(parts: StepParts) {
   const tell = parts.onEvent ?? (() => {});
   return async ({ latest, inputs }: EmailGraphState): Promise<StateUpdate> => {
@@ -154,17 +158,39 @@ export function guardsStep(parts: StepParts) {
       frame: salutationFrame(inputs),
     };
     const report = await parts.guards.check(draft, tell);
-    if (report.passed) return { passed: { number: latest.number } };
-    const rejected = {
-      number: latest.number,
-      text: latest.body,
-      issues: report.issues.map(draftIssueOf),
-    };
-    return { drafts: [rejected] };
+    if (!report.passed) return rejected(latest, report.issues);
+    return { passed: { number: latest.number, email: withSalutation(latest.body, inputs) } };
   };
+}
+
+function rejected(latest: WrittenDraft, issues: GuardsIssue[]): StateUpdate {
+  const draft = { number: latest.number, text: latest.body, issues: issues.map(draftIssueOf) };
+  return { drafts: [draft] };
 }
 
 /** An issue as the prompt shows it to the model: the rule, and the part that broke it with what is wrong. */
 function draftIssueOf(issue: GuardsIssue): DraftIssue {
   return { rule: issue.rule, location: `"${issue.excerpt}" ${issue.explanation}` };
+}
+
+/**
+ * The alignment score of the passing draft (plans/12-guards.md): the body, against the text of
+ * the tone asked for, the text of the other tone, and the company's details as the model was
+ * given them. It rejects nothing; a score that could not be made is kept as such, with why.
+ */
+export function alignmentStep(parts: StepParts) {
+  return async (state: EmailGraphState): Promise<StateUpdate> => {
+    const { tone } = state.inputs;
+    const alignmentScore = await scoreAlignment(parts.embedder, {
+      body: state.latest.body.trim(),
+      toneAskedFor: toneText(tone),
+      toneNotAskedFor: toneText(otherToneThan(tone)),
+      companyInfo: companyInfoSegment(emailStateOf(state)),
+    });
+    return { alignmentScore };
+  };
+}
+
+function otherToneThan(tone: Tone): Tone {
+  return tone === Tone.Direct ? Tone.Warm : Tone.Direct;
 }

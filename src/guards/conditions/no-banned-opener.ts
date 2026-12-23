@@ -1,9 +1,9 @@
-import { type Condition, issueOf, verdictOf } from "../condition.ts";
+import { issueOf, verdictOf, type WholeEmailCondition } from "../condition.ts";
 import { firstWordForComparisonOf, sentencesOf } from "../sentences.ts";
 
 const BANNED_OPENERS = new Set(["furthermore", "additionally"]);
 
-export const noBannedOpener: Condition = {
+export const noBannedOpener: WholeEmailCondition = {
   name: "no banned opener",
   rule: '"Furthermore" or "Additionally" at the start of a sentence must never appear',
   async check(email) {

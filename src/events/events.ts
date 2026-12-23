@@ -24,6 +24,7 @@ export enum EventName {
   HintsRequested = "hints requested",
   HintsReceived = "hints received",
   HintsUnavailable = "hints unavailable",
+  DraftRequested = "draft requested",
 }
 
 export enum AttemptOutcomeKind {
@@ -113,3 +114,9 @@ export type HintsEvent =
       confidence?: number;
     }
   | { name: EventName.HintsUnavailable; reason: string };
+
+/**
+ * What the email graph's write step reports: the model is being asked for a draft, numbered as
+ * the guards number it. The model's own request events follow it.
+ */
+export type DraftEvent = { name: EventName.DraftRequested; draftNumber: number };

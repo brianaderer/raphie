@@ -82,6 +82,8 @@ run's id is left out. A line that is not a log event is shown as it is, after
 - [Alerts](alerts.md) records each alert, and each one that could not be delivered.
 - [The command line](cli.md): `test-endpoint`, `test-model` and the helper mock's composition
   create a logger, and `show-log` reads a file through `renderLogLine`.
+- [The database](database.md) hides fields named as secrets in what it stores, with
+  `withSecretsHidden`.
 - [The helper mock](helper-mock.md) hides secrets in the 503 bodies it sends, with both functions
   in `src/logger/secrets.ts`.
 
@@ -91,6 +93,7 @@ run's id is left out. A line that is not a log event is shown as it is, after
 (default `debug`: `trace` events are left out). The values to hide come from
 `OPENAI_API_KEY`. Git ignores `logs/`. The same folder holds the
 tally of model calls, `model-calls-<YYYY-MM-DD>.log`, which [model requests](model.md) writes
-itself and `show-log` does not read as log events.
+itself and `show-log` does not read as log events, and `database.log`, where the tool's own Postgres
+prints ([database.md](database.md)).
 
 The tests are in `tests/logger/`.

@@ -130,6 +130,9 @@ Nothing logged. The flag's spelling is *(proposed)*.
 
 ## Change log
 
+- 2026-12-23: The commits of the two entries below: the scenario `modelled` and the server that takes
+  any responder were built in `742cfa6`, and the made-up hints and random `confidence` in `42bdcf6`.
+  The tests in `tests/helper-stub/` and `tests/cli/` pass.
 - 2026-12-23: The `modelled` scenario's row says what the helper mock now does: a real model
   makes up the hints for testing and the mock draws the `confidence` at random
   (`plans/14-helper-mock.md`). The stub's own scenarios are unchanged.

@@ -161,7 +161,11 @@ change: the tests start their own from the package, which `npm ci` installs on L
 
 ## Open in this plan
 
-Nothing is logged as open. The items marked *(proposed)* await sign-off.
+- OPEN-41: a key that a service repeats in a response's text is stored in clear.
+- OPEN-42: the `emails` table requires a subject and a sender's name, which an email does not have.
+- OPEN-43: whether the helper mock's model calls are recorded in the database.
+
+The items marked *(proposed)* await sign-off.
 
 ## Decided
 
@@ -181,6 +185,13 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The commits of the two "Built" entries below: the database, its migration and the
+  recorder are `03505c0`; the program opening it and `test-model` storing its run are `dbb4ed7`. Since
+  `64799de` the agent stores the calls, under the step `hello` (`src/agent/call-record.ts`). The
+  tests in `tests/database/` and `tests/groundwork/start-database.test.ts` pass. Nothing writes to
+  `emails`, and calls to the helper are not stored. Three differences between plate and code are
+  logged: OPEN-41 (a key repeated in a response's text is stored in clear), OPEN-42 (`emails`
+  requires a subject and a sender) and OPEN-43 (the helper mock's model calls are not stored).
 - 2026-12-23: Built, in the commit that adds this entry, on top of `215fb71`: the program opens
   the database for a command that uses it, and its start-up errors end the program with exit
   code 1 and their message; `test-model` records its run under a new key, which it prints, and

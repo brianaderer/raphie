@@ -50,12 +50,23 @@ is parsed as JSON and checked against the schema; a value outside its field's se
 included), a missing field, an empty region list, or a field the schema does not name (a
 `confidence` included) fails the analysis. Unlike
 the hello graph it has no run recorder: its calls are in the request log whole, and not in the
-database.
+database (OPEN-43 in `plans/90-open-questions.md`).
+
+**The email's prompt, drafted and not used yet.** Every other file in `src/agent/prompts/` is draft
+text for the graph that will write the email (`plans/10-agent.md`): the fixed segments `identity.md`,
+`voice.md`, `background.md` and `instruction.md`, one text for each tone (`tone-direct.md`,
+`tone-warm.md`), and three layouts for the parts filled in on each run (`company-info.layout.md`,
+`turn-history.layout.md`, `alert.layout.md`). No code reads them. The build copies them into `dist/`
+with the rest of the folder. How the helper's confidence will be handled is in `README.md`, under "How
+the tool handles confidence"; no code applies that yet either.
+
+**Prompts are not reformatted.** `biome.json` leaves Markdown under `src/` out of the formatter and the
+linter, so the text a model reads changes only when a person changes it.
 
 ## Uses
 
 - `@langchain/langgraph` for the graph, `@langchain/core` for messages and the chat model
-  interface; both are imported only in `src/agent/`.
+  interface; in `src/`, both are imported only in `src/agent/`.
 - `zod`, for the facts' schema, in `src/agent/company-hints.ts`, which imports nothing from
   LangChain.
 - [Model requests](model.md): the handler. [The database](database.md): `RunRecorder`.

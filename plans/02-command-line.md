@@ -5,8 +5,8 @@
 ## Goal
 
 The program a person runs. For now it has three commands: `test-endpoint`, which calls an endpoint
-through the requester of plate 01 and prints what came back; `test-model`, which sends a prompt
-through the handler of plate 07; and `show-log`, which prints a log file in readable form through
+through the requester of plate 01 and prints what came back; `test-model`, which runs the hello
+graph of plate 10 on a prompt, through the handler of plate 07; and `show-log`, which prints a log file in readable form through
 the reader of plate 03.
 
 It is stubbed in now, ahead of the email itself, with those commands.
@@ -97,6 +97,11 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Built: `test-model` prints its run's key and stores the run in the database, and a
+  database that cannot be made ready ends a command with its message and exit code 1 (`dbb4ed7`);
+  `test-model` runs the agent's hello graph (`64799de`); and `--helper-stub` takes the scenario
+  `modelled` (`742cfa6`, `plans/14-helper-mock.md`). The goal's line on `test-model` changed to match.
+  The tests are in `tests/cli/` and pass. The command that asks the four questions is not built.
 - 2026-12-23: Built (`660890c`): `test-endpoint` refuses a URL that carries a name and password, and
   `test-model` a malformed key, with exit code 2 and without repeating the value. `7211249` added the
   missing test that `show-log` refuses an option it does not have. The tests are in `tests/cli/` and pass.

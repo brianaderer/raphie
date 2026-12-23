@@ -83,7 +83,7 @@ The mock imports nothing from LangChain and no provider. It names `CompanyAnswer
 It reads no settings itself. The program sets the hold range from `HELPER_MOCK_SHORTEST_HOLD_MS`
 and `HELPER_MOCK_LONGEST_HOLD_MS` when they are set, and the secret to hide from `OPENAI_API_KEY`.
 It stores nothing: the model calls it causes are in the request log, whole, as every model call
-is; they are not recorded in the database.
+is; they are not recorded in the database (OPEN-43 in `plans/90-open-questions.md`).
 
 The tests are in `tests/helper-mock/helper-mock.test.ts`. They ask a local server that speaks
 OpenAI's wire format, never a live model, and supply their own random numbers and holds of a

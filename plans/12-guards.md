@@ -237,6 +237,8 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The design in the entries below reached this line of history in `7df169a`, which
+  changed no code. Nothing of this plate is built.
 - 2026-12-23: Brought onto the build line. This plate's questions are renumbered so they do
   not collide with other branches: OPEN-21 became OPEN-30 and OPEN-22 became OPEN-31.
 - 2026-12-23: Noted that the greeting and the sign-off come from the program, and proposed

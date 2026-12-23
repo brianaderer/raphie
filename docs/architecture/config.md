@@ -48,6 +48,8 @@ spaces; spaces around it are dropped first. `HELPER_URL` and `OPENAI_BASE_URL` m
 `MalformedSecretError`. The message for a missing key shows no value either. `DATABASE_URL` may carry
 a name and password, since that is how a database is reached.
 
+**Only the key is hidden by value.** `SECRET_VARIABLES` holds `OPENAI_API_KEY` and not `DATABASE_URL`.
+
 ## Uses
 
 - `dotenv`, to read the file. No other module imports it.
@@ -71,7 +73,7 @@ variable, and `README.md` explains each.
 
 | Variable | Default |
 |---|---|
-| `OPENAI_API_KEY` | none; needed only by `test-model` |
+| `OPENAI_API_KEY` | none; needed only by `test-model` and by `--helper-stub modelled` |
 | `HELPER_URL` | the endpoint in the brief |
 | `HELPER_ATTEMPT_TIMEOUT_MS` | `20000` |
 | `HELPER_MAX_ATTEMPTS` | `3` |

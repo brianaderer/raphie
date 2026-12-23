@@ -90,7 +90,7 @@ model answers the first six, the facts; the mock draws the seventh.
 allowed.)*
 
 The added values are this tool's guess at a service whose successful answer nobody here has
-seen. Whatever reads the hints (`plans/10-agent.md`, the `background` segment) must not depend
+seen. Whatever reads the hints (`plans/10-agent.md`, the `company_info` segment) must not depend
 on the real endpoint using these spellings: a value it does not know is passed to the email's
 model as it stands or left out, and never fails the run *(proposed)*.
 
@@ -380,7 +380,9 @@ chance is a supplied source of numbers.
 
 ## Open in this plan
 
-Nothing logged. The items marked *(proposed)* are built as written, under the ruling that a
+- OPEN-43: whether the mock's model calls are recorded in the database.
+
+The items marked *(proposed)* are built as written, under the ruling that a
 working mock is enough.
 
 ## Decided
@@ -415,6 +417,12 @@ working mock is enough.
 
 ## Change log
 
+- 2026-12-23: The commits of the entries below: the mock, the company analysis and the scenario on the
+  flag are `742cfa6`; the made-up hints and the random confidence are `42bdcf6`. The segment that will
+  carry the hints is named `company_info`, as plate 10 now has it, where the Data model said
+  `background`. The listed tests exist and pass. Still to come: rollout step 5, the README's list of
+  assumptions, and the line that names the flag when the real endpoint fails. That an analysis is not
+  recorded in the database is logged as OPEN-43.
 - 2026-12-23: Built: the hints are made up for testing and the confidence is drawn at random.
   `src/agent/prompts/company-analysis.md` replaced, asking for six facts with an answer for each;
   `src/agent/company-hints.ts` holds a strict schema of the six facts (`companyFactsSchema`,

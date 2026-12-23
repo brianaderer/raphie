@@ -42,7 +42,8 @@ when there is one, such as the reason OpenAI gave for ending an answer early.
 ## Used by
 
 - [Model requests](model.md): the handler reports each attempt.
-- [The command line](cli.md): `test-model` creates the alerter with the terminal channel.
+- [The command line](cli.md): `src/cli/model-handler.ts` creates the alerter with the terminal channel,
+  for `test-model` and for the helper mock.
 
 Requests to the helper are not reported to it.
 

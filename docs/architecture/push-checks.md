@@ -8,7 +8,8 @@
 documenting and reviewing is done by an agent following the `push-chain` skill. This module is
 the part that does not need a model:
 
-- it lets an agent mark its own finished branch as ready;
+- it lets an agent mark its own finished branch as ready, and refuses the mark while the project's
+  own checks do not pass on that branch;
 - it lists which local branches the chain may gather into one push, and why the others are left;
 - it decides which commits still need that work;
 - it refuses a push that holds any of them, whoever makes it, in a clone where git's own hook is
@@ -36,7 +37,8 @@ uses `HEAD` when none is given, unless noted.
 | `.claude/hooks/changed-files.sh` | `changed-files.sh [<commit>]` | Prints the paths the commit changed, one per line; a renamed file gives both its old path and its new one. Exit 2 if the commit does not exist; git's own exit code if git fails. |
 | `.claude/hooks/has-source-changes.sh` | `has-source-changes.sh [<commit>]` | Exit 0 if the commit changes source code or tests, exit 1 if not. On error, exit 2, or git's own exit code if git fails. Prints nothing on success. |
 | `.claude/hooks/is-skippable-commit.sh` | `is-skippable-commit.sh [<commit>]` | Exit 0 if the commit needs no documentation and no review, exit 1 if it does. On error, exit 2, or git's own exit code if git fails. Prints nothing on success. |
-| `.claude/hooks/mark-ready.sh` | `mark-ready.sh [<branch>]` | Takes a branch, the current one when none is given. Records that branch's newest commit as ready to be gathered, and prints the branch and the commit's short hash. Exit 2, with a message, if there is no such branch or, with none given, no branch is checked out, and exit 2 with a hint if git cannot write the mark (see below). |
+| `.claude/hooks/mark-ready.sh` | `mark-ready.sh [<branch>]` | Takes a branch, the current one when none is given. Records that branch's newest commit as ready to be gathered, and prints the branch and the commit's short hash. If the branch holds a `package.json`, it first runs `npm run check` in the worktree that has the branch checked out; what the checks print goes to standard error. Exit 1, with the reason and no mark, when the branch is refused (see below). Exit 2, with a message, if there is no such branch or, with none given, no branch is checked out; if git cannot list the worktrees; or if git cannot write the mark, after git's own message. |
+| `.claude/hooks/worktree-of-branch.sh` | `worktree-of-branch.sh <branch>` | Prints the path of the worktree that has the branch checked out, or nothing when none has. Exit 2 with a usage line unless it is given exactly one argument; git's own exit code if git cannot list the worktrees, so that a failed listing is not read as "no worktree". |
 | `.claude/hooks/finished-branches.sh` | `finished-branches.sh [<base>]` | Takes a branch to compare with, `main` when none is given. Prints one line, separated by tabs, per local branch that holds commits the base does not: `ready`, the branch and its number of new commits; or `held`, the branch and why it is left out. Prints nothing when no branch is ahead. Exit 2, with a message, if the base does not exist or if git cannot list the branches or count a branch's new commits; lines printed before the failure are then not the whole list. If git cannot list the worktrees, the marked branches are held instead. Merges and changes nothing. |
 | `.claude/hooks/unreviewed-commits.sh` | `unreviewed-commits.sh <from>..<to>` or `unreviewed-commits.sh <tip> --not --remotes` | Prints the short hashes of the commits that still need the chain, oldest first. Prints nothing when the push may go. Exit 2 on error or with no arguments. |
 | `.claude/hooks/mark-reviewed.sh` | `mark-reviewed.sh [<commit>]` | Records the commit as reviewed and prints its short hash. Exit 2 if the commit does not exist. |
@@ -74,20 +76,38 @@ that applies, and a branch with no reason is `ready`:
 Reasons 6 to 8 apply only when a worktree has the branch checked out. With no worktree on the
 branch, the mark alone decides, and a branch marked at its newest commit is `ready`. A worktree in
 the middle of a rebase counts as having no branch checked out, so uncommitted work there does not
-hold the branch.
+hold the branch. The worktree is looked up by `worktree-of-branch.sh`, which `mark-ready.sh` uses too,
+so both scripts mean the same worktree.
 
 **Marking a branch ready.** The script cannot tell finished work from idle work by looking at files,
 so it does not try. The agent that did the work says so, by running `mark-ready.sh` once the work is
-committed and its checks pass. The script writes a git reference, `refs/chain/ready/<branch>`, that
-points at the branch's newest commit. A later commit does not move the mark, so the branch is held
-until it is marked again. Nothing in the script checks who runs it or whether the checks passed. That
-an agent marks only its own branch is a rule (`AGENTS.md`, rule 12). After a confirmed release the
-agent following the `push-chain` skill removes the marks of the branches it gathered.
+committed. The script writes a git reference, `refs/chain/ready/<branch>`, that points at the branch's
+newest commit. A later commit does not move the mark, so the branch is held until it is marked again.
+Nothing in the script checks who runs it. That an agent marks only its own branch is a rule
+(`AGENTS.md`, rule 12). After a confirmed release the agent following the `push-chain` skill removes
+the marks of the branches it gathered.
+
+**What must pass before the mark.** A branch that fails its own checks would only stop the release that
+gathered it, so the script runs them itself. When the branch's newest commit holds a `package.json`,
+`require_the_projects_checks_to_pass` goes through these in order and refuses with exit 1 at the first
+that applies:
+
+1. no worktree has the branch checked out, so there is nowhere to run the checks;
+2. that worktree has uncommitted work, files git does not track included, so the checks would not be of
+   the commit being marked;
+3. it has no `node_modules/`; the message says to run `npm install`. As in the push hook, whether what
+   is installed is current is not checked;
+4. `npm run check` fails there.
+
+A refusal writes no mark. A mark the branch already had is left as it was. A branch with no
+`package.json` is marked without any of this. `finished-branches.sh` does not run the checks again: it
+relies on the mark.
 
 A mark outlives its branch when the branch is deleted without a release. Git cannot keep a reference
 named `topic` beside one named `topic/part`, so an old mark for a deleted branch `topic` stops
-`topic/part` from being marked. The script then exits 2, says that an old mark may be in the way and
-gives the command that lists the marks. It removes none itself.
+`topic/part` from being marked. The script then exits 2. Git's own message, which names what is in the
+way, is shown first, and then the script says that an old mark may be the cause and gives the command
+that lists the marks. It removes none itself.
 
 Branches are listed and counted by their full reference, so a tag that shares a branch's name does
 not change the answer.
@@ -229,7 +249,7 @@ another, and every function named `test_*` is run without being listed. It cover
 above, including the real `git push` being refused by `.githooks/pre-push`, the project's checks
 passing, failing, not installed, and not skipped by the owner's skip, and the notice given
 when that hook is off, missing or not executable, or the setting points elsewhere. Every
-reason for holding a branch has a test. `AGENTS.md`, rule 12, requires the file to pass after any
+reason for holding a branch has a test, and so has every reason for refusing a mark. `AGENTS.md`, rule 12, requires the file to pass after any
 change to `.claude/hooks/` or `.githooks/`.
 `tests/run-all.sh` runs it together with the tests of the other modules.
 
@@ -238,14 +258,14 @@ change to `.claude/hooks/` or `.githooks/`.
 - `git` 2.36 or newer, for everything. The version is set by `--remerge-diff`, which
   `changed-files.sh` uses on merges.
 - `bash`. The scripts run under the bash 3.2 that macOS ships.
-- `npm` and the scripts in `package.json`: `.githooks/pre-push` runs `check`, and the workflow runs
+- `npm` and the scripts in `package.json`: `.githooks/pre-push` and `mark-ready.sh` run `check`, and the workflow runs
   `lint`, `typecheck`, `test` and `build`.
 - Inside the module: `has-source-changes.sh` and `is-skippable-commit.sh` call `changed-files.sh`;
   `unreviewed-commits.sh` calls `is-skippable-commit.sh` and reads what `mark-reviewed.sh` wrote;
-  `.githooks/pre-push` calls `unreviewed-commits.sh`. `finished-branches.sh` and
-  `push-gate-status.sh` call none of them, but `finished-branches.sh` relies on
-  `chain-worktree.sh` keeping each open checkout in a folder under `.chain-worktrees/`, and reads the
-  marks `mark-ready.sh` wrote. `mark-ready.sh` calls none of them.
+  `.githooks/pre-push` calls `unreviewed-commits.sh`; `mark-ready.sh` and `finished-branches.sh` call
+  `worktree-of-branch.sh`. `finished-branches.sh` also relies on `chain-worktree.sh` keeping each open
+  checkout in a folder under `.chain-worktrees/`, and reads the marks `mark-ready.sh` wrote.
+  `push-gate-status.sh` calls none of them.
 
 ## Used by
 
@@ -254,6 +274,7 @@ change to `.claude/hooks/` or `.githooks/`.
 | `.githooks/pre-push` | git, before every push, in a clone where `git config core.hooksPath .githooks` has been run |
 | `.claude/hooks/push-gate-status.sh` | Claude Code, when a session starts, as set in `.claude/settings.json` |
 | `.claude/hooks/mark-ready.sh` | An agent, on its own branch when the work is finished (`AGENTS.md`, rule 12). The `push-chain` skill tells an agent that started it to do so |
+| `.claude/hooks/worktree-of-branch.sh` | `mark-ready.sh` and `finished-branches.sh` only |
 | `.claude/hooks/finished-branches.sh` | The `push-chain` skill, in a run the owner typed, to choose the branches to gather |
 | `.claude/hooks/unreviewed-commits.sh` | `.githooks/pre-push`; the `push-chain` skill, to work out its range |
 | `.claude/hooks/chain-worktree.sh` | The `push-chain` skill, to open the checkout, land the documentation commit and close the checkout |

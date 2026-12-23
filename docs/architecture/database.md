@@ -6,7 +6,9 @@
 
 `src/database/` is the tool's Postgres: what the program itself reads back about a run of the
 model pipeline. It brings the database up, keeps its tables up to date, and records each run and
-every response an outside service gave it (`plans/09-database.md`). The request log stays the
+the responses outside services gave it (`plans/09-database.md`). Today the only run is
+`test-model`'s, so the only responses stored are the model's answers to it: calls to the helper, and
+the helper mock's model calls, are in the request log alone. The request log stays the
 full account for a person to read; the database is for the program.
 
 ## Public interface
@@ -19,7 +21,10 @@ full account for a person to read; the database is for the program.
 | `bringUpEmbeddedDatabase(options)` | `src/database/embedded-postgres.ts` | Starts the Postgres the `embedded-postgres` package installed, in a folder and on a port, or finds it already running there. |
 | `applyMigrations(database, folder?)`, `MIGRATIONS_FOLDER` | `src/database/migrations.ts` | Applies the SQL files in `migrations/` that are not yet applied. |
 | `pipelineRuns`, `apiResponses`, `emails` | `src/database/schema.ts` | The data model, declared once with `drizzle-orm`. |
-| `DatabaseStartError`, `DatabaseUnreachableError`, `MigrationFailedError` | as above | The three ways the start-up hook fails. Each message says what happened and what to do. |
+| `DatabaseStartUpError` | `src/database/start-up-error.ts` | The kind of every error below, by which the command line knows to print the message and end with exit code 1. |
+| `DatabaseStartError`, `DatabaseNotReadyError` | `src/database/embedded-postgres.ts` | The tool's own Postgres did not start; or it started, was not accepting connections within 60 seconds, and was stopped. |
+| `DatabaseUnreachableError` | `src/database/database.ts` | Nothing usable answered at the address. The message leaves out the name and password in it. |
+| `MigrationFailedError` | `src/database/migrations.ts` | A migration failed; the message names it. |
 | `RunNotFoundError`, `UnknownRunError` | `src/database/recorder.ts` | No run under that key; a response offered for a run that was never started. |
 
 ## How it works
@@ -59,8 +64,12 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
   one row. A response for a run never started is refused.
 - `emails`: one row per email the tool writes. The table exists; nothing writes to it yet.
 
-Secrets never reach a row: requests and responses pass through the same hiding the request log
-uses (`src/logger/secrets.ts`), so a key is stored as its length.
+**Secrets.** A stored request holds no key, because the provider leaves the key out of what it says it
+sent. In requests and responses, the value of any field named as a secret is replaced by its length
+(`withSecretsHidden`, `src/logger/secrets.ts`). The request log's other guard, which searches for the
+key's own value wherever it appears, is not applied here, nor is either guard to a run's `input` or
+`failure`. So a service that repeats the key in the text of an error puts it in `api_responses` in
+clear (OPEN-41 in `plans/90-open-questions.md`).
 
 **Closing.** `pg`'s pool says it has ended before its connections have closed. `close()` waits
 for each one, because a server stopped straight after would cut off a connection still closing.
@@ -74,7 +83,7 @@ to close, so no line reaches the log after the caller has moved on.
   own Postgres is started, so a machine without its binaries gets this module's error and not a
   crash on import.
 - `drizzle-kit`, as a command, to write migrations.
-- [The logger](logger.md)'s secret hiding, and types from [configuration](config.md).
+- [The logger](logger.md)'s hiding of secrets by field name, and types from [configuration](config.md).
 
 ## Used by
 

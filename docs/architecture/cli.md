@@ -96,8 +96,8 @@ person the path. When the stand-in is answering, `test-endpoint` says so before 
 
 - `npm run cli`, through `tsx`, and `npm start`, through the copy compiled to `dist/`.
 - The tests in `tests/cli/`, which run it as a real child process (`tests/support/run-cli.ts`). The
-  child runs in an empty folder and is given none of the developer's `HELPER_`, `OPENAI_` or `LOG_`
-  settings. The helper's and OpenAI's addresses point at a local port that nothing answers, unless the
+  child runs in an empty folder and is given none of the developer's `HELPER_`, `OPENAI_`, `LOG_` or
+  `DATABASE_` settings. The helper's, OpenAI's and the database's addresses point at a local port that nothing answers, unless the
   test gives its own. `tests/cli/stub-flag.test.ts` tests the flag's functions directly.
 
 ## Configuration and data

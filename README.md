@@ -17,7 +17,11 @@ built yet. The steps below run what exists.
 - **Node.js 24, or 26 or later**, which brings `npm`. Check with `node --version`; it should print a
   version that starts with `v24`, or with `v26` or higher. Get it from https://nodejs.org, or run `nvm install` in the clone if you use `nvm`. The
   test tool does not support Node 23 or 25.
-- An OpenAI API key, for `test-model` only. Everything else runs without one.
+- An OpenAI API key, for `test-model` and for the `modelled` stand-in of the helper. Everything else
+  runs without one.
+
+You do not need to install or start a database: `npm ci` brings a Postgres with it, and the tool
+starts it when a command needs it.
 
 ### 1. Get the code and install
 
@@ -30,7 +34,7 @@ npm ci
 `npm ci` installs the exact versions this project names. Among them is a real Postgres, for the
 tool's database (see [The database](#the-database)), so the first install downloads more than
 usual: about 133 MB on a Mac with Apple silicon, which unpacks to about 350 MB, or about 24 MB on
-Linux on x64. It prints a line such as `added 126 packages, and audited 127 packages in 4s`; the
+Linux on x64. It prints a line such as `added 148 packages, and audited 149 packages in 4s`; the
 numbers can differ between machines. It then reports `4 moderate severity vulnerabilities`: they
 are in an old copy of `esbuild` inside `drizzle-kit`, the tool that writes database migrations
 while developing, and none is in what the program runs. Do not run the `npm audit fix --force` it
@@ -130,7 +134,8 @@ Run `npm run cli` with nothing after it to see this list.
 | `test-model [prompt] [--instructions '<text>']` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run in the database. |
 | `show-log [file]` | Prints a log file in readable form: today's, unless you name one. |
 
-A command ends with exit code 0 when it worked, 1 when what it tried failed, and 2 when it was typed
+A command ends with exit code 0 when it worked, 1 when what it tried failed or the database it needs
+could not be made ready, and 2 when it was typed
 wrong or a setting is wrong or missing.
 
 **The helper's stand-in.** Put `--helper-stub <scenario>` before the command to have a small server on
@@ -176,8 +181,8 @@ prints `No usable answer after 3 attempt(s)` with each attempt, and ends with ex
 ## The database
 
 The tool keeps a Postgres database: what it reads back about a run of the model pipeline, and
-every response an outside service gave it. The request log stays the full account for a person
-to read.
+the responses outside services gave it. Today only `test-model` uses it, for its run and the
+model's answers. The request log stays the full account for a person to read.
 
 **For now, the tool runs Postgres itself, as a stand-in.** `npm ci` installs real Postgres
 binaries through the `embedded-postgres` package; the tool starts them when it needs the
@@ -229,7 +234,9 @@ To correct a key, copy it again from https://platform.openai.com/api-keys and pu
 
 The logs are never deleted by the tool. They hold the full text of every request and answer. The
 OpenAI key is replaced by its length wherever it appears in a line; what this does not catch is listed
-in `docs/architecture/logger.md`.
+in `docs/architecture/logger.md`. The database holds the full text of what `test-model` sent and got
+back, and is not searched for the key: if a service repeats the key in an error's text, it is stored as
+it came (OPEN-41 in `plans/90-open-questions.md`).
 
 ## Working on the code
 
@@ -238,7 +245,7 @@ npm run check
 ```
 
 This runs everything a change must pass: the linter, the type check, the tests with coverage, and the
-build. It takes about twenty seconds and needs no network and no key. You should see
+build. It takes up to a minute and needs no network and no key. You should see
 `Test Files  28 passed (28)`, a coverage summary, and no error after the build. The linter also prints
 `Found 1 info`, which is not a failure. The tests run the same whatever is in your `.env`.
 

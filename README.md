@@ -116,7 +116,8 @@ npm run build
 npm start -- --helper-stub high-confidence test-endpoint --body '{"name":"Big Bet Sports"}'
 ```
 
-The build prints only the command it runs. The second command asks for the URL and answers as in
+The build prints only the command it runs. It compiles the code into `dist/` and copies the files
+under `src/` that are not TypeScript, the prompt texts, to the same places there. The second command asks for the URL and answers as in
 step 3. `npm start` takes the same commands as `npm run cli`, and compiles again by itself when the
 source is newer.
 
@@ -304,9 +305,11 @@ What the brief requires of the tool here:
 
 #### How the tool handles confidence
 
-This is the strategy the tool is being built to (`plans/10-agent.md`). The step that applies it
-is not built yet; when it is, this section says what the code does, and the push chain checks
-that it still does.
+This is the strategy the tool is built to (`plans/10-agent.md`). The code that applies it is
+built: `src/agent/confidence.ts` draws the lines, with this reasoning at its head, and
+`src/agent/prompt/company-info.ts` gives the model what each treatment allows. The step of the
+email graph that calls it is not built yet. The push chain checks that this section still says
+what the code does.
 
 **The program decides, not the model.** The helper's `confidence` is turned into one of three
 treatments in code, before the prompt is built. The model is never shown the number. It is told
@@ -341,6 +344,13 @@ put as what Raphie sees across such businesses.
 the two anchors, and the real helper answered nothing but errors while this was built. Each
 line is a setting with that default, so it can be moved once real answers have been seen. A
 confidence exactly on a line gets the treatment above it.
+
+**How a hint is written for the model.** In plain words, not the helper's codes: `b2b_platform`
+is "B2B platform", `high_volume` is "high volume", `true` is "yes", and a list is its items
+joined by commas. A hint the helper did not return, or returned as `unknown` or as an empty list,
+is left out with its label. If that leaves a treatment with no hint to give, as a middling
+answer whose `vertical` and `companyType` are both `unknown` would, the model is told nothing
+else is known, as at the bottom.
 
 **What is never done with a hint.** A hint is never mentioned as a hint, and where it disagrees
 with the description the person typed, the description wins.

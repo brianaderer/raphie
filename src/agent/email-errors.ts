@@ -8,10 +8,10 @@ import type { RejectedDraft } from "./email-state.ts";
 
 /**
  * The ways a run of the email graph ends without an email, each its own error so the command can
- * tell them apart (plans/02-command-line.md, Failures). Two more come from the parts the graph
- * joins and pass through unchanged: `ConditionCouldNotRunError` (src/guards/guards.ts), when a
- * condition's own code raised, and `SalutationInBodyError` (src/agent/salutation.ts), when the
- * model's body arrived with a greeting or a sign-off in it.
+ * tell them apart (plans/02-command-line.md, Failures). One more comes from the guards and
+ * passes through unchanged: `ConditionCouldNotRunError` (src/guards/guards.ts), when a
+ * condition's own code raised. A body that arrives with a greeting or a sign-off in it is not a
+ * failure: it is a rejected draft, and the model is asked again.
  */
 
 /** The model gave no draft: the requester gave up on it, after its retries. Carries every attempt. */

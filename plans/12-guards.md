@@ -351,6 +351,17 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built on branch `build/write-email`, in the commit that adds this entry: the graph
+  calls the alignment score after the guards pass, as a step of its own (`alignment`,
+  `src/agent/email-steps.ts`), with the body, the text of the tone asked for, the text of the other
+  tone and the `company_info` text the model was given; the score, or no score and why, is kept in
+  the run's state, so it is checkpointed with the run and a finished run run again returns it
+  without a new request, and it is returned with the email. Tests in
+  `tests/agent/email-graph.test.ts` (both numbers returned; the four texts sent; no request for a
+  rejected draft or when every draft is rejected; a failed request leaves the email and the run
+  succeeded) and `tests/agent/email-checkpoints.test.ts`. Not built: the two alignment events, and
+  the embeddings call stored as a row under the run (the handler's embeddings request has no
+  hook for a finished call yet).
 - 2026-12-23: Stage 3 built (`plans/10-agent.md`, 2ae906b): the guards are a step of the email
   graph, handed a replay of the draft's stream kept in the state, with the greeting and the
   sign-off as the frame; their four events reach the caller's listener; a rejection is

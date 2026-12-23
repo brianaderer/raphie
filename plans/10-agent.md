@@ -38,9 +38,12 @@ flowchart TD
   B0 --> P
   P --> W[step write: the model streams a draft, through the handler]
   W -- "fails after the requester's retries, or the stream breaks off" --> X1[the run ends failed; the failure carries each attempt]
-  W --> G[step guards: every condition is run on the draft]
+  W --> SB{"step guards: does the body carry its own greeting or sign-off? (proposed)"}
+  SB -- no --> G[step guards: every condition is run on the draft]
   G -- "a condition raises" --> X2[the run ends failed and names the condition]
-  G -- pass --> R[the program adds the greeting and the sign-off; the email is rendered; the run ends succeeded]
+  SB -- "yes: one issue, the salutation" --> C
+  G -- pass --> R[the program adds the greeting and the sign-off; the email is rendered]
+  R --> AS["step alignment (proposed): the score of plans/12-guards.md, or no score and why; it rejects nothing; the run ends succeeded"]
   G -- reject --> C[the draft and its issues are in the state, and the state is checkpointed]
   C -- cannot be saved --> X3[the run stops and says so]
   C --> L{fewer than three drafts so far?}
@@ -59,7 +62,9 @@ would have been, and no draft already paid for is asked for again.
 - the inputs: the recipient's name, the company's name, the description, the tone;
 - the hints: the helper's answer and its confidence, or that there are none and why;
 - the drafts, in order: each with its number, its text, and the guards' verdicts and issues;
-- the result: the email that passed, or the failure.
+- the result: the email that passed, or the failure;
+- the alignment score of the email that passed, or that there is none and why *(proposed)*, so a
+  finished run run again under its key returns it without asking for it again.
 
 The state holds no secret. The model's key lives in the provider.
 
@@ -201,10 +206,13 @@ settings (`maxDrafts`, the confidence lines), the guards (the brief's six by def
 listener. It answers with the email, greeting and sign-off included, the run's key, how many
 drafts it took, what the helper gave, the provider and the model. It raises one named error for
 each way of failing: `ModelFailedError` (the model, after the requester's retries, with every
-attempt), `EveryDraftRejectedError` (with the last draft and its issues),
-`ConditionCouldNotRunError` (a condition's code raised) and `SalutationInBodyError` (the body
-arrived with a greeting or a sign-off in it). A checkpoint that cannot be saved fails the run with
+attempt), `EveryDraftRejectedError` (with the last draft and its issues) and
+`ConditionCouldNotRunError` (a condition's code raised). *(Proposed: a body that arrived with a
+greeting or a sign-off in it is no longer a failure, `SalutationInBodyError`, but a rejected
+draft; see The salutation, below.)* A checkpoint that cannot be saved fails the run with
 the saver's own error; it is not a named error yet (OPEN-26 of `plans/11-checkpointer.md`).
+*(Proposed: the answer also carries the alignment score of `plans/12-guards.md`, and `parts`
+gain an `embedder` that makes its one embeddings request; the program passes the handler.)*
 
 **The steps** *(proposed)*: `hints`, `prompt`, `write`, `guards`, in the order of the flow.
 Each is one function from the state to an addition to the state. As built there is a fifth,
@@ -264,8 +272,15 @@ two lines of the sign-off, as the brief's examples are laid out. A body whose fi
 whose last or second-to-last line, ends with a comma, or whose last line is "Raphie", is refused
 with `SalutationInBodyError` *(proposed: recognised by the shape of a salutation line, not by
 its words)*. Whether the email graph turns that refusal into an issue the model is asked to fix
-is for the graph's build. As built, it does not: the write step raises the refusal and the run
-fails *(proposed)*, before the draft is checkpointed, so a resume asks the model again.
+is for the graph's build. As first built, it did not: the write step raised the refusal and the
+run failed. *(Proposed, as now built: the guards step looks for a salutation in the body before
+the conditions run, since framing such a body would double the greeting or the sign-off. A body
+that has one becomes a rejected draft like any other, within the same limit of drafts: one issue,
+in the shape of a guard's issue (the rule "The body carries no greeting and no sign-off, because
+the program adds both.", the line that is the greeting or the sign-off, and which of the two it
+is), told to the listener as a guards reject event, and sent back to the model through
+`turn_history` and `alert`. `withSalutation` still refuses such a body, and is now reached only
+for a draft that passed.)*
 
 **The guards** (`plans/12-guards.md`) are a step: they take the write step's stream and
 report. As built, the write step keeps the request's text events and its last event in the state,
@@ -431,6 +446,14 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built on branch `build/write-email`, in the commit that adds this entry, all
+  *(proposed)*: a body that arrives with its own greeting or sign-off becomes a rejected draft
+  (The salutation, in the edge contracts), in place of failing the run with
+  `SalutationInBodyError`; a fifth step, `alignment`, after the guards pass, gives the email its
+  alignment score (`plans/12-guards.md`), kept in the state and so checkpointed, and returned with
+  the email; `src/agent/prompt/tone.ts` gains `toneText(tone)`, the text of a named tone. Tests in
+  `tests/agent/email-graph.test.ts`, `tests/agent/email-checkpoints.test.ts` and
+  `tests/agent/prompt/segments.test.ts`.
 - 2026-12-23: Rollout steps 5, 6 and 7 built on branch `build/email`: the email graph, its
   guards step and the return of a rejected draft, with the checkpointer attached and the resume
   tests. The settings `GUARDS_MAX_DRAFTS` and `HELPER_SLOW_ALERT_MS` (f5a5db3); the confidence

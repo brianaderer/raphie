@@ -2,6 +2,7 @@ import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import type { ConfidenceLines } from "../config/config.ts";
 import type { RunRecorder } from "../database/recorder.ts";
 import type { GuardsEvent, HintsEvent, RequestEvent } from "../events/events.ts";
+import type { AlignmentScore, Embedder } from "../guards/alignment.ts";
 import { BRIEF_CONDITIONS } from "../guards/conditions/brief-conditions.ts";
 import { Guards } from "../guards/guards.ts";
 import type { GoToMarketHelper } from "../helper/helper-client.ts";
@@ -12,6 +13,7 @@ import type { Checkpointer } from "./checkpointer.ts";
 import { EveryDraftRejectedError } from "./email-errors.ts";
 import type { EmailInputs, HelperAnswer, RejectedDraft } from "./email-state.ts";
 import {
+  alignmentStep,
   EmailStep,
   guardsStep,
   hintsStep,
@@ -24,7 +26,8 @@ import {
 /**
  * The email graph (plans/10-agent.md, Flow): four inputs in, one cold outreach email out, by a
  * fixed sequence of steps. The helper is asked for hints; the prompt is built from the state; the
- * model writes a draft, streamed, through the request handler; the guards check the whole email.
+ * model writes a draft, streamed, through the request handler; the guards check the whole email,
+ * and the email that passes is given its alignment score.
  * A rejected draft and its issues join the state and the graph goes back to the prompt, so the
  * rewrite is built from the checkpointed state, up to the limit of drafts. The model chooses
  * none of the steps.
@@ -47,6 +50,8 @@ export interface EmailSettings {
 
 export interface EmailParts {
   handler: ModelRequestHandler;
+  /** Makes the alignment score's one embeddings request; the handler, in the program. */
+  embedder: Embedder;
   helper: GoToMarketHelper;
   recorder: RunRecorder;
   checkpointer: Checkpointer;
@@ -71,6 +76,8 @@ export interface WrittenEmail {
   helper: HelperAnswer;
   provider: string;
   model: string;
+  /** Both numbers and the embedding model, or that there is no score and why. It rejected nothing. */
+  alignment: AlignmentScore;
 }
 
 const EmailGraphState = Annotation.Root({
@@ -84,6 +91,7 @@ const EmailGraphState = Annotation.Root({
   request: Annotation<ModelRequest>(),
   latest: Annotation<WrittenDraft>(),
   passed: Annotation<PassedDraft | undefined>(),
+  alignmentScore: Annotation<AlignmentScore>(),
 });
 
 export type EmailGraphState = typeof EmailGraphState.State;
@@ -91,9 +99,9 @@ export type EmailGraphState = typeof EmailGraphState.State;
 /**
  * Runs the email graph under the run's key: a new run from the start; a run that stopped
  * part-way from its last checkpoint, repeating no finished step; a finished run not at all,
- * answering with what it saved. Raises `ModelFailedError`, `EveryDraftRejectedError`,
- * `ConditionCouldNotRunError` or `SalutationInBodyError` (src/agent/email-errors.ts), after the
- * run has been recorded as failed.
+ * answering with what it saved, the alignment score included. Raises `ModelFailedError`,
+ * `EveryDraftRejectedError` (src/agent/email-errors.ts) or `ConditionCouldNotRunError`
+ * (src/guards/guards.ts), after the run has been recorded as failed.
  */
 export async function writeEmail(run: EmailRun, parts: EmailParts): Promise<WrittenEmail> {
   const graph = emailGraph(run.runKey, parts);
@@ -115,23 +123,25 @@ function emailGraph(runKey: string, parts: EmailParts) {
     .addNode(EmailStep.Prompt, promptStep())
     .addNode(EmailStep.Write, writeStep(steps))
     .addNode(EmailStep.Guards, guardsStep(steps))
+    .addNode(EmailStep.Alignment, alignmentStep(steps))
     .addNode(EmailStep.Rejected, giveUp)
     .addEdge(START, EmailStep.Hints)
     .addEdge(EmailStep.Hints, EmailStep.Prompt)
     .addEdge(EmailStep.Prompt, EmailStep.Write)
     .addEdge(EmailStep.Write, EmailStep.Guards)
     .addConditionalEdges(EmailStep.Guards, afterTheGuards(parts.settings.maxDrafts), [
-      END,
+      EmailStep.Alignment,
       EmailStep.Prompt,
       EmailStep.Rejected,
     ])
+    .addEdge(EmailStep.Alignment, END)
     .compile({ checkpointer: parts.checkpointer });
 }
 
-/** A passed draft ends the run; a rejected one goes back to the prompt while drafts are left. */
+/** A passed draft is scored and ends the run; a rejected one goes back to the prompt while drafts are left. */
 function afterTheGuards(maxDrafts: number) {
   return (state: EmailGraphState) => {
-    if (state.passed !== undefined) return END;
+    if (state.passed !== undefined) return EmailStep.Alignment;
     if (state.drafts.length >= maxDrafts) return EmailStep.Rejected;
     return EmailStep.Prompt;
   };
@@ -148,13 +158,15 @@ async function giveUp(state: EmailGraphState): Promise<Partial<EmailGraphState>>
 }
 
 function writtenEmailOf(runKey: string, state: EmailGraphState): WrittenEmail {
-  const { latest, helper } = state;
+  const { latest, helper, passed, alignmentScore } = state;
+  if (passed === undefined) throw new Error("The run ended with no draft passed.");
   return {
     runKey,
-    email: latest.email,
-    drafts: latest.number,
+    email: passed.email,
+    drafts: passed.number,
     helper,
     provider: latest.provider,
     model: latest.model,
+    alignment: alignmentScore,
   };
 }

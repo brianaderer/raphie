@@ -7,7 +7,7 @@ start from [the template](TEMPLATE.md).
 | Plate | What it shows |
 |---|---|
 | [01 — Requester (DRAFT)](01-requester.md) | Making an HTTP request to a service that can be slow or fail: a time limit per attempt, retries with backoff, a failure budget, and what makes a repeat safe |
-| [02 — Command line (DRAFT)](02-command-line.md) | The program a person runs; for now three commands: one calls an endpoint and prints the response, one sends a prompt to the model, one prints a log readably |
+| [02 — Command line (DRAFT)](02-command-line.md) | The program a person runs: three built commands (one calls an endpoint and prints the response, one sends a prompt to the model, one prints a log readably), and the planned `write-email`, which asks the brief's four questions, shows the helper's wait and each draft's status, prints the email alone on standard output, and resumes a run by its key |
 | [03 — Request log (DRAFT)](03-request-log.md) | Durable log files with standard levels, holding every request, attempt and response |
 | [04 — Groundwork (DRAFT)](04-groundwork.md) | The project itself, built first: TypeScript on Node.js, how it is run, type-checked, tested and linted, and how the key is read |
 | [05 — Continuous integration (DRAFT)](05-continuous-integration.md) | The linter, the type check and the tests run on every push, with the result marked on the commit; and the push chain, one command from finished branches to a confirmed `main` |

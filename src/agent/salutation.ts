@@ -1,0 +1,57 @@
+import { type EmailInputs, Tone } from "./email-state.ts";
+
+/**
+ * The greeting and the sign-off, which the program adds and the model never writes
+ * (plans/10-agent.md), exactly as the brief's two examples have them: "Hi", the recipient's first
+ * name and a comma on a line of its own; then the body; then "Best," for the direct tone or
+ * "Warm regards," for the warm one, and "Raphie" on the next line. There is no subject line. The
+ * first name is the first word of the name the person typed.
+ *
+ * A body that already holds a salutation is refused rather than wrapped, so a greeting or a
+ * sign-off is never doubled. It is recognised by shape, not by its words: a greeting line and a
+ * sign-off line are short lines ending in a comma, which no paragraph of prose does, and the
+ * sign-off may be followed by a name on a line of its own.
+ */
+
+export class SalutationInBodyError extends Error {
+  constructor(where: string) {
+    super(`The model's body ${where}, which the program adds itself; it was not wrapped.`);
+    this.name = "SalutationInBodyError";
+  }
+}
+
+export type SalutationInputs = Pick<EmailInputs, "recipientName" | "tone">;
+
+const SENDER = "Raphie";
+const SIGN_OFFS: Record<Tone, string> = {
+  [Tone.Direct]: "Best,",
+  [Tone.Warm]: "Warm regards,",
+};
+const BLANK_LINE = "\n\n";
+const SALUTATION_LINE_END = ",";
+const LINES_A_SIGN_OFF_TAKES = 2;
+
+export function withSalutation(body: string, inputs: SalutationInputs): string {
+  const trimmedBody = body.trim();
+  refuseASalutationIn(trimmedBody);
+  const greeting = `Hi ${firstNameOf(inputs.recipientName)},`;
+  const signOff = `${SIGN_OFFS[inputs.tone]}\n${SENDER}`;
+  return [greeting, trimmedBody, signOff].join(BLANK_LINE);
+}
+
+function firstNameOf(recipientName: string): string {
+  return recipientName.trim().split(/\s+/)[0] ?? "";
+}
+
+function refuseASalutationIn(body: string): void {
+  const lines = body.split("\n").map((line) => line.trim());
+  if (isSalutationLine(lines[0])) throw new SalutationInBodyError("opens with a greeting");
+  const closingLines = lines.slice(-LINES_A_SIGN_OFF_TAKES);
+  if (closingLines.some(isSalutationLine) || lines.at(-1) === SENDER) {
+    throw new SalutationInBodyError("closes with a sign-off");
+  }
+}
+
+function isSalutationLine(line: string | undefined): boolean {
+  return line?.endsWith(SALUTATION_LINE_END) ?? false;
+}

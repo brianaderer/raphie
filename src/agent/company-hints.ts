@@ -1,16 +1,18 @@
 import { z } from "zod";
 
 /**
- * The seven go-to-market hints the helper endpoint answers with, as a schema the model's answer
- * is checked against (plans/14-helper-mock.md, Data model). It holds no LangChain, so the helper
- * mock can name its errors without taking in the graph.
+ * The six facts about a company that the helper mock's model is asked for, as a schema its
+ * answer is checked against (plans/14-helper-mock.md, Data model). The seventh field of the
+ * helper's hints, the confidence, is not the model's: the mock draws it. It holds no LangChain,
+ * so the helper mock can name its errors without taking in the graph.
  */
 
-const UNKNOWN = "unknown";
 const COUNTRY_CODE = /^[A-Z]{2}$/;
+const FEWEST_REGIONS = 1;
 
-export const companyHintsSchema = z.object({
-  vertical: z.enum(["igaming", "other", UNKNOWN]),
+// Strict, so an answer that carries a field of its own, such as a confidence, does not fit.
+export const companyFactsSchema = z.strictObject({
+  vertical: z.enum(["igaming", "other"]),
   companyType: z.enum([
     "operator",
     "b2b_platform",
@@ -19,18 +21,18 @@ export const companyHintsSchema = z.object({
     "risk",
     "data",
     "compliance",
-    UNKNOWN,
   ]),
-  operatingRegions: z.array(z.string().regex(COUNTRY_CODE, "a two-letter ISO country code")),
-  supportMotion: z.enum(["high_volume", "low_volume", "mixed", UNKNOWN]),
+  operatingRegions: z
+    .array(z.string().regex(COUNTRY_CODE, "a two-letter ISO country code"))
+    .min(FEWEST_REGIONS),
+  supportMotion: z.enum(["high_volume", "low_volume", "mixed"]),
   isCryptoRelated: z.boolean(),
-  kycAmlIntensity: z.enum(["low", "medium", "high", UNKNOWN]),
-  confidence: z.number().min(0).max(1),
+  kycAmlIntensity: z.enum(["low", "medium", "high"]),
 });
 
-export type CompanyHints = z.infer<typeof companyHintsSchema>;
+export type CompanyFacts = z.infer<typeof companyFactsSchema>;
 
-/** The model answered, and its answer was not the seven hints. The message says what did not fit. */
+/** The model answered, and its answer was not the six facts. The message says what did not fit. */
 export class CompanyAnswerMisfitError extends Error {
   constructor(whatDidNotFit: string) {
     super(`The model's answer was not valid hints: ${whatDidNotFit}`);
@@ -38,9 +40,9 @@ export class CompanyAnswerMisfitError extends Error {
   }
 }
 
-/** The hints in the model's text, or a CompanyAnswerMisfitError naming what did not fit. */
-export function hintsInAnswer(text: string): CompanyHints {
-  const checked = companyHintsSchema.safeParse(parsedJson(text));
+/** The facts in the model's text, or a CompanyAnswerMisfitError naming what did not fit. */
+export function factsInAnswer(text: string): CompanyFacts {
+  const checked = companyFactsSchema.safeParse(parsedJson(text));
   if (!checked.success) throw new CompanyAnswerMisfitError(z.prettifyError(checked.error));
   return checked.data;
 }

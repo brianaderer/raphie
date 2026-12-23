@@ -9,7 +9,8 @@ the model to say hello; it stands where the real pipeline will stand, so the pat
 command to the model and the database is exercised before any real step exists.
 
 It also holds the helper mock's model step, the company analysis (`plans/14-helper-mock.md`): a
-second one-step graph that asks the model for the seven go-to-market hints about one company.
+second one-step graph that asks the model to make up six of the go-to-market hints about one
+company (every field but the confidence, which the mock draws).
 
 ## Public interface
 
@@ -18,10 +19,10 @@ second one-step graph that asks the model for the seven go-to-market hints about
 | `runHello(run, parts)` | `src/agent/hello.ts` | Records the run under `run.runKey` as started, runs the graph on `run.request`, stores each model call under the step `hello`, marks the run succeeded or failed, and answers with the text, the provider, the model and the number of attempts. A failure is the handler's own error, after the run has been marked failed. |
 | `HandlerChatModel` | `src/agent/handler-chat-model.ts` | A chat model to LangChain's interface that hands each call to the model request handler. System messages become the instructions, human messages the input. |
 | `UnsupportedConversationError` | `src/agent/handler-chat-model.ts` | Thrown, before anything is sent, for a conversation the handler's request cannot carry (an answer from the model among the messages, or no human message). |
-| `analyseCompany(company, parts)` | `src/agent/company-analysis.ts` | Runs the company analysis graph once: sends the fixed instructions in `src/agent/prompts/company-analysis.md` and one line each for the company's name and description (whichever the request carried) through `HandlerChatModel`, and answers with the hints. Fails as the model call fails, or with `CompanyAnswerMisfitError`. `parts` is the handler and an optional event listener. |
+| `analyseCompany(company, parts)` | `src/agent/company-analysis.ts` | Runs the company analysis graph once: sends the fixed instructions in `src/agent/prompts/company-analysis.md` and one line each for the company's name and description (whichever the request carried) through `HandlerChatModel`, and answers with the six facts. Fails as the model call fails, or with `CompanyAnswerMisfitError`. `parts` is the handler and an optional event listener. |
 | `COMPANY_ANALYSIS_STEP` | `src/agent/company-analysis.ts` | `analyse`, the step's name in the graph. |
-| `companyHintsSchema`, `CompanyHints`, `hintsInAnswer(text)` | `src/agent/company-hints.ts` | The `zod` schema of the seven hints, its type, and the hints in a model's text: parsed as JSON and checked against the schema. |
-| `CompanyAnswerMisfitError` | `src/agent/company-hints.ts` | The model's answer was not JSON, or not the seven hints; the message names what did not fit, in `zod`'s words. |
+| `companyFactsSchema`, `CompanyFacts`, `factsInAnswer(text)` | `src/agent/company-hints.ts` | The strict `zod` schema of the six facts (no `unknown` value in any set, at least one region, no other field), its type, and the facts in a model's text: parsed as JSON and checked against the schema. |
+| `CompanyAnswerMisfitError` | `src/agent/company-hints.ts` | The model's answer was not JSON, or not the six facts; the message names what did not fit, in `zod`'s words. |
 | `storeModelCall(recorder, where, call)` | `src/agent/call-record.ts` | Stores every attempt of a finished model call under a run and a step: exactly what was sent, the whole response, and when it was sent and answered. |
 
 ## How it works
@@ -41,12 +42,13 @@ whole, before the step goes on, and a failure to store it fails the step.
 `hello`, between `START` and `END`. It is built for each run and has no checkpointer yet
 (`plans/11-checkpointer.md`).
 
-**The company analysis.** The same shape: a state of the company and the hints, one node,
+**The company analysis.** The same shape: a state of the company and the facts, one node,
 `analyse`. The instructions are read once, when the module loads, from the file beside it, so the
 text sent is the reviewed prompt byte for byte; `npm run build` copies `src/**/prompts/` into
 `dist/` (`scripts/copy-prompts.js`), because the compiler emits only JavaScript. The model's text
-is parsed as JSON and checked against the schema; a field outside its set, a missing field or a
-confidence outside 0 to 1 fails the analysis. Fields the schema does not name are dropped. Unlike
+is parsed as JSON and checked against the schema; a value outside its field's set (`unknown`
+included), a missing field, an empty region list, or a field the schema does not name (a
+`confidence` included) fails the analysis. Unlike
 the hello graph it has no run recorder: its calls are in the request log whole, and not in the
 database.
 
@@ -54,7 +56,7 @@ database.
 
 - `@langchain/langgraph` for the graph, `@langchain/core` for messages and the chat model
   interface; both are imported only in `src/agent/`.
-- `zod`, for the hints' schema, in `src/agent/company-hints.ts`, which imports nothing from
+- `zod`, for the facts' schema, in `src/agent/company-hints.ts`, which imports nothing from
   LangChain.
 - [Model requests](model.md): the handler. [The database](database.md): `RunRecorder`.
   [Events](events.md): the listener's type.

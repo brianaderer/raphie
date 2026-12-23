@@ -142,26 +142,30 @@ your machine answer in place of the real helper for that run:
 | `always-unavailable` | Always a 503, so you can watch the retries fail. |
 | `high-confidence` | Always answers, with `confidence` 0.85. |
 | `low-confidence` | Always answers, with `confidence` 0.15. |
-| `modelled` | The helper mock: answers by asking a real model about the company, as the real helper was built to. Needs `OPENAI_API_KEY`, makes one real model call per helper request, and is charged to your OpenAI account. See below. |
+| `modelled` | The helper mock: a real model makes up plausible hints for any company, for testing, and the `confidence` is drawn at random. Needs `OPENAI_API_KEY`, makes one real model call per helper request, and is charged to your OpenAI account. See below. |
 
 The first four have no model: they know the three companies the brief names and answer every other
 name the same way, so they are what the tests use. `modelled` is for trying the tool on any company
 while the real helper is down:
 
 ```bash
-npm run cli -- --helper-stub modelled test-endpoint --body '{"name":"DraftKings"}'
+npm run cli -- --helper-stub modelled test-endpoint --body '{"name":"Big Bet Sports"}'
 ```
 
 Press Return at the URL question, as in step 3. After a few seconds you should see `Status: 200` and
-the seven hints the model gave. A company the model knows gets a high `confidence` (DraftKings got
-0.98 on 2026-12-23); an invented name gets a low one, with most hints `unknown` (an invented name got
-0.02). Two requests for the same company are two model calls, and may get different answers.
+the seven hints. The hints are made up, for testing: the model gives a plausible answer for every
+field, whether or not it knows the company, and never answers `unknown`. The `confidence` is not the
+model's; it is drawn at random, evenly between 0 and 1, to two decimal places, so any company's name
+can land on either side of the confidence line. Run the command again to see the other side. Two
+requests for the same company are two model calls, and may get different hints as well as a
+different confidence.
 
 It behaves as the real helper was seen to: about 6 requests in 100 get a 503 at once, with no model
 call, which `test-endpoint` retries; about 24 in 100 are held back, so the answer comes no sooner than
 5.7 to 14.9 seconds after the request (a floor, not added to the model's own time); a body with a
 `description` and no `name` is accepted. When the model fails, the answer is a 503 whose message
-begins `LLM API request failed:`; when its answer is not the seven hints, a 503 that says so. Every
+begins `LLM API request failed:`; when its answer is not the six facts it is asked for, a 503 that
+says so. Every
 model call is in the request log whole. Without `OPENAI_API_KEY` the program stops at once with exit
 code 2 and `OPENAI_API_KEY is not set.`
 

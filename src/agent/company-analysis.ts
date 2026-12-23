@@ -3,13 +3,13 @@ import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import type { RequestEventListener } from "../events/events.ts";
 import type { ModelRequestHandler } from "../model/handler.ts";
-import { type CompanyHints, hintsInAnswer } from "./company-hints.ts";
+import { type CompanyFacts, factsInAnswer } from "./company-hints.ts";
 import { HandlerChatModel } from "./handler-chat-model.ts";
 
 /**
  * The helper mock's one model step (plans/14-helper-mock.md): a one-step graph that asks the
- * model, through the request handler, for the seven hints about one company, and checks the
- * answer against their schema before returning it.
+ * model, through the request handler, for six facts about one company, and checks the answer
+ * against their schema before returning it.
  */
 
 /** What a request said of the company. A part the request did not carry is empty. */
@@ -34,16 +34,16 @@ const INSTRUCTIONS = readFileSync(
 
 const CompanyAnalysisState = Annotation.Root({
   company: Annotation<CompanyDetails>(),
-  hints: Annotation<CompanyHints>(),
+  facts: Annotation<CompanyFacts>(),
 });
 
-/** The hints for one company. Fails as the model call fails, or with CompanyAnswerMisfitError. */
+/** The facts about one company. Fails as the model call fails, or with CompanyAnswerMisfitError. */
 export async function analyseCompany(
   company: CompanyDetails,
   parts: CompanyAnalysisParts,
-): Promise<CompanyHints> {
-  const { hints } = await companyAnalysisGraph(parts).invoke({ company });
-  return hints;
+): Promise<CompanyFacts> {
+  const { facts } = await companyAnalysisGraph(parts).invoke({ company });
+  return facts;
 }
 
 function companyAnalysisGraph(parts: CompanyAnalysisParts) {
@@ -56,7 +56,7 @@ function companyAnalysisGraph(parts: CompanyAnalysisParts) {
       new SystemMessage(INSTRUCTIONS),
       new HumanMessage(inputFor(company)),
     ]);
-    return { hints: hintsInAnswer(message.text) };
+    return { facts: factsInAnswer(message.text) };
   };
   return new StateGraph(CompanyAnalysisState)
     .addNode(COMPANY_ANALYSIS_STEP, analyse)

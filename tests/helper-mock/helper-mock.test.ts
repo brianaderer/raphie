@@ -11,26 +11,28 @@ import { LocalServer, replyAfter, replyWith, replyWithEvents } from "../support/
 import { handlerAgainst, TEST_KEY } from "../support/model-handler.ts";
 import { eventsOfAnAnswer } from "../support/openai-stream.ts";
 
-const HINTS = {
+const FACTS = {
   vertical: "igaming",
   companyType: "operator",
   operatingRegions: ["US"],
   supportMotion: "high_volume",
   isCryptoRelated: false,
   kycAmlIntensity: "high",
-  confidence: 0.95,
 };
-const ANSWER = replyWithEvents(eventsOfAnAnswer("m", [JSON.stringify(HINTS)]));
-const NOT_HINTS = replyWithEvents(eventsOfAnAnswer("m", ["I cannot say."]));
+const ANSWER = replyWithEvents(eventsOfAnAnswer("m", [JSON.stringify(FACTS)]));
+const NOT_FACTS = replyWithEvents(eventsOfAnAnswer("m", ["I cannot say."]));
 const UNAVAILABLE = replyWith(503, { error: { message: "overloaded" } });
 // The provider's own answer to a wrong key names the key it was given.
 const KEY_REFUSED = replyWith(401, {
   error: { message: `Incorrect API key provided: ${TEST_KEY}` },
 });
-// The mock draws, in order: whether to refuse, whether to hold, and for how long.
-const NEITHER = [0.9, 0.9];
+// The mock draws, in order: whether to refuse, whether to hold, for how long when it holds, and
+// the confidence when it answers 200.
+const CONFIDENCE_DRAW = 0.736;
+const CONFIDENCE_DRAWN = 0.74;
+const NEITHER = [0.9, 0.9, CONFIDENCE_DRAW];
 const REFUSE = [0.01];
-const HOLD = [0.9, 0.01, 0];
+const HOLD = [0.9, 0.01, 0, CONFIDENCE_DRAW];
 const SHORT_HOLD_MS = 150;
 // Longer than a program takes to start and end, so a wait left running is seen as a late end.
 const LONG_HOLD_MS = 8_000;
@@ -57,12 +59,14 @@ afterEach(async () => {
   rmSync(logFolder, { recursive: true });
 });
 
-function drawing(...draws: number[]): () => number {
-  let drawn = 0;
-  return () => draws[drawn++ % draws.length] ?? 0;
+/** A source of random numbers that gives the draws in turn, and counts how many were taken. */
+function drawing(...draws: number[]) {
+  const source = Object.assign(() => draws[source.taken++ % draws.length] ?? 0, { taken: 0 });
+  return source;
 }
 
 type Draws = { draws: number[]; holdMs?: number };
+let random: ReturnType<typeof drawing>;
 
 /** The mock, with its analysis asking a local model server that gives the replies in turn. */
 async function mockAgainst(
@@ -71,9 +75,10 @@ async function mockAgainst(
 ) {
   model = await LocalServer.answering(...replies);
   const { handler } = handlerAgainst(model, logFolder);
+  random = drawing(...draws);
   const parts: HelperMockParts = {
     analyse: (company) => analyseCompany(company, { handler }),
-    random: drawing(...draws),
+    random,
     holdRange: { shortestMs: holdMs, longestMs: holdMs },
     secretsToHide: [TEST_KEY],
   };
@@ -108,12 +113,30 @@ describe("the helper mock's draws", () => {
     expect(model?.received).toHaveLength(0);
   });
 
-  test("a source that says neither gives 200 with the model's hints, unheld", async () => {
+  test("a refused request draws no confidence", async () => {
+    const url = await mockAgainst({ draws: REFUSE }, ANSWER);
+    await ask(url);
+    expect(random.taken).toBe(1);
+  });
+
+  test("a source that says neither gives 200 with the model's facts, unheld", async () => {
     const url = await mockAgainst({ draws: NEITHER, holdMs: LONG_HOLD_MS }, ANSWER);
     const { result, tookMs } = await timed(() => ask(url));
     expect(result.status).toBe(200);
-    expect(await result.json()).toEqual(HINTS);
     expect(tookMs).toBeLessThan(LONG_HOLD_MS);
+  });
+
+  test("the 200 body is the six facts and the drawn confidence, rounded to two places", async () => {
+    const url = await mockAgainst({ draws: NEITHER }, ANSWER);
+    const answer = await ask(url);
+    expect(await answer.json()).toEqual({ ...FACTS, confidence: CONFIDENCE_DRAWN });
+  });
+
+  test("two draws give two confidences for the same model answer", async () => {
+    const url = await mockAgainst({ draws: [0.9, 0.9, 0.2, 0.9, 0.9, 0.8] }, ANSWER, ANSWER);
+    const first = await (await ask(url)).json();
+    const second = await (await ask(url)).json();
+    expect([first.confidence, second.confidence]).toEqual([0.2, 0.8]);
   });
 
   test("a source that says hold answers no sooner than the drawn time after arrival", async () => {
@@ -153,8 +176,8 @@ describe("a failed analysis", () => {
     expect(text).not.toContain(TEST_KEY);
   });
 
-  test("an answer that is not the seven hints gives the 503 that says so", async () => {
-    const url = await mockAgainst({ draws: NEITHER }, NOT_HINTS);
+  test("an answer that is not the six facts gives the 503 that says so", async () => {
+    const url = await mockAgainst({ draws: NEITHER }, NOT_FACTS);
     const answer = await ask(url);
     expect(answer.status).toBe(503);
     expect((await answer.json()).message).toMatch(/not valid hints.*JSON/);

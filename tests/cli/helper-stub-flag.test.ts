@@ -103,14 +103,13 @@ describe("the --helper-stub flag", () => {
 
 describe("--helper-stub modelled", () => {
   const KEY = "test-key-that-must-not-be-shown";
-  const HINTS = {
+  const FACTS = {
     vertical: "igaming",
     companyType: "affiliate",
     operatingRegions: ["GB"],
     supportMotion: "high_volume",
     isCryptoRelated: false,
     kycAmlIntensity: "low",
-    confidence: 0.86,
   };
   // The mock's chance stays real here; its holds are made too short to slow the test.
   const SHORT_HOLDS = { HELPER_MOCK_SHORTEST_HOLD_MS: "1", HELPER_MOCK_LONGEST_HOLD_MS: "2" };
@@ -123,15 +122,16 @@ describe("--helper-stub modelled", () => {
     });
   }
 
-  test("test-endpoint prints a 200 with the hints the model gave, and says the stand-in answered", async () => {
+  test("test-endpoint prints a 200 with the facts the model gave and a drawn confidence, and says the stand-in answered", async () => {
     model = await LocalServer.answering(
-      replyWithEvents(eventsOfAnAnswer("m", [JSON.stringify(HINTS)])),
+      replyWithEvents(eventsOfAnAnswer("m", [JSON.stringify(FACTS)])),
     );
     const result = await modelled({ OPENAI_API_KEY: KEY, OPENAI_BASE_URL: model.url });
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain('stand-in is answering, playing "modelled"');
     expect(result.stdout).toContain("Status: 200");
-    expect(result.stdout).toContain('"confidence": 0.86');
+    expect(result.stdout).toContain('"companyType": "affiliate"');
+    expect(result.stdout).toMatch(/"confidence": (0|1|0\.\d{1,2})\b/);
     expect(model.received.length).toBeGreaterThanOrEqual(1);
   });
 

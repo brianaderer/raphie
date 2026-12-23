@@ -33,7 +33,8 @@ endpoint's 503 body and its `error` text, shared with the mock.
 | `low-confidence` | A 200 at once, with `confidence` 0.15. |
 
 The flag's fifth scenario, `modelled`, is not the stub's: it is [the helper mock](helper-mock.md),
-served by this module's server.
+served by this module's server, whose hints are made up by a model and whose confidence is drawn
+at random.
 
 A person starts it with the `--helper-stub` flag ([cli.md](cli.md)).
 

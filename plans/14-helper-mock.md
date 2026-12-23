@@ -18,8 +18,11 @@ company a person types.
 
 The helper stub (`plans/06-helper-stub.md`) cannot do that: it has no model, knows three
 company names from a table, and answers every other name the same way. The mock asks a model,
-through this tool's own provider module, so any company gets hints of its own and a confidence
-that depends on what the model knows of it.
+through this tool's own provider module, so any company gets hints of its own. The hints are made
+up for testing: the model gives a plausible answer for every field whether or not it knows the
+company, and the mock draws the confidence at random, so both sides of the confidence line can be
+reached with any company's name. *(Superseded 2026-12-23: the text this replaces said any company
+gets "a confidence that depends on what the model knows of it".)*
 
 The stub stays. It answers the same every time, so it is what the tests use. The mock is for a
 person running the tool.
@@ -54,8 +57,9 @@ flowchart TD
   R -- no --> D[chance: draw how long this answer is held, none for most]
   D --> A[the company analysis graph runs: one step asks the model, through the handler]
   A -- "the model fails after the requester's retries" --> U2[503: LLM API request failed, with the failure's text]
-  A -- "the model's answer is not the seven fields" --> U3[503: the answer did not fit, and what did not fit]
-  A -- "answered and fits" --> W[wait until the drawn time has passed since the request arrived]
+  A -- "the model's answer is not the six facts" --> U3[503: the answer did not fit, and what did not fit]
+  A -- "answered and fits" --> K[chance: draw the confidence, evenly between 0 and 1, to two places]
+  K --> W[wait until the drawn time has passed since the request arrived]
   U2 --> W
   U3 --> W
   W --> S[send the answer: 200 with the hints, or the 503]
@@ -68,37 +72,48 @@ back on every attempt, as any model call is (`plans/07-agentic-request-handler.m
 ## Data model
 
 **The hints.** The seven fields of the brief's example. The brief shows one value of most
-fields and names a few more in its prose; the rest of each set is extrapolated *(proposed)*.
+fields and names a few more in its prose; the rest of each set is extrapolated *(proposed)*. The
+model answers the first six, the facts; the mock draws the seventh.
 
 | Field | Values the brief shows or names | Values added *(proposed)* |
 |---|---|---|
-| `vertical` | `igaming` | `other`, `unknown` |
-| `companyType` | `operator` in the example; "B2B platform", "affiliate" and "payments supplier" in the prose; "risk, data, compliance" in the list of who the emails go to | spelled `b2b_platform`, `affiliate`, `payments`, `risk`, `data`, `compliance`; and `unknown` |
-| `operatingRegions` | `["US"]` | a list of two-letter country codes; empty when not known |
-| `supportMotion` | `high_volume` in the example; "mixed motion" in the title of the second example | spelled `mixed`; and `low_volume`, `unknown` |
+| `vertical` | `igaming` | `other` |
+| `companyType` | `operator` in the example; "B2B platform", "affiliate" and "payments supplier" in the prose; "risk, data, compliance" in the list of who the emails go to | spelled `b2b_platform`, `affiliate`, `payments`, `risk`, `data`, `compliance` |
+| `operatingRegions` | `["US"]` | a list of two-letter country codes, with at least one |
+| `supportMotion` | `high_volume` in the example; "mixed motion" in the title of the second example | spelled `mixed`; and `low_volume` |
 | `isCryptoRelated` | `false` | `true` |
-| `kycAmlIntensity` | `high` | `low`, `medium`, `unknown` |
-| `confidence` | a number from 0 to 1 | |
+| `kycAmlIntensity` | `high` | `low`, `medium` |
+| `confidence` | a number from 0 to 1 | drawn by the mock, not answered by the model |
+
+*(Superseded 2026-12-23: each set also held `unknown`, for a fact the model could not tell, and
+`operatingRegions` was empty when not known. The model now answers every fact, so neither is
+allowed.)*
 
 The added values are this tool's guess at a service whose successful answer nobody here has
 seen. Whatever reads the hints (`plans/10-agent.md`, the `background` segment) must not depend
 on the real endpoint using these spellings: a value it does not know is passed to the email's
 model as it stands or left out, and never fails the run *(proposed)*.
 
-**Confidence.** The brief says it "reflects how much the endpoint knows about the company".
-The mock's model is asked for exactly that: how much it knows of this particular company, as
-against what it read out of the name. A company it recognizes gets a high number, an invented
-name a low one. Measured on 2026-12-23 with the prompt below: DraftKings 0.95, Oddschecker
-0.86, Big Bet Sports 0.2 and 0.25, ApexPay Gaming 0.25 and 0.35, Halvorsen Group 0.02.
+**Confidence.** Drawn by the mock, evenly between 0 and 1, rounded to two decimal places, for each
+request answered 200. The model is not asked for it.
 
-**Chance.** Three things are drawn at random for each valid request, from a source of random
-numbers handed to the mock, so a test supplies its own and gets the same result every time:
+*(Superseded 2026-12-23: the model was asked how much it knew of the particular company, so a
+company it recognized got a high number and an invented name a low one. Measured that day with the
+earlier prompt: DraftKings 0.95, Oddschecker 0.86, Big Bet Sports 0.2 and 0.25, ApexPay Gaming 0.25
+and 0.35, Halvorsen Group 0.02. Since every invented name landed low, the high-confidence path
+could not be tested with one.)*
+
+**Chance.** Up to four things are drawn at random for each valid request, in the order of the
+table, from a source of random numbers handed to the mock, so a test supplies its own and gets the
+same result every time. The length of a hold is drawn only for a held answer, and the confidence
+only for an answer of 200:
 
 | Drawn | Default *(proposed)* | Where the figure comes from |
 |---|---|---|
 | Whether the request is refused at once with a 503 | 6 in 100 | 2 of 33 on the real endpoint |
 | Whether the answer is held back | 24 in 100 | 8 of 33 on the real endpoint |
 | For how long a held answer is held | evenly between 5.7 and 14.9 seconds | the shortest and longest of those 8 |
+| The confidence of an answer of 200 | evenly between 0 and 1, to two decimal places | the brief's range for `confidence` |
 
 The time drawn is measured from the request's arrival and is a floor, not an addition: an
 answer is sent once both the model has answered and the drawn time has passed. Adding the
@@ -111,14 +126,14 @@ calls and may get two different answers.
 
 ## The prompt
 
-*(proposed)* The fixed instructions the model is given on every call. When built, this text is
-the file `src/agent/prompts/company-analysis.md`, beside the email's prompts
-(`plans/10-agent.md`), and this section points to it.
+The fixed instructions the model is given on every call. The text below is the file
+`src/agent/prompts/company-analysis.md`, byte for byte, beside the email's prompts
+(`plans/10-agent.md`).
 
 ~~~markdown
 You analyse companies for a sales team. The team sells customer support automation, mainly to companies in online gambling and sports betting and to the businesses that supply them.
 
-You are given what is known about one company: its name, a description of it, or both. Report the seven facts below about that company, from what you are given and from anything you already know about that particular company. A program reads your answer, not a person.
+You are given what is known about one company: its name, a description of it, or both. Report the six facts below about that company. Use what you are given and anything you already know about that particular company. Where that does not settle a fact, give the most plausible answer for a company with that name or description. Every fact gets an answer. A program reads your answer, not a person.
 
 ## The facts
 
@@ -126,7 +141,6 @@ You are given what is known about one company: its name, a description of it, or
 
 - `igaming`: online casino, sports betting, fantasy sports and similar real-money play, and the businesses whose main customers are those companies.
 - `other`: any other market.
-- `unknown`: you cannot tell.
 
 `companyType`: the company's place in that market.
 
@@ -137,28 +151,22 @@ You are given what is known about one company: its name, a description of it, or
 - `risk`: it sells fraud or risk screening.
 - `data`: it sells odds, statistics or other feeds.
 - `compliance`: it sells identity checking, licensing or regulatory services.
-- `unknown`: you cannot tell.
 
-`operatingRegions`: the countries where the company does business, as a list of two-letter ISO country codes. An empty list when you cannot tell.
+`operatingRegions`: the countries where the company does business, as a list of two-letter ISO country codes, with at least one country.
 
 `supportMotion`: who ends up contacting the company's support, and in what numbers. Count everyone who uses what the company makes, which for a supplier can include its customers' own players when they deal with its product directly.
 
 - `high_volume`: large numbers of individual end customers, asking a small range of questions again and again.
 - `low_volume`: a small number of business customers, each with its own questions.
 - `mixed`: both of those at once.
-- `unknown`: you cannot tell.
 
-`isCryptoRelated`: `true` when cryptocurrency is part of what the company takes, pays out or sells. `false` when it is not, and when you cannot tell.
+`isCryptoRelated`: `true` when cryptocurrency is part of what the company takes, pays out or sells, and `false` otherwise.
 
-`kycAmlIntensity`: how much identity checking and anti-money-laundering work the company's own business carries: `low`, `medium` or `high`. `unknown` when you cannot tell.
+`kycAmlIntensity`: how much identity checking and anti-money-laundering work the company's own business carries: `low`, `medium` or `high`.
 
-`confidence`: a number from 0 to 1 that says how much is known about this particular company. It measures knowledge of the company, not how sure you are of a guess. It is high when the facts above rest on what you know of this company or on what its description states outright. It is low when you do not recognize the company and the facts are read out of its name alone. It is near 0 when you do not recognize the company and what you were given says little about its trade.
+## The answer
 
-## Rules
-
-Report what the name or description supports. Do not invent a history, a product or a location for a company you do not recognize: use `unknown`, or an empty list, and let `confidence` say how little is known.
-
-Answer with one JSON object that has exactly these seven fields, with the names and values given above, and nothing before or after it.
+Answer with one JSON object that has exactly these six fields, with the names and values given above, and nothing before or after it.
 ~~~
 
 The input is what the request carried, one item to a line: `Company name: <name>`, and
@@ -167,6 +175,10 @@ The input is what the request carried, one item to a line: `Company name: <name>
 The prompt holds no example answer and no company's name (`AGENTS.md`, rule 9).
 
 ### The review of this prompt
+
+*(2026-12-23: the review below was of the earlier prompt, which asked for seven facts, allowed
+`unknown`, and had the model report its own confidence. The prompt above replaced it; its real
+calls are under "The prompt that makes up the facts, four calls" at the end of this section.)*
 
 Done on 2026-12-23 by the `prompt-review` skill's procedure, on real calls. Nine calls were
 sent one at a time to `gpt-5.5` through the command line's `test-model`, each read before the
@@ -231,6 +243,21 @@ What these show, and what they do not:
 Nine calls is a reading, not a measurement. No claim is made that the prompt is good; the
 calls are there to be read.
 
+**The prompt that makes up the facts, four calls.** On 2026-12-23, through
+`npm run cli -- --helper-stub modelled test-endpoint`, against `gpt-5.5`, one at a time; the first
+was read before the rest. The confidence in each is the mock's draw, not the model's. The calls are
+in `logs/2026-12-23.log` in the worktree `.worktrees/helper-mock-promote`.
+
+| Input | The answer |
+|---|---|
+| name: Big Bet Sports | `igaming`, `operator`, `NG`, `high_volume`, not crypto, KYC `high`; confidence 0.25 |
+| name: ApexPay Gaming | `igaming`, `payments`, `CY`, `BR`, `IN`, `NG` and `ZA`, `mixed`, crypto, KYC `high`; confidence 0.03 |
+| name: ApexPay Gaming | `igaming`, `payments`, `MT` and `GB`, `mixed`, not crypto, KYC `high`; confidence 0.63 |
+| name: Halvorsen Quillmark Ventures | `other`, `b2b_platform`, `US`, `low_volume`, not crypto, KYC `low`; confidence 0.12 |
+
+Every field was answered, and no answer was `unknown`. The same name got different regions and a
+different crypto answer on two calls. The model took between 8.6 and 16.1 seconds a call.
+
 ## Edge contracts
 
 **The mock's face is the stub's.** It is served by the same local server as the helper stub
@@ -246,13 +273,14 @@ out over time and not known at once, and a body that is accepted with a `descrip
 
 **The mock** (`src/helper-mock/` *(proposed)*): takes the name and description from a checked
 request, the source of random numbers, and the company analysis; gives back a status, a body
-and how long to hold the answer. It decides the refusal and the delay, and turns a failed
+and how long to hold the answer. It decides the refusal and the delay, draws the confidence and
+adds it to the analysis's six facts to make the 200 body of seven fields, and turns a failed
 analysis into the 503 body. It imports nothing from LangChain and no provider.
 
 **The company analysis** (`src/agent/company-analysis.ts` *(proposed)*): an agent definition
 in the agent package, built as `plans/10-agent.md` builds the hello graph. One LangGraph graph
 with one step, `analyse`, which sends the prompt above and the company's details to the model
-and returns the hints. LangGraph and LangChain are imported only inside `src/agent/`.
+and returns the six facts. LangGraph and LangChain are imported only inside `src/agent/`.
 
 **The model call** goes through the agentic request handler by way of the agent package's own
 chat model, as every model call does (`plans/07-agentic-request-handler.md`,
@@ -265,8 +293,11 @@ was judged too heavy for a stand-in to test against. The text this replaces said
 is a run with its own key and is recorded as any graph's run is, under a step name of its own.)*
 
 **Holding the answer to the shape.** The prompt asks for one JSON object, and the answer is
-parsed and checked against a schema of the seven fields in code before it is returned. An
-answer that does not fit is a failed analysis. The provider is not changed.
+parsed and checked in code against a strict schema of the six facts before it is returned: no
+`unknown` in any set, at least one region, and no field the schema does not name, so an answer
+that brings its own `confidence` does not fit. An answer that does not fit is a failed analysis.
+The provider is not changed. *(Superseded 2026-12-23: the schema was of the seven fields, the
+confidence among them.)*
 
 **The 503 bodies**, in the real endpoint's shape:
 
@@ -293,14 +324,16 @@ a local server speaking the provider's wire format (`tests/support/openai-stream
 chance is a supplied source of numbers.
 
 - `tests/agent/company-analysis.test.ts`:
-  - a model that answers the seven fields gives those hints back, each field as answered;
+  - a model that answers the six facts gives those facts back, each as answered;
   - the model is asked exactly once per analysis;
   - the instructions sent are the same bytes for two different companies, and no company's
     name is in them;
+  - the instructions name the six facts and do not ask for a confidence;
   - the input holds the name, and holds the description only when one was given;
   - a model that answers text that is not JSON, JSON missing a field, a value outside a
-    field's set, and a confidence outside 0 to 1, each fail the analysis, and the failure
-    names what did not fit;
+    field's set, `unknown` for a fact, an empty region list, and a confidence of its own, each
+    fail the analysis, and the failure names what did not fit *(superseded 2026-12-23: in place
+    of the last three, a confidence outside 0 to 1)*;
   - a model that fails after the requester's retries fails the analysis, and the failure
     carries the attempts;
   - the call is in the request log, the tally and before the alerter, which shows it went
@@ -308,7 +341,10 @@ chance is a supplied source of numbers.
 - `tests/helper-mock/helper-mock.test.ts`:
   - a source that says "refuse" gives the 503 with "API service temporarily unavailable", and
     the model's server received nothing;
-  - a source that says neither gives 200 with the model's hints and no hold;
+  - a refused request draws no confidence;
+  - a source that says neither gives 200 with no hold;
+  - the 200 body is the six facts and the drawn confidence rounded to two places;
+  - two different draws give two different confidences for the same model answer;
   - a source that says "hold" gives an answer no sooner than the drawn time after arrival,
     and, when the model took longer than the drawn time, no later than the model's answer;
   - a failed analysis gives the 503 whose message begins "LLM API request failed:", and the
@@ -319,8 +355,8 @@ chance is a supplied source of numbers.
   `description` and no `name` is accepted; a body with neither gets 400; the 404 and the other
   400 cases hold as for every scenario.
 - `tests/cli/helper-stub-flag.test.ts`, added: `--helper-stub modelled test-endpoint` prints a
-  200 with the hints the local model server gave, and says the stand-in answered; with no key
-  set it stops with exit code 2 and names `OPENAI_API_KEY`; the usage text lists the scenario.
+  200 with the facts the local model server gave and a drawn confidence, and says the stand-in
+  answered; with no key set it stops with exit code 2 and names `OPENAI_API_KEY`; the usage text lists the scenario.
 
 ## Rollout
 
@@ -330,7 +366,8 @@ chance is a supplied source of numbers.
 3. The mock and its tests; the stub's server takes an answer worked out over time and a body
    with a description.
 4. The scenario on the flag. Check: `npm run cli -- --helper-stub modelled test-endpoint`, run
-   for a real company and an invented one, shows hints with a high and a low confidence; run
+   for any company several times, shows hints with a high and a low confidence *(superseded
+   2026-12-23: run for a real company and an invented one)*; run
    several times, shows a refusal the requester retries and a held answer; the log holds every
    model call whole.
 5. One email is drawn through the whole tool against the mock for each side of the confidence
@@ -348,13 +385,21 @@ working mock is enough.
 
 ## Decided
 
+- 2026-12-23: The mock exists only to test against, so its hints are made up. The model gives a
+  plausible answer for every field whether or not it knows the company, and never `unknown`; the
+  confidence is drawn at random by the mock, evenly between 0 and 1. The real model call stays.
+  This replaces the design in which the model answered `unknown` for a company it did not
+  recognize and reported its own confidence, under which every invented company name landed on
+  low confidence and the high-confidence path could not be tested with one.
 - 2026-12-23: The mock sends real model calls, and a flag given when the program starts
   controls whether the mock answers. Without the flag the tool calls the real endpoint. This
   answers OPEN-38.
 - 2026-12-23: The mock is a stand-in to test against while the real endpoint is broken. It is
   built as this plate specifies, on the stub that exists, and a working mock is enough: its
   details are not laboured. So the model's answer is held to the seven fields by the prompt
-  and a check in code, and the provider is left as it is. This answers OPEN-37.
+  and a check in code, and the provider is left as it is. This answers OPEN-37. *(The seven
+  fields are superseded by the entry above: the model's answer is held to six, and the mock
+  adds the confidence.)*
 - 2026-12-23: The helper endpoint is reverse engineered from the brief and from its observed
   behaviour, and a module mocks that behaviour. A stub already exists (`plans/06-helper-stub.md`)
   and stays.
@@ -370,6 +415,15 @@ working mock is enough.
 
 ## Change log
 
+- 2026-12-23: Built: the hints are made up for testing and the confidence is drawn at random.
+  `src/agent/prompts/company-analysis.md` replaced, asking for six facts with an answer for each;
+  `src/agent/company-hints.ts` holds a strict schema of the six facts (`companyFactsSchema`,
+  `factsInAnswer`), with no `unknown` and at least one region; `src/helper-mock/helper-mock.ts`
+  draws the confidence after the analysis answers, rounded to two places. The Data model, Chance,
+  Edge contracts, Tests and Rollout above changed to match, the earlier statements kept and marked
+  superseded; the prompt's four real calls recorded under its review. `README.md`,
+  `docs/architecture/helper-mock.md`, `docs/architecture/agent.md`,
+  `docs/architecture/helper-stub.md` and `plans/06-helper-stub.md` updated.
 - 2026-12-23: The feature carried onto the current line of history as one commit, and this
   plate renumbered from 13 to 14, with its two questions renumbered to OPEN-37 and OPEN-38. The
   commits the entries below once cited are not on this line, so their ids are dropped. One

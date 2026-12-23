@@ -9,14 +9,13 @@ import { LocalServer, replyWith, replyWithEvents } from "../support/local-server
 import { type HandlerAndItsRecords, handlerAgainst } from "../support/model-handler.ts";
 import { eventsOfAnAnswer } from "../support/openai-stream.ts";
 
-const HINTS = {
+const FACTS = {
   vertical: "igaming",
   companyType: "operator",
   operatingRegions: ["US", "CA"],
   supportMotion: "high_volume",
   isCryptoRelated: false,
   kycAmlIntensity: "high",
-  confidence: 0.95,
 };
 const UNAVAILABLE = replyWith(503, { error: { message: "overloaded" } });
 const NAMED = { name: "Northwind Wagers", description: "" };
@@ -61,19 +60,19 @@ function bodySent(index = 0): { instructions?: string; input?: string } {
 }
 
 describe("the company analysis", () => {
-  test("a model that answers the seven fields gives those hints back, each as answered", async () => {
-    const { analyse } = await analysisAgainst(answering(JSON.stringify(HINTS)));
-    expect(await analyse(NAMED)).toEqual(HINTS);
+  test("a model that answers the six facts gives those facts back, each as answered", async () => {
+    const { analyse } = await analysisAgainst(answering(JSON.stringify(FACTS)));
+    expect(await analyse(NAMED)).toEqual(FACTS);
   });
 
   test("asks the model exactly once", async () => {
-    const { analyse } = await analysisAgainst(answering(JSON.stringify(HINTS)));
+    const { analyse } = await analysisAgainst(answering(JSON.stringify(FACTS)));
     await analyse(NAMED);
     expect(server?.received).toHaveLength(1);
   });
 
   test("sends the same instructions for two companies, with no company's name in them", async () => {
-    const { analyse } = await analysisAgainst(answering(JSON.stringify(HINTS)));
+    const { analyse } = await analysisAgainst(answering(JSON.stringify(FACTS)));
     await analyse(NAMED);
     await analyse(DESCRIBED);
     const [first, second] = [bodySent(0).instructions, bodySent(1).instructions];
@@ -84,7 +83,7 @@ describe("the company analysis", () => {
   });
 
   test("the instructions are the prompt file, byte for byte", async () => {
-    const { analyse } = await analysisAgainst(answering(JSON.stringify(HINTS)));
+    const { analyse } = await analysisAgainst(answering(JSON.stringify(FACTS)));
     await analyse(NAMED);
     const prompt = readFileSync(
       new URL("../../src/agent/prompts/company-analysis.md", import.meta.url),
@@ -93,22 +92,30 @@ describe("the company analysis", () => {
     expect(bodySent().instructions).toBe(prompt);
   });
 
+  test("the instructions ask for the six facts, and not for a confidence", async () => {
+    const { analyse } = await analysisAgainst(answering(JSON.stringify(FACTS)));
+    await analyse(NAMED);
+    const instructions = bodySent().instructions ?? "";
+    for (const fact of Object.keys(FACTS)) expect(instructions).toContain(`\`${fact}\``);
+    expect(instructions).not.toContain("`confidence`");
+  });
+
   test("the input holds the name, and no description when none was given", async () => {
-    const { analyse } = await analysisAgainst(answering(JSON.stringify(HINTS)));
+    const { analyse } = await analysisAgainst(answering(JSON.stringify(FACTS)));
     await analyse(NAMED);
     expect(bodySent().input).toContain(NAMED.name);
     expect(bodySent().input).not.toContain("description");
   });
 
   test("the input holds the description when one was given", async () => {
-    const { analyse } = await analysisAgainst(answering(JSON.stringify(HINTS)));
+    const { analyse } = await analysisAgainst(answering(JSON.stringify(FACTS)));
     await analyse(DESCRIBED);
     expect(bodySent().input).toContain(DESCRIBED.name);
     expect(bodySent().input).toContain(DESCRIBED.description);
   });
 
   test("a description with no name sends no name line", async () => {
-    const { analyse } = await analysisAgainst(answering(JSON.stringify(HINTS)));
+    const { analyse } = await analysisAgainst(answering(JSON.stringify(FACTS)));
     await analyse({ name: "", description: DESCRIBED.description });
     expect(bodySent().input).toContain(DESCRIBED.description);
     expect(bodySent().input).not.toContain("name");
@@ -118,14 +125,34 @@ describe("the company analysis", () => {
 describe("an answer that does not fit fails the analysis, naming what did not fit", () => {
   test.each([
     ["text that is not JSON", "These are the facts: igaming.", "JSON"],
-    ["JSON missing a field", JSON.stringify({ ...HINTS, vertical: undefined }), "vertical"],
+    ["JSON missing a field", JSON.stringify({ ...FACTS, vertical: undefined }), "vertical"],
     [
       "a value outside a field's set",
-      JSON.stringify({ ...HINTS, supportMotion: "busy" }),
+      JSON.stringify({ ...FACTS, supportMotion: "busy" }),
       "supportMotion",
     ],
-    ["a confidence above 1", JSON.stringify({ ...HINTS, confidence: 1.5 }), "confidence"],
-    ["a confidence below 0", JSON.stringify({ ...HINTS, confidence: -0.1 }), "confidence"],
+    ["a vertical of unknown", JSON.stringify({ ...FACTS, vertical: "unknown" }), "vertical"],
+    [
+      "a company type of unknown",
+      JSON.stringify({ ...FACTS, companyType: "unknown" }),
+      "companyType",
+    ],
+    [
+      "a support motion of unknown",
+      JSON.stringify({ ...FACTS, supportMotion: "unknown" }),
+      "supportMotion",
+    ],
+    [
+      "a KYC intensity of unknown",
+      JSON.stringify({ ...FACTS, kycAmlIntensity: "unknown" }),
+      "kycAmlIntensity",
+    ],
+    [
+      "an empty region list",
+      JSON.stringify({ ...FACTS, operatingRegions: [] }),
+      "operatingRegions",
+    ],
+    ["a confidence of its own", JSON.stringify({ ...FACTS, confidence: 0.5 }), "confidence"],
   ])("%s", async (_case, answer, named) => {
     const { analyse } = await analysisAgainst(answering(answer));
     const failure = await failureOf(analyse(NAMED));
@@ -145,7 +172,7 @@ describe("the model call", () => {
   test("goes through the handler: the call is in the request log, the tally and before the alerter", async () => {
     const { analyse, records } = await analysisAgainst(
       UNAVAILABLE,
-      answering(JSON.stringify(HINTS)),
+      answering(JSON.stringify(FACTS)),
     );
     await analyse(NAMED);
     const { logger, tally, alerts }: HandlerAndItsRecords = records;

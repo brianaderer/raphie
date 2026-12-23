@@ -174,12 +174,14 @@ describe("closing the stand-in while a slow answer is still waiting", () => {
 });
 
 describe("the server under the modelled scenario", () => {
-  const MODELLED_HINTS = { vertical: "other", confidence: 0.5 };
+  const MODELLED_FACTS = { vertical: "other" };
+  // The mock's draws: not refused, not held, and the confidence.
+  const ANSWERED_WITH_HALF_CONFIDENCE = [0.9, 0.9, 0.5];
 
   async function modelledServer() {
     const mock = createHelperMock({
-      analyse: async () => MODELLED_HINTS,
-      random: drawing(...NEITHER),
+      analyse: async () => MODELLED_FACTS,
+      random: drawing(...ANSWERED_WITH_HALF_CONFIDENCE),
       secretsToHide: [],
     });
     stub = await startHelperServer(mock);
@@ -190,7 +192,7 @@ describe("the server under the modelled scenario", () => {
     const { url } = await modelledServer();
     const answer = await post(url, '{"description":"Sells odds feeds."}');
     expect(answer.status).toBe(200);
-    expect(await answer.json()).toEqual(MODELLED_HINTS);
+    expect(await answer.json()).toEqual({ ...MODELLED_FACTS, confidence: 0.5 });
   });
 
   test("a body with neither a name nor a description gets 400", async () => {

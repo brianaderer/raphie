@@ -20,6 +20,7 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 14: the helper mock exists only to test against, so its hints are made up. The model gives a plausible answer for every field whether or not it knows the company, and never `unknown`, and the mock draws the confidence at random, evenly between 0 and 1. The real model call stays. This replaces the design in which the model answered `unknown` for a company it did not recognize and reported its own confidence, under which every invented name landed on low confidence. | 2026-12-23 |
 | — | Plate 10: Raphie's field is sports betting, and the brief's two example emails are written from inside it. The model that writes the email is given that field's working knowledge, of the kind the examples show (what a sportsbook's or a supplier's support is asked about, and when), as a statement of the domain and not as the example emails themselves. Plate 10 is to be brought into line with this. | 2026-12-23 |
 | OPEN-38 | Plate 14: the mock sends real model calls, and a flag given when the program starts controls whether the mock answers. Without the flag the tool calls the real endpoint. | 2026-12-23 |
 | OPEN-37 | Plate 14: the mock is a stand-in to test against, and a working one is enough. The model's answer is held to the seven hint fields by the prompt asking for JSON and a check in code; the provider is not changed. | 2026-12-23 |

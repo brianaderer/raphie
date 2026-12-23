@@ -16,16 +16,15 @@ import { eventsOfAnAnswer } from "./openai-stream.ts";
  * Arguments: how long the model takes to answer, and how long the hold is, in milliseconds.
  */
 
-const HINTS = {
+const FACTS = {
   vertical: "igaming",
   companyType: "operator",
   operatingRegions: ["US"],
   supportMotion: "high_volume",
   isCryptoRelated: false,
   kycAmlIntensity: "high",
-  confidence: 0.95,
 };
-const HOLD = [0.9, 0.01, 0];
+const HOLD = [0.9, 0.01, 0, 0.5];
 const ASKER_PATIENCE_MS = 120;
 
 const [modelMs, holdMs] = process.argv.slice(2).map(Number) as [number, number];
@@ -33,7 +32,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 let drawn = 0;
 
 const model = await LocalServer.answering(
-  replyAfter(modelMs, replyWithEvents(eventsOfAnAnswer("m", [JSON.stringify(HINTS)]))),
+  replyAfter(modelMs, replyWithEvents(eventsOfAnAnswer("m", [JSON.stringify(FACTS)]))),
 );
 const { handler } = handlerAgainst(model, mkdtempSync(join(tmpdir(), "raphie-held-answer-")));
 const helper = await startHelperServer(

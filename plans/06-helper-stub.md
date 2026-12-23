@@ -54,7 +54,7 @@ With the flag and no scenario, the scenario is `as-specified`. The scenarios:
 | `always-unavailable` | Every valid request gets the 503 body the real endpoint sent on 2026-12-23 |
 | `high-confidence` | Always 200 at once, `confidence` 0.85 |
 | `low-confidence` | Always 200 at once, `confidence` 0.15 |
-| `modelled` | Not the stub: the helper mock (`plans/14-helper-mock.md`), served by the stub's server, which asks a real model about the company. One real model call per helper request; needs `OPENAI_API_KEY`. A body with a `description` and no `name` is accepted. |
+| `modelled` | Not the stub: the helper mock (`plans/14-helper-mock.md`), served by the stub's server, which has a real model make up the hints for any company, for testing, and draws the `confidence` at random. One real model call per helper request; needs `OPENAI_API_KEY`. A body with a `description` and no `name` is accepted. |
 
 **The hints.** The response has the brief's shape: `vertical`, `companyType`,
 `operatingRegions`, `supportMotion`, `isCryptoRelated`, `kycAmlIntensity`, `confidence`. The
@@ -130,6 +130,9 @@ Nothing logged. The flag's spelling is *(proposed)*.
 
 ## Change log
 
+- 2026-12-23: The `modelled` scenario's row says what the helper mock now does: a real model
+  makes up the hints for testing and the mock draws the `confidence` at random
+  (`plans/14-helper-mock.md`). The stub's own scenarios are unchanged.
 - 2026-12-23: The scenario `modelled` added, for the helper mock (`plans/14-helper-mock.md`). The
   server now takes any responder (`startHelperServer`), sends an answer that is worked out over
   time, ends a held answer's wait when its asker goes, and, for the mock only, accepts a body with

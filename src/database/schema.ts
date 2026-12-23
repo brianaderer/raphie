@@ -28,8 +28,9 @@ export const pipelineRuns = pgTable("pipeline_runs", {
   runKey: text("run_key").primaryKey(),
   status: runStatus("status").notNull(),
   input: jsonb("input").notNull(),
-  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
-  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  /** When the run started, and when it last ended: UTC, to the millisecond, from the program's clock. */
+  startedAt: momentInUtc("started_at").notNull(),
+  finishedAt: momentInUtc("finished_at"),
   failure: text("failure"),
 });
 

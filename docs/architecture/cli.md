@@ -16,7 +16,7 @@ on; the command that writes the email does not exist yet.
 | Command | What it does |
 |---|---|
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the status, the attempts, the time and the answer; or, when it fails, each attempt's outcome. It asks for whichever of the two was not given, offering the helper's address and a sample body. |
-| `test-model [prompt] [--instructions '<text>']` | Sends the prompt to the model. Prints the run's key, the request's events, the text as it arrives, then the provider, model and attempts, the log file's path and the tally's figures. It asks for a prompt when none is given. The run and every attempt are stored in the database. |
+| `test-model [prompt] [--instructions '<text>'] [--resume <run key>]` | Sends the prompt to the model. With `--resume`, runs under that key instead of a new one: a finished run prints its saved answer and asks the model nothing; a run that stopped part-way continues; a key with no run starts one with the prompt. Prints the run's key, the request's events, the text as it arrives, then the provider, model and attempts, the log file's path and the tally's figures. It asks for a prompt when none is given. The run and every attempt are stored in the database. |
 | `show-log [file]` | Prints a log file in readable form; today's, unless a file is named. |
 
 `--helper-stub [scenario]` or `--helper-stub=<scenario>`, before the command, answers for the helper

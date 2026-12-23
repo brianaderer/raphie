@@ -64,7 +64,7 @@ export class RunRecorder {
   async startRun(runKey: string, input: unknown): Promise<void> {
     await this.database.orm
       .insert(pipelineRuns)
-      .values({ runKey, status: "started", input })
+      .values({ runKey, status: "started", input, startedAt: new Date() })
       .onConflictDoUpdate({
         target: pipelineRuns.runKey,
         set: { status: "started", finishedAt: null, failure: null },

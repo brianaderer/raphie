@@ -181,6 +181,14 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry: `pipeline_runs.started_at` and `finished_at`
+  became UTC to the millisecond, from the program's clock, in a second migration
+  (`migrations/0001_run_times_to_the_millisecond.sql`), so a run's start and end sit on the same
+  clock as its calls and checkpoints. And a defect fixed: a start that gave up waiting before
+  the package had spawned Postgres stopped nothing, and the Postgres it spawned a moment later
+  was left running; a stop now waits for the process to exist, or the start to fail, first.
+  Found when a full test run hung; reproduced by holding Node's worker threads; held by
+  `tests/groundwork/start-database.test.ts`.
 - 2026-12-23: Built, in the commit that adds this entry, on top of `215fb71`: the program opens
   the database for a command that uses it, and its start-up errors end the program with exit
   code 1 and their message; `test-model` records its run under a new key, which it prints, and

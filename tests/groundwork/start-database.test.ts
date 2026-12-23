@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +18,11 @@ import { freePort } from "../support/free-port.ts";
 const STARTS_POSTGRES = { timeout: 120_000 };
 // Starting a process alone takes longer than this, so the wait always runs out first.
 const NO_POSTGRES_IS_READY_THIS_FAST_MS = 1;
+// Node's own number of worker threads, unless the environment sets another.
+const NODES_WORKER_THREADS = Number(process.env.UV_THREADPOOL_SIZE ?? 4);
+// The threads are let go when the start gives up, or after this. A start that waits for its
+// process lets go only then; this only bounds how long such a start is held.
+const RELEASE_THE_THREADS_AFTER_MS = 200;
 
 let folder: string;
 let port: number;
@@ -142,6 +149,28 @@ describe("bringing up the embedded Postgres", () => {
     },
   );
 
+  test(
+    "when it is not ready within the wait and has not yet spawned, it still leaves nothing running",
+    STARTS_POSTGRES,
+    async () => {
+      const directory = join(folder, "data");
+      await (await bringUp(directory)).stop();
+      // Node's file work runs on a few worker threads; while they are all held, the package
+      // cannot take the steps before it spawns Postgres, so the wait runs out first.
+      const pool = holdNodesWorkerThreads(folder);
+      const failing = bringUpEmbeddedDatabase({
+        ...optionsIn(directory),
+        readyWithinMs: NO_POSTGRES_IS_READY_THIS_FAST_MS,
+      }).catch((error: unknown) => error);
+      await Promise.race([failing, pool.heldFor(RELEASE_THE_THREADS_AFTER_MS)]);
+      await pool.release();
+      expect(await failing).toBeInstanceOf(DatabaseNotReadyError);
+      // Had a Postgres been left starting, this start would find it, or lose the folder to it.
+      await (await bringUp(directory)).stop();
+      expect(existsSync(join(directory, "postmaster.pid"))).toBe(false);
+    },
+  );
+
   test("what Postgres prints goes to its log file", STARTS_POSTGRES, async () => {
     await bringUp();
     expect(readFileSync(join(folder, "database.log"), "utf8")).toContain(
@@ -160,6 +189,26 @@ async function runQuery(url: string, text: string): Promise<unknown[]> {
   } finally {
     await client.end();
   }
+}
+
+/**
+ * Holds every one of Node's worker threads on a read from a named pipe, which waits for a writer.
+ * `release` writes to each pipe, so the reads end and the threads are free again.
+ */
+function holdNodesWorkerThreads(inFolder: string) {
+  const pipes = Array.from({ length: NODES_WORKER_THREADS }, (_, index) =>
+    join(inFolder, `held-${index}`),
+  );
+  for (const pipe of pipes) execFileSync("mkfifo", [pipe]);
+  const reads = pipes.map((pipe) => readFile(pipe));
+  return {
+    heldFor: (ms: number) => new Promise((resolveLater) => setTimeout(resolveLater, ms)),
+    async release() {
+      // Written on this thread: a write through the worker threads would wait behind the reads.
+      for (const pipe of pipes) writeFileSync(pipe, "go");
+      await Promise.all(reads);
+    },
+  };
 }
 
 async function listenOn(portToTake: number): Promise<Server> {

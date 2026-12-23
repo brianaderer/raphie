@@ -94,6 +94,9 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The checkpointer attached (rollout step 3; `plans/11-checkpointer.md`), in the
+  commit that adds this entry. The hello graph also runs the guards it is given, as steps after
+  the model's, the hook point for `plans/12-guards.md`; with none given it is the one step.
 - 2026-12-23: Built, in the commit that adds this entry, on the proposed packages, pinned:
   `@langchain/langgraph` 1.8.2, `@langchain/core` 1.5.7, and `zod` 4.6.7, which LangGraph
   requires beside it. `src/agent/handler-chat-model.ts` is the chat model of our own;

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
@@ -35,6 +36,7 @@ afterEach(async () => {
 async function testModel(
   replies: Parameters<typeof LocalServer.answering>,
   more: Record<string, string> = {},
+  commandArguments = ["Say hello to Jane."],
 ) {
   server = await LocalServer.answering(...replies);
   const environment = {
@@ -45,7 +47,7 @@ async function testModel(
     DATABASE_URL: databaseUrl,
     ...more,
   };
-  return runCli(["test-model", "Say hello to Jane."], { environment });
+  return runCli(["test-model", ...commandArguments], { environment });
 }
 
 function everythingPrinted(result: CliResult): string {
@@ -182,6 +184,23 @@ describe("test-model's record in the database", () => {
       runKey,
     ]);
     expect(steps).toEqual([{ step: "hello" }]);
+  });
+
+  test("with --resume and a finished run's key, prints its saved answer and asks the model nothing", async () => {
+    const runKey = runKeyPrinted(await testModel([HELLO]));
+    await server?.close();
+    const resumed = await testModel([HELLO], {}, ["Say hello to Jane.", "--resume", runKey]);
+    expect(resumed.exitCode).toBe(0);
+    expect(resumed.stdout).toContain(`Run: ${runKey}`);
+    expect(resumed.stdout).toContain("Hello Jane.");
+    expect(server?.received).toHaveLength(0);
+  });
+
+  test("with --resume and a key no run has, starts a run under that key", async () => {
+    const runKey = randomUUID();
+    const result = await testModel([HELLO], {}, ["Say hello to Jane.", "--resume", runKey]);
+    expect(runKeyPrinted(result)).toBe(runKey);
+    expect(server?.received).toHaveLength(1);
   });
 
   test("records each attempt exactly as it was sent, and when it was sent and answered", async () => {

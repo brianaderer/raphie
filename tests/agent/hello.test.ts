@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { type Checkpointer, checkpointerFor } from "../../src/agent/checkpointer.ts";
 import { runHello } from "../../src/agent/hello.ts";
 import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
@@ -20,6 +21,7 @@ const REQUEST = { instructions: "Answer plainly and briefly.", input: "Say hello
 
 let databaseUrl: string;
 let database: Database;
+let checkpointer: Checkpointer;
 let logFolder: string;
 let server: LocalServer | undefined;
 
@@ -27,6 +29,7 @@ beforeAll(async () => {
   databaseUrl = await createTestDatabase();
   database = await Database.connect(databaseUrl);
   await applyMigrations(database);
+  checkpointer = await checkpointerFor(database);
 });
 
 afterAll(async () => {
@@ -51,6 +54,7 @@ async function helloAgainst(...replies: Parameters<typeof LocalServer.answering>
   const parts = {
     handler: records.handler,
     recorder: new RunRecorder(database),
+    checkpointer,
     onEvent: (event: RequestEvent) => events.push(event),
   };
   return { runKey, records, events, run: () => runHello({ runKey, request: REQUEST }, parts) };

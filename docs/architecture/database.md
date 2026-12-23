@@ -37,7 +37,11 @@ script that exits first. The first start creates the folder (`initdb`) and a dat
 already running, and it is used and left running: only the process that started it stops it.
 If starting fails because another process started it a moment earlier, that one is used.
 Everything Postgres prints is appended to `logs/database.log`. A failure to start raises
-`DatabaseStartError` with Postgres's own words, the log's path, and the settings to check.
+`DatabaseStartError` with Postgres's own words, the log's path, and the settings to check. A
+server not ready within 60 seconds is stopped and raises `DatabaseNotReadyError`. The package
+spawns its process only after steps of its own, which on a busy machine can come after the wait
+has run out; stopping therefore first waits until the process exists or the start has failed,
+and then stops it, so a late start never leaves a server running.
 
 **Migrations.** `drizzle-kit` writes them: after a change to `src/database/schema.ts`,
 `npm run database:migration` compares the declaration with the last migration and writes the
@@ -49,8 +53,9 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
 
 **The tables.**
 - `pipeline_runs`: one row per run, keyed by `run_key`, with `status` (started, succeeded,
-  failed), `input`, `started_at`, `finished_at`, `failure`. Starting a run already recorded
-  marks it started again, for a resume, and keeps its first input.
+  failed), `input`, `started_at`, `finished_at` (UTC to the millisecond, from the program's
+  clock, like every other time the tool stores), `failure`. Starting a run already recorded
+  marks it started again, for a resume, and keeps its first input and its first start.
 - `api_responses`: one row per attempt on an outside service: the run, the step, the service,
   the request's idempotency key, the attempt's number, the request and the response whole,
   the status, the outcome, the duration, and `sent_at` and `answered_at`: UTC to the
@@ -58,6 +63,9 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
   the row was written. Unique on (request key, attempt), so storing the same attempt twice leaves
   one row. A response for a run never started is refused.
 - `emails`: one row per email the tool writes. The table exists; nothing writes to it yet.
+- The checkpointer's tables (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`,
+  `checkpoint_migrations`) are in the same database, but made and kept by LangGraph's own
+  package, not by these migrations ([agent.md](agent.md)).
 
 Secrets never reach a row: requests and responses pass through the same hiding the request log
 uses (`src/logger/secrets.ts`), so a key is stored as its length.

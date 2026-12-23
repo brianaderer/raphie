@@ -36,8 +36,8 @@ uses `HEAD` when none is given, unless noted.
 | `.claude/hooks/changed-files.sh` | `changed-files.sh [<commit>]` | Prints the paths the commit changed, one per line; a renamed file gives both its old path and its new one. Exit 2 if the commit does not exist; git's own exit code if git fails. |
 | `.claude/hooks/has-source-changes.sh` | `has-source-changes.sh [<commit>]` | Exit 0 if the commit changes source code or tests, exit 1 if not. On error, exit 2, or git's own exit code if git fails. Prints nothing on success. |
 | `.claude/hooks/is-skippable-commit.sh` | `is-skippable-commit.sh [<commit>]` | Exit 0 if the commit needs no documentation and no review, exit 1 if it does. On error, exit 2, or git's own exit code if git fails. Prints nothing on success. |
-| `.claude/hooks/mark-ready.sh` | `mark-ready.sh [<branch>]` | Takes a branch, the current one when none is given. Records that branch's newest commit as ready to be gathered, and prints the branch and the commit's short hash. Exit 2, with a message, if there is no such branch or, with none given, no branch is checked out. |
-| `.claude/hooks/finished-branches.sh` | `finished-branches.sh [<base>]` | Takes a branch to compare with, `main` when none is given. Prints one line, separated by tabs, per local branch that holds commits the base does not: `ready`, the branch and its number of new commits; or `held`, the branch and why it is left out. Prints nothing when no branch is ahead. Exit 2, with a message, if the base does not exist or if git cannot list the branches or count a branch's new commits; lines printed before the failure are then not the whole list. Merges and changes nothing. |
+| `.claude/hooks/mark-ready.sh` | `mark-ready.sh [<branch>]` | Takes a branch, the current one when none is given. Records that branch's newest commit as ready to be gathered, and prints the branch and the commit's short hash. Exit 2, with a message, if there is no such branch or, with none given, no branch is checked out, and exit 2 with a hint if git cannot write the mark (see below). |
+| `.claude/hooks/finished-branches.sh` | `finished-branches.sh [<base>]` | Takes a branch to compare with, `main` when none is given. Prints one line, separated by tabs, per local branch that holds commits the base does not: `ready`, the branch and its number of new commits; or `held`, the branch and why it is left out. Prints nothing when no branch is ahead. Exit 2, with a message, if the base does not exist or if git cannot list the branches or count a branch's new commits; lines printed before the failure are then not the whole list. If git cannot list the worktrees, the marked branches are held instead. Merges and changes nothing. |
 | `.claude/hooks/unreviewed-commits.sh` | `unreviewed-commits.sh <from>..<to>` or `unreviewed-commits.sh <tip> --not --remotes` | Prints the short hashes of the commits that still need the chain, oldest first. Prints nothing when the push may go. Exit 2 on error or with no arguments. |
 | `.claude/hooks/mark-reviewed.sh` | `mark-reviewed.sh [<commit>]` | Records the commit as reviewed and prints its short hash. Exit 2 if the commit does not exist. |
 | `.claude/hooks/chain-worktree.sh` | `chain-worktree.sh create <commit>` | Makes a new checkout at that commit and prints its path. |
@@ -62,15 +62,19 @@ that applies, and a branch with no reason is `ready`:
 3. no agent has marked it ready;
 4. it has moved since it was marked: the mark names a commit that is no longer the branch's newest.
    The reason gives the marked commit;
-5. git cannot read its worktree, for instance because the folder was deleted without
+5. git cannot list the worktrees, so whether one has the branch checked out, and what is in it, is
+   not known;
+6. git cannot read its worktree, for instance because the folder was deleted without
    `git worktree remove`, after which git still lists it, or because the folder has lost its `.git`
    file, without which git would answer for the checkout around it. The reason names the folder;
-6. its worktree has uncommitted work, files git does not track included;
-7. its worktree has a folder under `.chain-worktrees/`, so a push chain is open there. A folder
+7. its worktree has uncommitted work, files git does not track included;
+8. its worktree has a folder under `.chain-worktrees/`, so a push chain is open there. A folder
    left behind by a chain that stopped halfway holds the branch too, until it is removed.
 
-Reasons 5 to 7 apply only when a worktree has the branch checked out. A marked branch that no
-worktree holds is `ready`: it has nothing uncommitted to lose.
+Reasons 6 to 8 apply only when a worktree has the branch checked out. With no worktree on the
+branch, the mark alone decides, and a branch marked at its newest commit is `ready`. A worktree in
+the middle of a rebase counts as having no branch checked out, so uncommitted work there does not
+hold the branch.
 
 **Marking a branch ready.** The script cannot tell finished work from idle work by looking at files,
 so it does not try. The agent that did the work says so, by running `mark-ready.sh` once the work is
@@ -79,6 +83,11 @@ points at the branch's newest commit. A later commit does not move the mark, so 
 until it is marked again. Nothing in the script checks who runs it or whether the checks passed. That
 an agent marks only its own branch is a rule (`AGENTS.md`, rule 12). After a confirmed release the
 agent following the `push-chain` skill removes the marks of the branches it gathered.
+
+A mark outlives its branch when the branch is deleted without a release. Git cannot keep a reference
+named `topic` beside one named `topic/part`, so an old mark for a deleted branch `topic` stops
+`topic/part` from being marked. The script then exits 2, says that an old mark may be in the way and
+gives the command that lists the marks. It removes none itself.
 
 Branches are listed and counted by their full reference, so a tag that shares a branch's name does
 not change the answer.

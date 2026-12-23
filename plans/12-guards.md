@@ -127,7 +127,12 @@ about, so tone alignment is a weak signal; neither number is read against a fixe
 **The package** (`src/guards/`) *(file layout proposed)*: one file per condition under
 `src/guards/conditions/`, each exporting one condition, and the wrapper beside them. A
 condition is plain code: it imports no model package and makes no request. Adding a rule is
-adding a file and listing it; the wrapper does not change. The alignment score is not a
+adding a file and listing it; the wrapper does not change. *(Proposed, as built: a condition is handed
+the whole email and, beside it, the draft as the model wrote it; the brief's six read the whole
+email alone. A seventh condition, `no salutation in the body`, reads the draft alone and rejects a
+body that carries its own greeting or sign-off, since the program adds both
+(`plans/10-agent.md`, The salutation). It is not one of the brief's rules and is not in the
+brief's list; the email graph runs it with them.)* The alignment score is not a
 condition and is not listed with them *(proposed: `src/guards/alignment/`; as built, one file,
 `src/guards/alignment.ts`, which is all a stub needs)*; it reaches the
 embedding model only through the agentic request handler, as every model call does
@@ -351,6 +356,14 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built on branch `build/write-email`, in the commit that adds this entry, as the owner
+  ruled that a body with its own greeting or sign-off should be rejected by the guards where
+  possible: `src/guards/conditions/no-salutation-in-body.ts`, which reads the draft as the model
+  wrote it; `Condition.check` is handed that draft beside the whole email, and the six declare
+  themselves `WholeEmailCondition`, a condition that reads the whole email alone, so their code
+  and tests are unchanged; `src/guards/guards.ts` passes the draft. The email graph runs the
+  condition with the brief's six. Tests in `tests/guards/conditions/no-salutation-in-body.test.ts`
+  and `tests/guards/guards.test.ts`.
 - 2026-12-23: Built on branch `build/write-email`, in the commit that adds this entry: the graph
   calls the alignment score after the guards pass, as a step of its own (`alignment`,
   `src/agent/email-steps.ts`), with the body, the text of the tone asked for, the text of the other

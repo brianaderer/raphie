@@ -18,7 +18,7 @@ import { HandlerChatModel } from "./handler-chat-model.ts";
 import { companyInfoSegment } from "./prompt/company-info.ts";
 import { buildEmailPrompt } from "./prompt/email-prompt.ts";
 import { toneText } from "./prompt/tone.ts";
-import { salutationFrame, salutationIssuesIn, withSalutation } from "./salutation.ts";
+import { salutationFrame, withSalutation } from "./salutation.ts";
 
 /**
  * The email graph's steps (plans/10-agent.md, Edge contracts, The steps). Each is one
@@ -115,6 +115,7 @@ function emailStateOf({ inputs, helper, drafts }: EmailGraphState): EmailState {
 export function writeStep(parts: StepParts) {
   return async (state: EmailGraphState): Promise<StateUpdate> => {
     const number = state.drafts.length + 1;
+    parts.onEvent?.({ name: EventName.DraftRequested, draftNumber: number });
     const stream: KeptStream = [];
     const chatModel = chatModelKeeping(stream, state.request, parts);
     const message = await chatModel
@@ -147,19 +148,10 @@ function chatModelKeeping(stream: KeptStream, request: ModelRequest, parts: Step
   });
 }
 
-/**
- * Every condition is run on the whole email; a rejected draft joins the state with its issues. A
- * body that carries its own greeting or sign-off is rejected before the conditions run, since
- * framing it would double them, and the model is asked again like any rejected draft.
- */
+/** Every condition is run on the draft; a rejected draft joins the state with its issues. */
 export function guardsStep(parts: StepParts) {
   const tell = parts.onEvent ?? (() => {});
   return async ({ latest, inputs }: EmailGraphState): Promise<StateUpdate> => {
-    const salutationIssues = salutationIssuesIn(latest.body);
-    if (salutationIssues.length > 0) {
-      tell({ name: EventName.GuardsReject, draftNumber: latest.number, issues: salutationIssues });
-      return rejected(latest, salutationIssues);
-    }
     const draft = {
       number: latest.number,
       events: replayOf(latest.stream),

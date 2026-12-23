@@ -38,10 +38,8 @@ flowchart TD
   B0 --> P
   P --> W[step write: the model streams a draft, through the handler]
   W -- "fails after the requester's retries, or the stream breaks off" --> X1[the run ends failed; the failure carries each attempt]
-  W --> SB{"step guards: does the body carry its own greeting or sign-off? (proposed)"}
-  SB -- no --> G[step guards: every condition is run on the draft]
+  W --> G["step guards: every condition is run on the draft; one more, proposed, checks the body alone for a greeting or sign-off of its own"]
   G -- "a condition raises" --> X2[the run ends failed and names the condition]
-  SB -- "yes: one issue, the salutation" --> C
   G -- pass --> R[the program adds the greeting and the sign-off; the email is rendered]
   R --> AS["step alignment (proposed): the score of plans/12-guards.md, or no score and why; it rejects nothing; the run ends succeeded"]
   G -- reject --> C[the draft and its issues are in the state, and the state is checkpointed]
@@ -273,14 +271,15 @@ whose last or second-to-last line, ends with a comma, or whose last line is "Rap
 with `SalutationInBodyError` *(proposed: recognised by the shape of a salutation line, not by
 its words)*. Whether the email graph turns that refusal into an issue the model is asked to fix
 is for the graph's build. As first built, it did not: the write step raised the refusal and the
-run failed. *(Proposed, as now built: the guards step looks for a salutation in the body before
-the conditions run, since framing such a body would double the greeting or the sign-off. A body
-that has one becomes a rejected draft like any other, within the same limit of drafts: one issue,
-in the shape of a guard's issue (the rule "The body carries no greeting and no sign-off, because
-the program adds both.", the line that is the greeting or the sign-off, and which of the two it
-is), told to the listener as a guards reject event, and sent back to the model through
-`turn_history` and `alert`. `withSalutation` still refuses such a body, and is now reached only
-for a draft that passed.)*
+run failed. *(Proposed, as now built: the guards reject it themselves. A seventh condition,
+`no salutation in the body` (`src/guards/conditions/no-salutation-in-body.ts`), reads the draft as
+the model wrote it, before the greeting and the sign-off are joined to it, and reports each
+greeting or sign-off line as an issue in the same shape as every other condition's: the rule "The
+body carries no greeting and no sign-off, because the program adds both", the line, and which of
+the two it is. The graph runs it with the brief's six, so it is in the same verdicts, the same
+reject event and the same rewrite loop, within the same limit of drafts. The brief's six are
+unchanged and remain the brief's list. `withSalutation` still refuses such a body, as the last
+line of defence for a caller that skips the guards.)*
 
 **The guards** (`plans/12-guards.md`) are a step: they take the write step's stream and
 report. As built, the write step keeps the request's text events and its last event in the state,
@@ -446,14 +445,24 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
-- 2026-12-23: Built on branch `build/write-email`, in the commit that adds this entry, all
+- 2026-12-23: The salutation check moved from the graph into the guards, as the owner ruled that
+  the guards should reject such a draft where they can: the condition
+  `src/guards/conditions/no-salutation-in-body.ts`, run with the brief's six; the guards now hand
+  every condition the draft as the model wrote it beside the whole email
+  (`src/guards/condition.ts`). The write step tells the listener when a draft is requested, with
+  its number (`draft requested`, `src/events/events.ts`), for the command's "writing" line
+  *(proposed)*. In the commit that adds this entry; tests in
+  `tests/guards/conditions/no-salutation-in-body.test.ts`, `tests/guards/guards.test.ts` and
+  `tests/agent/email-graph.test.ts`.
+- 2026-12-23: Built on branch `build/write-email` (5b6bf2c), all
   *(proposed)*: a body that arrives with its own greeting or sign-off becomes a rejected draft
   (The salutation, in the edge contracts), in place of failing the run with
   `SalutationInBodyError`; a fifth step, `alignment`, after the guards pass, gives the email its
   alignment score (`plans/12-guards.md`), kept in the state and so checkpointed, and returned with
   the email; `src/agent/prompt/tone.ts` gains `toneText(tone)`, the text of a named tone. Tests in
   `tests/agent/email-graph.test.ts`, `tests/agent/email-checkpoints.test.ts` and
-  `tests/agent/prompt/segments.test.ts`.
+  `tests/agent/prompt/segments.test.ts`. At first the graph's guards step looked for the
+  salutation itself; that was moved into the guards (the entry above).
 - 2026-12-23: Rollout steps 5, 6 and 7 built on branch `build/email`: the email graph, its
   guards step and the return of a rejected draft, with the checkpointer attached and the resume
   tests. The settings `GUARDS_MAX_DRAFTS` and `HELPER_SLOW_ALERT_MS` (f5a5db3); the confidence

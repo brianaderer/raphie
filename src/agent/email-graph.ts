@@ -1,9 +1,10 @@
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import type { ConfidenceLines } from "../config/config.ts";
 import type { RunRecorder } from "../database/recorder.ts";
-import type { GuardsEvent, HintsEvent, RequestEvent } from "../events/events.ts";
+import type { DraftEvent, GuardsEvent, HintsEvent, RequestEvent } from "../events/events.ts";
 import type { AlignmentScore, Embedder } from "../guards/alignment.ts";
 import { BRIEF_CONDITIONS } from "../guards/conditions/brief-conditions.ts";
+import { noSalutationInBody } from "../guards/conditions/no-salutation-in-body.ts";
 import { Guards } from "../guards/guards.ts";
 import type { GoToMarketHelper } from "../helper/helper-client.ts";
 import type { ModelRequestHandler } from "../model/handler.ts";
@@ -22,6 +23,7 @@ import {
   type WrittenDraft,
   writeStep,
 } from "./email-steps.ts";
+import { SENDER } from "./salutation.ts";
 
 /**
  * The email graph (plans/10-agent.md, Flow): four inputs in, one cold outreach email out, by a
@@ -38,8 +40,11 @@ import {
 
 export { EmailStep };
 
+/** The brief's six, and the condition that the body carries no greeting or sign-off of its own. */
+const EMAIL_CONDITIONS = [...BRIEF_CONDITIONS, noSalutationInBody(SENDER)];
+
 /** Everything a caller is told while the graph runs, in order. */
-export type EmailRunEvent = RequestEvent | GuardsEvent | HintsEvent;
+export type EmailRunEvent = RequestEvent | GuardsEvent | HintsEvent | DraftEvent;
 
 export interface EmailSettings {
   /** The most drafts of one email, the first and its rewrites (GUARDS_MAX_DRAFTS). */
@@ -56,7 +61,7 @@ export interface EmailParts {
   recorder: RunRecorder;
   checkpointer: Checkpointer;
   settings: EmailSettings;
-  /** The brief's six conditions unless others are given. */
+  /** The brief's six conditions and the one against a salutation in the body, unless others are given. */
   guards?: Guards;
   onEvent?: (event: EmailRunEvent) => void;
 }
@@ -117,7 +122,7 @@ export async function emailHistory(runKey: string, parts: EmailParts): Promise<C
 }
 
 function emailGraph(runKey: string, parts: EmailParts) {
-  const steps = { runKey, ...parts, guards: parts.guards ?? new Guards(BRIEF_CONDITIONS) };
+  const steps = { runKey, ...parts, guards: parts.guards ?? new Guards(EMAIL_CONDITIONS) };
   return new StateGraph(EmailGraphState)
     .addNode(EmailStep.Hints, hintsStep(steps))
     .addNode(EmailStep.Prompt, promptStep())

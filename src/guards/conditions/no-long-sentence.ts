@@ -1,9 +1,9 @@
-import { type Condition, issueOf, verdictOf } from "../condition.ts";
+import { issueOf, verdictOf, type WholeEmailCondition } from "../condition.ts";
 import { sentencesOf, wordsOf } from "../sentences.ts";
 
 const MOST_WORDS_IN_A_SENTENCE = 30;
 
-export const noLongSentence: Condition = {
+export const noLongSentence: WholeEmailCondition = {
   name: "no long sentence",
   rule: `No single sentence may exceed ${MOST_WORDS_IN_A_SENTENCE} words`,
   async check(email) {

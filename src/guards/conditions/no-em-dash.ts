@@ -1,9 +1,9 @@
-import { type Condition, issueOf, verdictOf } from "../condition.ts";
+import { issueOf, verdictOf, type WholeEmailCondition } from "../condition.ts";
 import { sentencesOf } from "../sentences.ts";
 
 const EM_DASH = "\u2014";
 
-export const noEmDash: Condition = {
+export const noEmDash: WholeEmailCondition = {
   name: "no em dash",
   rule: "Em dashes (\u2014) must never appear",
   async check(email) {

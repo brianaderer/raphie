@@ -123,10 +123,13 @@ describe("a run whose first draft passes", () => {
   test("tells the listener of the hints, then of the draft, in order", async () => {
     const { events, write } = runAgainst(await rigWith([modelWriting(PASSING_BODY)]));
     await write();
-    const ours = events.map((event) => event.name).filter((name) => /^(hints|guards) /.test(name));
+    const ours = events
+      .map((event) => event.name)
+      .filter((name) => /^(hints|guards|draft) /.test(name));
     expect(ours).toEqual([
       EventName.HintsRequested,
       EventName.HintsReceived,
+      EventName.DraftRequested,
       EventName.GuardsStreaming,
       EventName.GuardsChecking,
       EventName.GuardsPass,
@@ -168,6 +171,18 @@ describe("a draft the guards reject", () => {
     const rewrite = modelRequestBody(rig.model, 1).input;
     expect(rewrite).toContain(FANTASTIC_BODY);
     expect(rewrite).toContain('The word "fantastic"');
+  });
+
+  test("is followed by the next draft's request, numbered", async () => {
+    const { events, write } = runAgainst(
+      await rigWith([modelWriting(FANTASTIC_BODY), modelWriting(PASSING_BODY)]),
+    );
+    await write();
+    const requested = events.filter((event) => event.name === EventName.DraftRequested);
+    expect(requested).toEqual([
+      { name: EventName.DraftRequested, draftNumber: 1 },
+      { name: EventName.DraftRequested, draftNumber: 2 },
+    ]);
   });
 
   test("is followed by a draft checked by every condition, not only the one that failed", async () => {

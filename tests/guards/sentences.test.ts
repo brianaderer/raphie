@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { KNOWN_PREFIXES, sentencesOf, wordsOf } from "../../src/guards/sentences.ts";
+import {
+  firstWordForComparisonOf,
+  KNOWN_PREFIXES,
+  sentencesOf,
+  wordsOf,
+} from "../../src/guards/sentences.ts";
 
 describe("splitting an email into sentences", () => {
   test.each([
@@ -71,5 +76,19 @@ describe("splitting a sentence into words", () => {
 
   test("ignores runs of spaces at the ends and between words", () => {
     expect(wordsOf("  two   words ")).toEqual(["two", "words"]);
+  });
+});
+
+describe("the first word of a sentence, as the rules compare it", () => {
+  test("is the same whatever its capitals", () => {
+    expect(firstWordForComparisonOf("FURTHERMORE we help.")).toBe("furthermore");
+  });
+
+  test("leaves out the punctuation around it", () => {
+    expect(firstWordForComparisonOf('"Furthermore," we help.')).toBe("furthermore");
+  });
+
+  test("keeps a hyphenated word whole", () => {
+    expect(firstWordForComparisonOf("Well-known teams help.")).toBe("well-known");
   });
 });

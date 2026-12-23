@@ -62,3 +62,15 @@ export type RequestEvent = OfOneRequest &
   );
 
 export type RequestEventListener = (event: RequestEvent) => void;
+
+/** One way a draft broke one of the brief's rules, as the guards report it (plans/12-guards.md). */
+export interface GuardsIssue {
+  /** The name of the condition that found it. */
+  condition: string;
+  /** The rule, in the brief's words. */
+  rule: string;
+  /** The part of the draft that broke the rule: the sentence or sentences, whole. */
+  excerpt: string;
+  /** What is wrong with that part, in one plain sentence. */
+  explanation: string;
+}

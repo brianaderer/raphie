@@ -22,6 +22,7 @@ const PREFIXES_IN_LOWER_CASE = new Set(KNOWN_PREFIXES.map((prefix) => prefix.toL
 const PUNCTUATION_THEN_SPACE = /[.?!](?=\s|$)/g;
 const NEW_LINE = /\r?\n/;
 const SPACES = /\s+/;
+const PUNCTUATION_AROUND_A_WORD = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
 
 export function sentencesOf(email: string): string[] {
   return email
@@ -32,6 +33,12 @@ export function sentencesOf(email: string): string[] {
 
 export function wordsOf(sentence: string): string[] {
   return sentence.split(SPACES).filter((word) => word !== "");
+}
+
+/** The first word as two rules compare it: in lower case, without the punctuation around it. */
+export function firstWordForComparisonOf(sentence: string): string {
+  const firstWord = wordsOf(sentence)[0] ?? "";
+  return firstWord.replace(PUNCTUATION_AROUND_A_WORD, "").toLowerCase();
 }
 
 function sentencesOfLine(line: string): string[] {

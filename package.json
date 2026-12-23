@@ -27,6 +27,7 @@
     "dotenv": "18.0.10",
     "drizzle-orm": "0.45.4",
     "embedded-postgres": "19.0.0-beta.20",
+    "mustache": "4.2.0",
     "openai": "7.82.1",
     "pg": "8.23.1",
     "pino": "10.4.0",
@@ -34,6 +35,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@types/mustache": "4.2.6",
     "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
     "@vitest/coverage-v8": "5.1.2",

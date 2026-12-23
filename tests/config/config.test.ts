@@ -208,7 +208,8 @@ describe("the lines between the helper's three confidence treatments", () => {
   });
 
   test("a lower line above the upper one is refused, naming both", () => {
-    const read = () => readSettings({ HELPER_CONFIDENCE_HIGH: "0.3", HELPER_CONFIDENCE_LOW: "0.5" });
+    const read = () =>
+      readSettings({ HELPER_CONFIDENCE_HIGH: "0.3", HELPER_CONFIDENCE_LOW: "0.5" });
     expect(read).toThrow(InvalidSettingError);
     expect(read).toThrow(/HELPER_CONFIDENCE_LOW.*HELPER_CONFIDENCE_HIGH/);
   });

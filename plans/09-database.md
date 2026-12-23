@@ -182,6 +182,11 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry: the `emails` table without
+  `sender_name` and `subject`, in a new migration written by `drizzle-kit` from the corrected
+  declaration (`migrations/0002_emails_without_sender_or_subject.sql`); the first migration is
+  not edited. Dropping the two columns loses nothing: no command has ever written a row to
+  `emails`. Held by `tests/database/migrations.test.ts`.
 - 2026-12-23: The `emails` table corrected against the brief: no sender's name, since every
   email is from Raphie, and no subject, since the brief's emails are a body only.
 - 2026-12-23: In the commit that adds this entry: `DATABASE_URL` may carry a name and password,

@@ -52,6 +52,31 @@ describe("the migrations", () => {
     ]);
   });
 
+  test("give the emails table the brief's inputs and a body, with no sender and no subject", async () => {
+    await applyMigrations(database);
+    const columns = await runQuery(
+      url,
+      `select column_name from information_schema.columns
+       where table_name = 'emails' order by ordinal_position`,
+    );
+    expect(columns.map((column) => column.column_name)).toEqual([
+      "id",
+      "run_key",
+      "recipient_name",
+      "company_name",
+      "tone",
+      "company_description",
+      "hints",
+      "hints_used",
+      "hints_confidence",
+      "body",
+      "word_count",
+      "provider",
+      "model",
+      "created_at",
+    ]);
+  });
+
   test("applied twice, change nothing the second time", async () => {
     await applyMigrations(database);
     const appliedOnce = await appliedMigrations();

@@ -58,13 +58,16 @@ export const apiResponses = pgTable(
   (table) => [unique("api_responses_request_key_attempt").on(table.requestKey, table.attempt)],
 );
 
-/** One row per email the tool produced. Never updated: another attempt is another row. */
+/**
+ * One row per email the tool produced: the brief's four answers, the helper's hints and the body.
+ * Every email is from Raphie and the brief's emails are a body only, so there is no sender and no
+ * subject. Never updated: another attempt is another row.
+ */
 export const emails = pgTable("emails", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   runKey: text("run_key")
     .notNull()
     .references(() => pipelineRuns.runKey),
-  senderName: text("sender_name").notNull(),
   recipientName: text("recipient_name").notNull(),
   companyName: text("company_name").notNull(),
   tone: emailTone("tone").notNull(),
@@ -74,7 +77,6 @@ export const emails = pgTable("emails", {
   hintsUsed: boolean("hints_used").notNull(),
   /** The helper's confidence that decided whether the hints were used; null with no hints. */
   hintsConfidence: doublePrecision("hints_confidence"),
-  subject: text("subject").notNull(),
   body: text("body").notNull(),
   wordCount: integer("word_count").notNull(),
   provider: text("provider").notNull(),

@@ -62,7 +62,11 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
   millisecond, taken when the attempt was sent and when it was answered or given up on, not when
   the row was written. Unique on (request key, attempt), so storing the same attempt twice leaves
   one row. A response for a run never started is refused.
-- `emails`: one row per email the tool writes. The table exists; nothing writes to it yet.
+- `emails`: one row per email the tool writes: the brief's four answers (the recipient's name,
+  the company's name, its description and the tone), the helper's hints and whether they were
+  used, the body, its word count, the provider and model. No sender, since every email is from
+  Raphie, and no subject, since the brief's emails are a body only. The table exists; nothing
+  writes to it yet.
 - The checkpointer's tables (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`,
   `checkpoint_migrations`) are in the same database, but made and kept by LangGraph's own
   package, not by these migrations ([agent.md](agent.md)).

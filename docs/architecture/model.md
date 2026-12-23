@@ -4,22 +4,24 @@
 
 ## Purpose
 
-`src/model/` is the one way the tool asks a language model for something. It picks a provider and
-a model, has the requester make the request, and keeps figures on how each model does.
+`src/model/` is the one way the tool asks a language model for something: text from a model that
+writes, or vectors from a model that embeds. It picks a provider and a model, has the requester
+make the request, and keeps figures on how each model does.
 
 ## Public interface
 
 | Name | File | What it does |
 |---|---|---|
-| `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, listeners?)` answers with the text, the provider, the model, the request's id and the attempts. `listeners.onEvent` is told of each event; `listeners.onCallFinished` is handed the `FinishedModelCall` once the request has ended, answered or not, before `complete` answers or fails. `figures()` gives the tally's figures for every model that could be chosen. |
+| `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, listeners?)` answers with the text, the provider, the model, the request's id and the attempts. `listeners.onEvent` is told of each event; `listeners.onCallFinished` is handed the `FinishedModelCall` once the request has ended, answered or not, before `complete` answers or fails. `embed(texts, listeners?)` answers with `ModelEmbeddings`. `figures()` gives the tally's figures for every model that writes. |
+| `ModelEmbeddings`, `EmbeddingListeners`, `ModelEmbeddingsMissingError` | `src/model/embeddings.ts` | One vector per text, in the order of the texts, with the provider, the model, the request's id, the duration and the attempts; the one listener an embedding request takes (`onEvent`); and the failure for an answer that does not hold one vector per text, which carries the attempts. |
 | `FinishedModelCall` | `src/model/handler.ts` | The provider, the model, the request, exactly what was sent (`sent`, as the provider describes it) and every attempt. |
-| `ModelRequest`, `ModelProvider` | `src/model/provider.ts` | What is asked (`instructions` and `input`), and what a provider must supply: its name, models, limits, the operation for one call, and how to read the text out of an answer. |
-| `OpenAiProvider`, `OPENAI_LIMIT_SETTINGS` | `src/model/providers/openai.ts` | The one provider, and the variables that set its limits. |
+| `ModelRequest`, `ModelProvider` | `src/model/provider.ts` | What is asked (`instructions` and `input`), and what a provider must supply: its name, models that write, limits, the operation for one call, and how to read the text out of an answer; and its embedding models, the operation for one embeddings request, and how to read the vectors out of its answer. |
+| `OpenAiProvider`, `OPENAI_LIMIT_SETTINGS`, `OPENAI_EMBEDDING_MODEL_SETTING` | `src/model/providers/openai.ts` | The one provider, the variables that set its limits, and the variable and default of its embedding model. |
 | `ModelChooser`, `FirstCandidateChooser` | `src/model/chooser.ts` | How a model is chosen. The installed chooser takes the first candidate. |
 | `ModelCallTally` | `src/model/tally.ts` | `record(call)` and `figuresFor(provider, model)`. |
 | `ModelAnswerEmptyError`, `NoModelAvailableError` | `handler.ts`, `chooser.ts` | The model answered with no text; there was no model to choose. |
 
-`complete` also raises the requester's three errors ([requester.md](requester.md)).
+`complete` and `embed` also raise the requester's three errors ([requester.md](requester.md)).
 
 ## How it works
 
@@ -53,6 +55,24 @@ incomplete one is not, because the same request would be cut short the same way.
 been handed on, neither is retried ([requester.md](requester.md)). The service's
 reason is in the alert and, for an incomplete one, in the message of the error raised. A stream that
 stops without any of these endings counts as a failed connection.
+
+**Embeddings.** A provider lists the models that write (`models`) and the models that embed
+(`embeddingModels`) apart, and that is what says what each model is for. `embed` hands the chooser
+only the embedding candidates and `complete` only the writing ones, so neither request can reach the
+other kind of model. `embed` then runs exactly as `complete` does: the same limits from the chosen
+provider, the same requester, every attempt passed to the caller, the alerter and the tally. The
+answer is not streamed, so the caller sees status events and no tokens. When the answer does not hold
+one vector per text, `embed` raises `ModelEmbeddingsMissingError` with the attempts. The duration is
+from the first attempt sent to the last answered. An embedding request has no `onCallFinished`: it is
+in the request log whole but is not handed over to be stored in the database.
+
+**The OpenAI provider's embeddings** go to the embeddings endpoint through the `openai` package,
+with every text in one request. It asks for the vectors as numbers (`encoding_format: "float"`),
+because left unasked the package asks for base64 and decodes it itself, and then what is recorded as
+sent would not be what was sent. The answer's body is kept whole, so the request log holds every
+vector. Vectors are read in the order of each one's `index`, not the order they arrive in. The
+embedding model is `text-embedding-3-small` unless the provider is given another; whoever makes the
+provider reads `OPENAI_EMBEDDING_MODEL` with `readModelName` and passes it in. No command does yet.
 
 **An empty answer.** When a completed response holds no text, `complete` raises
 `ModelAnswerEmptyError`. The attempt itself counts as a success in the tally, and this error does
@@ -91,8 +111,11 @@ proves that rule bites.
 
 - `OPENAI_API_KEY`, `OPENAI_BASE_URL` and the five `OPENAI_` limits ([config.md](config.md)). The
   command line reads them and hands them in.
+- `OPENAI_EMBEDDING_MODEL`, default `text-embedding-3-small`, stated in
+  `src/model/providers/openai.ts`. No command reads it yet.
 - `model-calls-<YYYY-MM-DD>.log` (UTC) in the log's folder. It holds figures only; what was said is
   in the request log. Nothing deletes or rotates it.
 
 The tests are in `tests/model/`. They use a local server that replays the shape of a real OpenAI
-stream, and make no call to OpenAI.
+stream, and of an embeddings answer as the package's types declare it
+(`tests/support/openai-embeddings.ts`), and make no call to OpenAI.

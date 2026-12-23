@@ -17,9 +17,10 @@ environment variable itself. `src/cli.ts` passes the process's environment in.
 | `readOpenAiKey(environment)` | Answers with the key, or raises `MissingSettingError` or `MalformedSecretError`. |
 | `readOpenAiBaseUrl(environment)` | Answers with the address in `OPENAI_BASE_URL`, or `undefined` when it is not set. |
 | `readProviderLimits(environment, settings)` | Answers with a model provider's `ProviderLimits`: the provider's own defaults, each replaced by its variable when that is set. |
+| `readModelName(environment, setting)` | Answers with the model a `ModelNameSetting` names: its variable's value, trimmed, or the provider's default when the variable is unset or empty. |
 | `hasCredentials(url)` | Whether a URL carries a user name or a password. |
 | `InvalidSettingError`, `MissingSettingError`, `MalformedSecretError` | A setting a person must correct. Each message names the variable; the last never repeats the value. |
-| `RequestPolicy`, `ProviderLimits`, `ProviderLimitSettings`, `LogSettings`, `DatabaseSettings`, `EmbeddedDatabaseSettings`, `Settings`, `Environment`, `LogLevel` | The types and the enum of levels that other modules share. |
+| `RequestPolicy`, `ProviderLimits`, `ProviderLimitSettings`, `ModelNameSetting`, `LogSettings`, `DatabaseSettings`, `EmbeddedDatabaseSettings`, `Settings`, `Environment`, `LogLevel` | The types and the enum of levels that other modules share. |
 
 ## How it works
 
@@ -78,6 +79,7 @@ variable, and `README.md` explains each.
 | `OPENAI_BASE_URL` | the `openai` package's own address |
 | `OPENAI_ATTEMPT_TIMEOUT_MS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_TOTAL_BUDGET_MS`, `OPENAI_FIRST_BACKOFF_MS` | the matching `HELPER_` limit |
 | `OPENAI_SLOW_ALERT_MS` | `5000`, stated in `src/model/providers/openai.ts` |
+| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small`, stated in `src/model/providers/openai.ts`; read by no command yet |
 | `DATABASE_URL` | unset: the tool runs its own Postgres ([database.md](database.md)) |
 | `DATABASE_DIRECTORY` | `data/postgres` |
 | `DATABASE_PORT` | `54329` |

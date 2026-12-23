@@ -15,7 +15,7 @@ built. The command that writes an email is not.
 | `src/config/` | [config.md](config.md) | Reads every setting, gives defaults and refuses bad values |
 | `src/requester/` | [requester.md](requester.md) | Makes one request with time limits, retries and a total budget |
 | `src/agent/` | [agent.md](agent.md) | Runs the model pipeline as a LangGraph graph; today a one-step stub |
-| `src/model/` | [model.md](model.md) | Asks a language model for text through the requester, and counts how each model does |
+| `src/model/` | [model.md](model.md) | Asks a language model for text or for vectors through the requester, and counts how each model does |
 | `src/events/` | [events.md](events.md) | The shared names and types of what happens to a request |
 | `src/logger/` | [logger.md](logger.md) | Writes the durable request log, and renders it for a person |
 | `src/alerts/` | [alerts.md](alerts.md) | Tells a person at once that a call failed or was slow |
@@ -40,7 +40,7 @@ flowchart LR
 `test-endpoint` is shorter: the command calls the requester, which sends the HTTP request itself.
 
 Tests are in `tests/<module>/` and run with `npm test`. `tests/support/` holds what they share: local
-HTTP servers, the shape of an OpenAI stream, a way to run the program as a child process, temporary
+HTTP servers, the shape of an OpenAI stream and of an OpenAI embeddings answer, a way to run the program as a child process, temporary
 folders, an alert channel that keeps what it is given, helpers that read a log file's lines and
 catch the error a promise rejects with, and the tests' own Postgres. That Postgres is started once
 before the tests run (`tests/support/database-cluster.ts`, named in `vitest.config.ts`), in a

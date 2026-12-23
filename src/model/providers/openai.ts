@@ -1,6 +1,10 @@
 import OpenAI, { APIError } from "openai";
 import type { Response, ResponseStreamEvent } from "openai/resources/responses/responses";
-import type { ProviderLimitSettings, ProviderLimits } from "../../config/config.ts";
+import type {
+  ModelNameSetting,
+  ProviderLimitSettings,
+  ProviderLimits,
+} from "../../config/config.ts";
 import { AttemptOutcomeKind } from "../../events/events.ts";
 import {
   type AttemptContext,
@@ -14,6 +18,12 @@ import type { ModelProvider, ModelRequest } from "../provider.ts";
 
 const PROVIDER_NAME = "openai";
 const MODELS = ["gpt-5.5"] as const;
+
+/** The model that turns text into vectors, and the variable that replaces it (plans/15-smoke-and-evals.md). */
+export const OPENAI_EMBEDDING_MODEL_SETTING: ModelNameSetting = {
+  variable: "OPENAI_EMBEDDING_MODEL",
+  defaultModel: "text-embedding-3-small",
+};
 
 /**
  * This provider's limits, and the variable that sets each (plans/07-agentic-request-handler.md).
@@ -36,6 +46,8 @@ export interface OpenAiProviderParts {
   limits: ProviderLimits;
   /** Where the API is. Left out, the package's own address. */
   baseUrl?: string;
+  /** The model that turns text into vectors. Left out, this module's default. */
+  embeddingModel?: string;
 }
 
 const TEXT_DELTA_EVENT = "response.output_text.delta";
@@ -49,10 +61,12 @@ export class OpenAiProvider implements ModelProvider {
   readonly name = PROVIDER_NAME;
   readonly models = MODELS;
   readonly limits: ProviderLimits;
+  readonly embeddingModels: readonly string[];
   private readonly client: OpenAI;
 
   constructor(parts: OpenAiProviderParts) {
     this.limits = parts.limits;
+    this.embeddingModels = [parts.embeddingModel ?? OPENAI_EMBEDDING_MODEL_SETTING.defaultModel];
     this.client = new OpenAI({
       apiKey: parts.apiKey,
       baseURL: parts.baseUrl,
@@ -78,6 +92,42 @@ export class OpenAiProvider implements ModelProvider {
 
   textOf(answerBody: unknown): string {
     return outputItemsOf(answerBody).flatMap(textPartsOf).join("");
+  }
+
+  embeddingOperationFor(model: string, texts: readonly string[]): Operation {
+    return {
+      describe: (marks) => ({
+        provider: PROVIDER_NAME,
+        model,
+        body: embeddingsBodyFor(model, texts),
+        headers: headersFor(marks),
+      }),
+      attempt: (context) => this.embeddingAttempt(model, texts, context),
+    };
+  }
+
+  vectorsOf(answerBody: unknown): number[][] {
+    return embeddingsOf(answerBody)
+      .sort((earlier, later) => earlier.index - later.index)
+      .map((embedding) => embedding.embedding);
+  }
+
+  private async embeddingAttempt(
+    model: string,
+    texts: readonly string[],
+    context: AttemptContext,
+  ): Promise<AttemptOutcome> {
+    try {
+      const { data, response } = await this.client.embeddings
+        .create(embeddingsBodyFor(model, texts), {
+          signal: context.signal,
+          headers: headersFor(context),
+        })
+        .withResponse();
+      return { kind: AttemptOutcomeKind.Answered, status: response.status, body: data };
+    } catch (error) {
+      return outcomeOfFailure(error, context.signal);
+    }
   }
 
   private async attempt(
@@ -188,4 +238,25 @@ function textPartsOf(outputItem: unknown): string[] {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+// Floats asked for by name: left unasked, the package asks for base64 and decodes it itself, so
+// the body on the wire would differ from the body described for the record.
+function embeddingsBodyFor(model: string, texts: readonly string[]) {
+  const encoding: "float" = "float";
+  return { model, input: [...texts], encoding_format: encoding };
+}
+
+interface EmbeddingOfOneText {
+  index: number;
+  embedding: number[];
+}
+
+function embeddingsOf(answerBody: unknown): EmbeddingOfOneText[] {
+  const data = isRecord(answerBody) ? answerBody.data : undefined;
+  return Array.isArray(data) ? data.filter(isEmbeddingOfOneText) : [];
+}
+
+function isEmbeddingOfOneText(value: unknown): value is EmbeddingOfOneText {
+  return isRecord(value) && typeof value.index === "number" && Array.isArray(value.embedding);
 }

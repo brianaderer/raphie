@@ -337,7 +337,24 @@ retries, in the request log whole, in the tally and before the alerter. What cha
   provider's existing limit, `OPENAI_SLOW_ALERT_MS`;
 - the answer is not streamed: the request's status events are emitted, and no token events;
 - the request log holds the inputs and the vectors whole (about 1536 numbers per text), as
-  `AGENTS.md`, rule 9.6 requires.
+  `AGENTS.md`, rule 9.6 requires. Whole, and not only their count and length *(proposed)*: a
+  count says the call happened but cannot rebuild what it returned, and a score cannot be checked
+  later without the vectors it was computed from. The cost is size: about 30 kilobytes of log per
+  text, one line per attempt, under a megabyte for a default suite run of 55 runs;
+- the provider asks for the vectors as numbers by name (`encoding_format: "float"`) *(proposed)*.
+  Left unasked, the `openai` package asks the service for base64 and decodes it itself
+  (`node_modules/openai/lib/embeddings.js`), so the body on the wire would not be the body
+  recorded, and the record would hold an encoded string, not the vectors;
+- an answer that does not hold one vector per text is a failure that carries the attempts and
+  says how many it held, as an answer with no text is for a completion *(proposed)*.
+
+Built so far (Rollout stage 1, without its live call): everything in the list above, the setting
+`OPENAI_EMBEDDING_MODEL` read through `src/config/config.ts`, and the provider's embedding models
+held as a list of their own beside the models that write. Not built: the provider is handed the
+embedding model by whoever makes it, and the one command that makes a provider today
+(`src/cli/test-model.ts`) does not yet read the setting or pass it, so it uses the default; and
+an embedding call is not yet handed to a caller to store in the database, as a completion is
+(`plans/09-database.md` holds no table for it yet).
 
 **Where a score lives** *(proposed; `plans/09-database.md` must change when this is built)*: a
 table `email_scores`, one row per score: the run key, the draft number, the score's name, its
@@ -453,6 +470,14 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   embeddings.
 
 ## Change log
+
+- 2026-12-23: Built, in the commit that adds this entry: Rollout stage 1 without its live call.
+  The embedding request through the handler (`src/model/handler.ts`, `src/model/embeddings.ts`,
+  `src/model/provider.ts`, `src/model/providers/openai.ts`), the setting
+  (`src/config/config.ts`), and their tests against a local server
+  (`tests/model/handler-embeddings.test.ts`, `tests/model/openai-embeddings.test.ts`). Written
+  into the edge contracts: why vectors are logged whole, the float encoding, the failure for
+  missing vectors, and what is not built. No real embedding call has been made.
 
 - 2026-12-23: OPEN-37 and OPEN-38 resolved and written into the edge contracts.
 - 2026-12-23: Plate written. Nothing of it is built. It depends on changes to

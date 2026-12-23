@@ -1,0 +1,53 @@
+/**
+ * The one definition of a sentence and a word that every condition shares, so no two conditions
+ * can disagree about where a sentence ends (plans/12-guards.md, Data model).
+ *
+ * A sentence ends at a full stop, a question mark or an exclamation mark that a space, a new line
+ * or the end of the email follows, and at every new line. A word is a string broken by spaces.
+ */
+
+/** Titles written before a name: the full stop after one does not end a sentence. */
+export const KNOWN_PREFIXES: readonly string[] = [
+  "Mr.",
+  "Mrs.",
+  "Ms.",
+  "Dr.",
+  "Prof.",
+  "Sr.",
+  "Jr.",
+  "St.",
+];
+
+const PREFIXES_IN_LOWER_CASE = new Set(KNOWN_PREFIXES.map((prefix) => prefix.toLowerCase()));
+const PUNCTUATION_THEN_SPACE = /[.?!](?=\s|$)/g;
+const NEW_LINE = /\r?\n/;
+const SPACES = /\s+/;
+
+export function sentencesOf(email: string): string[] {
+  return email
+    .split(NEW_LINE)
+    .flatMap(sentencesOfLine)
+    .filter((sentence) => sentence !== "");
+}
+
+export function wordsOf(sentence: string): string[] {
+  return sentence.split(SPACES).filter((word) => word !== "");
+}
+
+function sentencesOfLine(line: string): string[] {
+  const sentences: string[] = [];
+  let start = 0;
+  for (const punctuation of line.matchAll(PUNCTUATION_THEN_SPACE)) {
+    const end = punctuation.index + 1;
+    if (endsInKnownPrefix(line.slice(start, end))) continue;
+    sentences.push(line.slice(start, end).trim());
+    start = end;
+  }
+  sentences.push(line.slice(start).trim());
+  return sentences;
+}
+
+function endsInKnownPrefix(text: string): boolean {
+  const lastWord = wordsOf(text).at(-1) ?? "";
+  return PREFIXES_IN_LOWER_CASE.has(lastWord.toLowerCase());
+}

@@ -397,6 +397,14 @@ person, `evals/results/<suite run key>/`, which git ignores: `report.md` (the ag
 case held or drifting, and every stop), and one file per run with the email, its checks and its
 scores, beside the case's sample.
 
+**Where the arithmetic lives** *(proposed)*: in `src/evals/` (`cosine.ts`, `aggregate.ts`), not
+under `evals/`, because the guards' alignment score uses the same code and the suite's runner is
+not part of the program. It holds no model and makes no call. The quartiles behind the median and
+the interquartile range are by linear interpolation between the two nearest ranks *(proposed)*,
+the default of most statistics tools, so a person can check a figure in a spreadsheet. A vector
+of zero length, an empty one included, is refused as having no direction; figures of no values,
+and an aggregate of no runs, are refused rather than given as zero.
+
 ## Tests
 
 Written first, under `tests/evals/`, offline: no live model, played back from recorded answers
@@ -470,6 +478,14 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   embeddings.
 
 ## Change log
+
+- 2026-12-23: Built, in the commit that adds this entry: the arithmetic of Rollout stage 3, from
+  the failing tests `tests/evals/cosine.test.ts` and `tests/evals/aggregate.test.ts`, in
+  `src/evals/cosine.ts` and `src/evals/aggregate.ts`. The aggregate gives the number of runs, the
+  two shares and each score's median, lowest, highest and interquartile range. Not built: the
+  aggregate's per-guard, per-check, time and spend measures, `scores.test.ts`, the cases, the
+  reference vectors, the baseline and everything after. Where the code lives and the quartile
+  method written into the edge contracts as proposed.
 
 - 2026-12-23: Built, in the commit that adds this entry: Rollout stage 1 without its live call.
   The embedding request through the handler (`src/model/handler.ts`, `src/model/embeddings.ts`,

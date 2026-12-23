@@ -31,15 +31,17 @@ export type RecordedResponse =
   | { status: number; contentType: string; events: RecordedEvent[] }
   | { status: number; contentType: string; body: unknown };
 
-/** One server-sent event: its name, when it had one, and its data, parsed as JSON when it is. */
-export interface RecordedEvent {
-  event?: string;
-  data: unknown;
-}
+/**
+ * One block of a server-sent stream: an event, with its name when it had one and its data, parsed
+ * as JSON when it is; or a block that carried no data, such as a comment, kept as its text.
+ */
+export type RecordedEvent = { event?: string; data: unknown } | { comment: string };
 
 /** What the program printed and how it ended, with the parts that vary by run put as placeholders. */
 export interface RecordedOutcome {
   exitCode: number | null;
   stdout: string[];
   stderr: string[];
+  /** What the database held of the run, for a case that reads it. */
+  storedRun?: unknown;
 }

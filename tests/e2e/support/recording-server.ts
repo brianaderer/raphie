@@ -98,8 +98,10 @@ function eventsIn(text: string): RecordedEvent[] {
   return blocks.filter((block) => block.trim() !== "").map(eventOf);
 }
 
+/** An event by its name and data; a block with no data line, such as a comment, as its text. */
 function eventOf(block: string): RecordedEvent {
   const lines = block.split("\n");
+  if (!lines.some((line) => line.startsWith("data:"))) return { comment: block };
   const event = lines
     .find((line) => line.startsWith("event:"))
     ?.slice("event:".length)

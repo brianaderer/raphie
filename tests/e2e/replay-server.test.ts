@@ -59,6 +59,16 @@ describe("the replay server", () => {
     expect(() => server.checkTheRunMatchedTheRecording()).not.toThrow();
   });
 
+  test("writes a recorded comment back into the stream, and the answer still reads whole", async () => {
+    const exchange = await exchangeAnswering(REQUEST, "Hello, Jane.");
+    const events = "events" in exchange.response ? exchange.response.events : [];
+    events.splice(1, 0, { comment: ": keep-alive" });
+    const server = await replaying(exchange);
+    const answer = await handlerAgainst(server, logFolder).handler.complete(REQUEST);
+    expect(answer.text).toBe("Hello, Jane.");
+    expect(server.requestsReceived).toBe(1);
+  });
+
   test("takes no account of headers: the key, the request's marks and the package's own", async () => {
     const exchange = await exchangeAnswering(REQUEST, "Hello, Jane.");
     const server = await replaying(exchange);

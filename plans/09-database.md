@@ -161,7 +161,9 @@ change: the tests start their own from the package, which `npm ci` installs on L
 
 ## Open in this plan
 
-Nothing is logged as open. The items marked *(proposed)* await sign-off.
+- OPEN-41 *(gap, not an owner call)*: nothing writes a row to the `emails` table, so a run that printed an email has no email row.
+
+The items marked *(proposed)* await sign-off.
 
 ## Decided
 

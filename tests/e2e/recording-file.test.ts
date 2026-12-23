@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
-import { outcomeLines } from "./support/outcome.ts";
+import { outcomeLines, placeholdersIn } from "./support/outcome.ts";
 import type { Recording } from "./support/recording.ts";
 import {
   RecordingHoldsSecretError,
@@ -74,6 +74,19 @@ describe("a recording on disk", () => {
 });
 
 describe("what the program printed, as kept in a recording", () => {
+  test("puts the port of a server on this machine as a placeholder", () => {
+    const alert = "ALERT  helper  failed  http://127.0.0.1:53827/company-analysis  <n> ms";
+    expect(outcomeLines(alert)).toEqual([
+      "ALERT  helper  failed  http://127.0.0.1:<port>/company-analysis  <n> ms",
+    ]);
+  });
+
+  test("gives the same lines when given lines it has already made", () => {
+    const lines = outcomeLines("Run: 3f2c9a1e-8b7d-4c6e-9f00-1a2b3c4d5e6f\nhttp://127.0.0.1:9/");
+    expect(placeholdersIn(lines)).toEqual(lines);
+    expect(placeholdersIn(["http://127.0.0.1:53827/"])).toEqual(["http://127.0.0.1:<port>/"]);
+  });
+
   test("puts the parts that vary by run as placeholders", () => {
     const printed = [
       "Run: 3f2c9a1e-8b7d-4c6e-9f00-1a2b3c4d5e6f",

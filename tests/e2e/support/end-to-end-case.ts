@@ -5,7 +5,7 @@ import { expect } from "vitest";
 import { readSettings } from "../../../src/config/config.ts";
 import { type CliResult, runCli } from "../../support/run-cli.ts";
 import { EndToEndMode, type EndToEndPath } from "./mode.ts";
-import { outcomeLines } from "./outcome.ts";
+import { outcomeLines, placeholdersIn } from "./outcome.ts";
 import type { RecordedOutcome } from "./recording.ts";
 import { type NamedSecret, readRecording, writeRecording } from "./recording-file.ts";
 import { RecordingServer } from "./recording-server.ts";
@@ -25,7 +25,12 @@ export interface EndToEndCase {
   name: string;
   commandLine: string[];
   /** What must hold of every run with a real model, whatever words it wrote. */
-  checkLiveRun(result: CliResult): void;
+  checkLiveRun(result: CliResult): void | Promise<void>;
+  /**
+   * What the database holds of the run, without what differs on every run. Given, it joins the
+   * outcome the cold path compares.
+   */
+  readStoredRun?(result: CliResult, environment: Record<string, string>): Promise<unknown>;
 }
 
 /**
@@ -59,7 +64,9 @@ async function runFromTheRecording(
       environment: { ...environment, OPENAI_API_KEY: NOT_A_KEY, OPENAI_BASE_URL: replay.url },
     });
     replay.checkTheRunMatchedTheRecording();
-    expect(outcomeOf(result)).toEqual(recording.outcome);
+    expect(await outcomeOf(endToEndCase, result, environment)).toEqual(
+      expectedOutcomeOf(recording.outcome),
+    );
     return result;
   } finally {
     await replay.close();
@@ -73,7 +80,7 @@ async function runAgainstTheRealModel(
   const result = await runCli(endToEndCase.commandLine, {
     environment: { ...environment, OPENAI_BASE_URL: REAL_OPENAI_ADDRESS },
   });
-  endToEndCase.checkLiveRun(result);
+  await endToEndCase.checkLiveRun(result);
   return result;
 }
 
@@ -87,13 +94,13 @@ async function runAndRecord(
     const result = await runCli(endToEndCase.commandLine, {
       environment: { ...environment, OPENAI_BASE_URL: recorder.url },
     });
-    endToEndCase.checkLiveRun(result);
+    await endToEndCase.checkLiveRun(result);
     const recording = {
       caseName: endToEndCase.name,
       recordedAt: new Date().toISOString(),
       commit: currentCommit(),
       exchanges: recorder.exchanges,
-      outcome: outcomeOf(result),
+      outcome: await outcomeOf(endToEndCase, result, environment),
     };
     writeRecording(recordingFileOf(endToEndCase), recording, namedSecretsOf(environment));
     return result;
@@ -102,11 +109,26 @@ async function runAndRecord(
   }
 }
 
-function outcomeOf(result: CliResult): RecordedOutcome {
-  return {
+async function outcomeOf(
+  endToEndCase: EndToEndCase,
+  result: CliResult,
+  environment: Record<string, string>,
+): Promise<RecordedOutcome> {
+  const printed = {
     exitCode: result.exitCode,
     stdout: outcomeLines(result.stdout),
     stderr: outcomeLines(result.stderr),
+  };
+  if (endToEndCase.readStoredRun === undefined) return printed;
+  return { ...printed, storedRun: await endToEndCase.readStoredRun(result, environment) };
+}
+
+/** The recorded outcome with today's placeholders, which a recording made earlier may lack. */
+function expectedOutcomeOf(recorded: RecordedOutcome): RecordedOutcome {
+  return {
+    ...recorded,
+    stdout: placeholdersIn(recorded.stdout),
+    stderr: placeholdersIn(recorded.stderr),
   };
 }
 

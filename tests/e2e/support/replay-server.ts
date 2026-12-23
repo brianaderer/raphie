@@ -3,7 +3,12 @@ import type { AddressInfo } from "node:net";
 import { isDeepStrictEqual } from "node:util";
 import { firstDifference } from "./first-difference.ts";
 import { parsedOrAsIs, readBody } from "./http-body.ts";
-import type { RecordedExchange, RecordedRequest, RecordedResponse } from "./recording.ts";
+import type {
+  RecordedEvent,
+  RecordedExchange,
+  RecordedRequest,
+  RecordedResponse,
+} from "./recording.ts";
 
 /** The recording a replay server plays, and where it came from, for the messages it gives. */
 export interface ReplayParts {
@@ -145,14 +150,16 @@ function answerNoRecording(response: ServerResponse): void {
 function answerAsRecorded(response: ServerResponse, recorded: RecordedResponse): void {
   response.writeHead(recorded.status, { "Content-Type": recorded.contentType });
   if ("events" in recorded) {
-    for (const { event, data } of recorded.events) response.write(serverSentEvent(event, data));
+    for (const block of recorded.events) response.write(serverSentBlock(block));
     response.end();
     return;
   }
   response.end(typeof recorded.body === "string" ? recorded.body : JSON.stringify(recorded.body));
 }
 
-function serverSentEvent(event: string | undefined, data: unknown): string {
-  const named = event === undefined ? "" : `event: ${event}\n`;
-  return `${named}data: ${typeof data === "string" ? data : JSON.stringify(data)}\n\n`;
+function serverSentBlock(block: RecordedEvent): string {
+  if ("comment" in block) return `${block.comment}\n\n`;
+  const named = block.event === undefined ? "" : `event: ${block.event}\n`;
+  const data = typeof block.data === "string" ? block.data : JSON.stringify(block.data);
+  return `${named}data: ${data}\n\n`;
 }

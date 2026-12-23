@@ -27,8 +27,8 @@ The module has three paths, named by the owner:
 
 **A first version.** This module is the framework and the basic cases, and is expected to be
 improved on. A fuller version adds a case that resumes a run, once the `resume` command exists;
-a check against the real helper, which no path calls today; the stored run in the cold path's
-comparison; and more cases than the basics.
+a check against the real helper, which no path calls today; a case whose recording holds a
+rejected draft and its rewrite; and more cases than the basics.
 
 **What each path proves, and what it cannot** *(proposed)*:
 
@@ -119,10 +119,17 @@ the repository. It holds:
 - `outcome`: what the record run produced, which the cold path must reproduce: standard output
   exactly; the exit code; the lines of standard error, with the parts that differ on every run
   put as named placeholders (the run's key, the log's path, durations and times); and, with the
-  email cases *(proposed, not built)*, the stored run as read back from the database, with the
-  same placeholders. As built, standard output and standard error are both kept line by line
-  with ids (`<id>`), durations (`<n> ms`) and the log's path (`Log: <path>`) as placeholders
-  (`tests/e2e/support/outcome.ts`).
+  email cases, the stored run as read back from the database (`tests/e2e/support/stored-run.ts`:
+  the run's status, inputs and failure, its rows in `emails`, and each attempt's step, service,
+  number, status and outcome), without the columns that differ by run. As built, standard output and standard error are both kept line by line
+  with ids (`<id>`), durations (`<n> ms`), the log's path (`Log: <path>`) and the port of a
+  server on this machine (`http://127.0.0.1:<port>`) as placeholders
+  (`tests/e2e/support/outcome.ts`). The placeholders are applied to the recorded lines again when
+  they are compared, so a recording made before one was added still compares. A block of a
+  stream that carries no data, such as the `: keep-alive` comments the real service sends while
+  the model is thinking, is kept as its text and written back as it came. Each email case sets
+  both slow-alert limits beyond any answer, since an alert depends on how fast the real model
+  answered, and cuts the helper's retries to two.
 
 Which exchanges are recorded: the completions the email graph asks for (each draft, the
 rewrite after a rejection among them) and the embeddings request of the alignment score
@@ -150,7 +157,10 @@ asked at the terminal, and the helper stand-in's scenario by the program's own f
 `helper-down` is the case every real user meets today, since the real helper answers 503 to every
 request (`docs/helper-endpoint-outage.md`).
 
-Built first, before the email command is in this branch: `test-model says hello`
+Built: the three email cases, named in the tests `write-email riverline direct high confidence`,
+`write-email apexpay warm low confidence` and `write-email riverline direct helper unavailable`
+(`tests/e2e/write-email.e2e.test.ts`), with the brief's two examples word for word; and, built
+first, before the email command was in this branch, `test-model says hello`
 (`tests/e2e/test-model.e2e.test.ts`), the `test-model` command asked to say hello to Jane in one
 sentence, which proves the machinery whole with one model call.
 
@@ -322,7 +332,8 @@ running it against a scratch folder holding a file with a planted key.
   lines, each draft's status and each issue's rule, the alignment line, the key and the log);
   the email's body does not appear on standard error; the run read from the test database
   (`tests/support/database.ts`) has the case's inputs, the email printed, and each draft's
-  guard verdicts, equal to the recording's *(the stored run and resuming wait as above)*;
+  guard verdicts, equal to the recording's *(resuming waits as above; as built, the stored run
+  holds no email row, OPEN-41)*;
 - **hot and record**: exit code 0; standard output is one email: the greeting for the tone, a
   body of three paragraphs (an introduction tailored to the company, the problems Raphie can
   solve for it, a call to action, as `plans/10-agent.md` and the `email_form` segment
@@ -387,6 +398,14 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry: the three email cases, recorded with six
+  real model requests (a writing request and an embeddings request each, every first draft
+  passing), and the stored run in the cold path's comparison. The first recordings had lost the
+  stream's comment blocks, so the replayed stream failed and the program asked again; the
+  recorder now keeps such blocks, and the cases were recorded again (six more requests). The
+  helper stand-in's port joined the placeholders. Test names are written out, because the test
+  runner reads them as written, so `-t "<name>"` finds them. OPEN-41 logged: no email row is
+  written.
 - 2026-12-23: Built, in the commit that adds this entry: Rollout stages 1 and 2 and the CI step
   of stage 6, proved with one case of the `test-model` command in place of the email command,
   which is not yet in this branch. The mode setting and its refusals

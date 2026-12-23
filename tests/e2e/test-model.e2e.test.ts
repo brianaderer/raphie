@@ -10,8 +10,7 @@ const path = readEndToEndPath(process.env);
 // The lines test-model prints around the model's own words (src/cli/test-model.ts).
 const LINE_OF_THE_COMMAND = /^(Run: |Log: |Provider: |Model: |Attempts: |Tally, |· )/;
 
-const HELLO: EndToEndCase = {
-  name: "test-model says hello",
+const HELLO: Omit<EndToEndCase, "name"> = {
   commandLine: ["test-model", "Say hello to Jane in one sentence."],
   checkLiveRun(result: CliResult) {
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
@@ -39,7 +38,9 @@ afterEach(() => {
 });
 
 describe(`the model command, end to end, on the ${path.mode} path`, () => {
-  test(HELLO.name, async () => {
-    await runEndToEndCase(HELLO, path, { LOG_DIRECTORY: logFolder, DATABASE_URL: databaseUrl });
+  // Written out, so `-t "<name>"` picks it out: the test runner reads names as they are written.
+  test("test-model says hello", async ({ task }) => {
+    const environment = { LOG_DIRECTORY: logFolder, DATABASE_URL: databaseUrl };
+    await runEndToEndCase({ ...HELLO, name: task.name }, path, environment);
   });
 });

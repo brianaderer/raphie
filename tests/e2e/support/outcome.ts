@@ -3,12 +3,22 @@ const PARTS_THAT_VARY: readonly [RegExp, string][] = [
   [/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<id>"],
   [/\b\d+ ms\b/g, "<n> ms"],
   [/^Log: .*$/, "Log: <path>"],
+  // A server on this machine, such as the helper's stand-in, listens on a free port.
+  [/http:\/\/127\.0\.0\.1:\d+/g, "http://127.0.0.1:<port>"],
 ];
 
 /** What a command printed, line by line, with the parts that vary by run put as placeholders. */
 export function outcomeLines(printed: string): string[] {
   const lines = printed.split("\n");
   if (lines.at(-1) === "") lines.pop();
+  return placeholdersIn(lines);
+}
+
+/**
+ * The lines with the parts that vary by run put as placeholders. Lines that already have them
+ * come back the same, so a recording made before a placeholder was added still compares.
+ */
+export function placeholdersIn(lines: string[]): string[] {
   return lines.map(withPlaceholders);
 }
 

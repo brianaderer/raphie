@@ -1,3 +1,4 @@
+import type { EmailFrame } from "../guards/guards.ts";
 import { type EmailInputs, Tone } from "./email-state.ts";
 
 /**
@@ -34,9 +35,16 @@ const LINES_A_SIGN_OFF_TAKES = 2;
 export function withSalutation(body: string, inputs: SalutationInputs): string {
   const trimmedBody = body.trim();
   refuseASalutationIn(trimmedBody);
-  const greeting = `Hi ${firstNameOf(inputs.recipientName)},`;
-  const signOff = `${SIGN_OFFS[inputs.tone]}\n${SENDER}`;
-  return [greeting, trimmedBody, signOff].join(BLANK_LINE);
+  const { opening, closing } = salutationFrame(inputs);
+  return [opening, trimmedBody, closing].join(BLANK_LINE);
+}
+
+/** The greeting and the sign-off alone, as the guards are handed them to check the whole email. */
+export function salutationFrame(inputs: SalutationInputs): EmailFrame {
+  return {
+    opening: `Hi ${firstNameOf(inputs.recipientName)},`,
+    closing: `${SIGN_OFFS[inputs.tone]}\n${SENDER}`,
+  };
 }
 
 function firstNameOf(recipientName: string): string {

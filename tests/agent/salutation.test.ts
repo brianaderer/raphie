@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { Tone } from "../../src/agent/email-state.ts";
-import { SalutationInBodyError, withSalutation } from "../../src/agent/salutation.ts";
+import {
+  SalutationInBodyError,
+  salutationFrame,
+  withSalutation,
+} from "../../src/agent/salutation.ts";
 
 const BODY = "First paragraph of the body.\n\nSecond paragraph, which asks for a call?";
 const DIRECT = { recipientName: "Alex Gould", tone: Tone.Direct };
@@ -62,5 +66,16 @@ describe("a body that already has a salutation", () => {
   test("a body whose sentences hold commas inside them is not refused", () => {
     const body = "We help, quietly, with tickets.\n\nWould a call, next month, suit you?";
     expect(() => withSalutation(body, DIRECT)).not.toThrow();
+  });
+});
+
+describe("the frame the guards are handed", () => {
+  test("is the greeting and the sign-off the email is given", () => {
+    const { opening, closing } = salutationFrame(WARM);
+    expect(withSalutation(BODY, WARM)).toBe([opening, BODY, closing].join("\n\n"));
+  });
+
+  test("opens with the greeting and closes with the sign-off for the tone", () => {
+    expect(salutationFrame(DIRECT)).toEqual({ opening: "Hi Alex,", closing: "Best,\nRaphie" });
   });
 });

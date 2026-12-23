@@ -340,16 +340,20 @@ GitHub secrets management, etc. This sets us up for a high volume distributed de
 necessary, and enables us to step into a cloud infrastructure gently. It also sets us up to
 break the modules into microservices later, but keeps iteration speed early.
 
-### Red team
+### Prompt injection and red team
 
-I didn't get to this. First I'd go after the two places outside text reaches the prompt: the
-company description a person types, and the helper's answer. Both are places to try to talk the
-model out of its instructions. After that I'd feed it inputs built to push it toward the banned
-forms, and see how often the checks reject a draft. Edge cases come next: huge descriptions,
-odd punctuation in names, other languages, companies outside the market, and confidence values
-right at the lines. Last, I'd search the logs after a hostile run for anything that shouldn't
-be there, like a key. Every finding becomes a failing test first, same as any other change
-here.
+I didn't do any prompt injection defense or input sanitization. That's a major hole. The
+recipient's name, the company's name and the company description are typed in and go straight
+into the prompt, and so does the helper's answer. Any of them could carry text that tries to
+talk the model out of its instructions. I would sanitize and bound those inputs, mark them in
+the prompt as data and not instructions, and validate the helper's answer before it is used.
+
+I didn't red team it either. I would start with those same inputs. After that I'd feed it
+inputs built to push it toward the banned forms, and see how often the checks reject a draft.
+Edge cases come next: huge descriptions, odd punctuation in names, other languages, companies
+outside the market, and confidence values right at the lines. Last, I'd search the logs after a
+hostile run for anything that shouldn't be there, like a key. Every finding becomes a failing
+test first, same as any other change here.
 
 ## How agents work here
 

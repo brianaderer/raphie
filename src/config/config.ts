@@ -96,6 +96,9 @@ const LOG_DIRECTORY_VARIABLE = "LOG_DIRECTORY";
 const LOG_LEVEL_VARIABLE = "LOG_LEVEL";
 const OPENAI_KEY_VARIABLE = "OPENAI_API_KEY";
 const OPENAI_BASE_URL_VARIABLE = "OPENAI_BASE_URL";
+const OPENAI_PROMPT_CACHING_VARIABLE = "OPENAI_PROMPT_CACHING";
+const SWITCHED_ON = "on";
+const SWITCHED_OFF = "off";
 const HELPER_URL_VARIABLE = "HELPER_URL";
 const DATABASE_URL_VARIABLE = "DATABASE_URL";
 const DATABASE_DIRECTORY_VARIABLE = "DATABASE_DIRECTORY";
@@ -191,6 +194,18 @@ export function readProviderLimits(
 /** Where OpenAI's API is, when it is not the package's own address: a proxy, or a test's server. */
 export function readOpenAiBaseUrl(environment: Environment): string | undefined {
   return readUrl(environment, OPENAI_BASE_URL_VARIABLE);
+}
+
+/**
+ * Whether the OpenAI provider asks for prompt caching and measures it
+ * (plans/07-agentic-request-handler.md). On unless the variable is set to off.
+ */
+export function readOpenAiPromptCaching(environment: Environment): boolean {
+  const value = environment[OPENAI_PROMPT_CACHING_VARIABLE];
+  if (value === undefined || value === "" || value === SWITCHED_ON) return true;
+  if (value === SWITCHED_OFF) return false;
+  const expected = `"${SWITCHED_ON}" or "${SWITCHED_OFF}"`;
+  throw new InvalidSettingError(OPENAI_PROMPT_CACHING_VARIABLE, value, expected);
 }
 
 /** An address that must not carry a name and password, which would be written wherever it is. */

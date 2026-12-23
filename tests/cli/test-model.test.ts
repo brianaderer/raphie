@@ -70,6 +70,14 @@ describe("test-model", () => {
     expect(JSON.parse(server?.received[0]?.body ?? "{}").input).toBe("Say hello to Jane.");
   });
 
+  test("asks for prompt caching unless the setting turns it off", async () => {
+    await testModel([HELLO]);
+    expect(JSON.parse(server?.received[0]?.body ?? "{}")).toHaveProperty("prompt_cache_key");
+    await server?.close();
+    await testModel([HELLO], { OPENAI_PROMPT_CACHING: "off" });
+    expect(JSON.parse(server?.received[0]?.body ?? "{}")).not.toHaveProperty("prompt_cache_key");
+  });
+
   test("shows the request's status before the text, and the provider, model and attempts after", async () => {
     const result = await testModel([UNAVAILABLE, HELLO]);
     const output = result.stdout;

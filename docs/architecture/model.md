@@ -13,8 +13,8 @@ a model, has the requester make the request, and keeps figures on how each model
 |---|---|---|
 | `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, listeners?)` answers with the text, the provider, the model, the request's id and the attempts. `listeners.onEvent` is told of each event; `listeners.onCallFinished` is handed the `FinishedModelCall` once the request has ended, answered or not, before `complete` answers or fails. `figures()` gives the tally's figures for every model that could be chosen. |
 | `FinishedModelCall` | `src/model/handler.ts` | The provider, the model, the request, exactly what was sent (`sent`, as the provider describes it) and every attempt. |
-| `ModelRequest`, `ModelProvider` | `src/model/provider.ts` | What is asked (`instructions` and `input`), and what a provider must supply: its name, models, limits, the operation for one call, and how to read the text out of an answer. |
-| `OpenAiProvider`, `OPENAI_LIMIT_SETTINGS` | `src/model/providers/openai.ts` | The one provider, and the variables that set its limits. |
+| `ModelRequest`, `ModelProvider` | `src/model/provider.ts` | What is asked (`kind`, `instructions` and `input`), and what a provider must supply: its name, models, limits, its caching switch (`promptCaching`), the operation for one call, how to read the text out of an answer, and how to read the cached input tokens out of one (`cachedInputTokensOf`). |
+| `OpenAiProvider`, `OPENAI_LIMIT_SETTINGS` | `src/model/providers/openai.ts` | The one provider, made with its key, limits, address and caching switch; and the variables that set its limits. |
 | `ModelChooser`, `FirstCandidateChooser` | `src/model/chooser.ts` | How a model is chosen. The installed chooser takes the first candidate. |
 | `ModelCallTally` | `src/model/tally.ts` | `record(call)` and `figuresFor(provider, model)`. |
 | `ModelAnswerEmptyError`, `NoModelAvailableError` | `handler.ts`, `chooser.ts` | The model answered with no text; there was no model to choose. |
@@ -58,13 +58,40 @@ stops without any of these endings counts as a failed connection.
 `ModelAnswerEmptyError`. The attempt itself counts as a success in the tally, and this error does
 not carry the attempts (OPEN-16 in `plans/90-open-questions.md`).
 
-**Caching.** `instructions` is for what is the same on every request of a kind and `input` for
-what varies, so that a provider can reuse its work on the opening of the prompt. The code sends
-them as they are given; it does not check this. No cache key is sent and cached tokens are not
-counted yet (`plans/07-agentic-request-handler.md`).
+**Caching.** A model request names its `kind`: the caller's name for a sort of request, the same
+on every request built from the same instructions. `instructions` is for what is the same on every
+request of a kind and `input` for what varies; the OpenAI provider sends `model`, `instructions`,
+`input` in that order, so every request of one kind opens with the same bytes. The code does not
+check that a caller keeps varying text out of `instructions`. The kind itself is never sent as a
+field of its own.
+
+Whether caching is on is a switch on each provider (`promptCaching`), which the handler reads from
+the provider it chose for the request; no caller sets it. For OpenAI it is `OPENAI_PROMPT_CACHING`,
+on unless set to `off`.
+
+- On: the request carries `prompt_cache_key`, set to the request's kind, and the handler reads the
+  input tokens served from the cache out of the attempt's response
+  (`usage.input_tokens_details.cached_tokens`) and keeps them in that attempt's tally entry as
+  `cachedInputTokens`. An attempt whose response reports no usage, such as a 503, has no figure.
+- Off: no key is sent and no figure is kept. The order of the request is the same.
+
+What OpenAI does on its own, confirmed on 2026-12-23: its prompt-caching guide says "Prompt caching
+is enabled by default for supported OpenAI models", and that a key "influence[s] routing; [it does]
+not pin requests to a machine or guarantee a cache hit". So off means this tool stops asking for
+the routing and stops measuring; OpenAI may still serve a long enough opening from its cache. The
+guide gives the minimum cacheable length as 1,024 tokens for GPT-5.6 and later and says it varies
+for earlier models; the tool's model is `gpt-5.5`. The field names are those of the installed
+`openai` package (7.82.1), `node_modules/openai/resources/responses/responses.d.ts`:
+`prompt_cache_key` on the request and `ResponseUsage.InputTokensDetails.cached_tokens` on the
+response, which arrives in the stream's `response.completed` event.
+
+How the handler gets the response for the tally: it wraps the provider's operation in one that
+keeps the outcome of the attempt that ended last. The requester tells of an ended attempt as soon
+as that attempt returns, so the kept outcome is that attempt's when the tally entry is written.
 
 **The tally** is kept in files because one run makes about one request, too few to judge by. It
-appends one JSON line per attempt and works out, over the last 7 days, the calls, failures, share
+appends one JSON line per attempt (with `cachedInputTokens` when caching is on and the answer gave
+the figure) and works out, over the last 7 days, the calls, failures, share
 that failed, median time and slowest time. Nothing chooses a model by these figures yet. A line that
 cannot be read, such as one cut short when the program was stopped, is passed over. A tally that cannot
 be written says so once on standard error and does not stop the request.
@@ -89,10 +116,10 @@ proves that rule bites.
 
 ## Configuration and data
 
-- `OPENAI_API_KEY`, `OPENAI_BASE_URL` and the five `OPENAI_` limits ([config.md](config.md)). The
-  command line reads them and hands them in.
+- `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_PROMPT_CACHING` and the five `OPENAI_` limits
+  ([config.md](config.md)). The command line reads them and hands them in.
 - `model-calls-<YYYY-MM-DD>.log` (UTC) in the log's folder. It holds figures only; what was said is
   in the request log. Nothing deletes or rotates it.
 
 The tests are in `tests/model/`. They use a local server that replays the shape of a real OpenAI
-stream, and make no call to OpenAI.
+stream, its usage block included (`tests/support/openai-stream.ts`), and make no call to OpenAI.

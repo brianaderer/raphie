@@ -41,6 +41,7 @@ export function handlerAgainst(server: LocalServer, logFolder: string): HandlerA
     apiKey: TEST_KEY,
     limits: { requestPolicy: {}, slowAlertMs: SLOW_ALERT_MS },
     baseUrl: server.url,
+    promptCaching: true,
   });
   const handler = new ModelRequestHandler({
     providers: [provider],

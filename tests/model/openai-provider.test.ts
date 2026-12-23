@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { readProviderLimits } from "../../src/config/config.ts";
 import { AttemptOutcomeKind } from "../../src/events/events.ts";
+import type { ModelRequest } from "../../src/model/provider.ts";
 import { OPENAI_LIMIT_SETTINGS, OpenAiProvider } from "../../src/model/providers/openai.ts";
 import {
   LocalServers,
@@ -12,7 +13,11 @@ import {
 import { eventsEndingIn, eventsOfAnAnswer, eventsUntilTheText } from "../support/openai-stream.ts";
 
 const KEY = "test-key-that-must-not-be-logged";
-const REQUEST = { instructions: "Answer in five words.", input: "Say hello to Jane." };
+const REQUEST = {
+  kind: "greeting",
+  instructions: "Answer in five words.",
+  input: "Say hello to Jane.",
+};
 const MARKS = { requestId: "request-1", idempotencyKey: "key-1" };
 
 const servers = new LocalServers();
@@ -21,28 +26,46 @@ afterEach(async () => {
   await servers.closeAll();
 });
 
+const CACHING_ON = true;
+const CACHING_OFF = false;
+
+function providerOf(promptCaching: boolean, baseUrl?: string): OpenAiProvider {
+  const limits = readProviderLimits({}, OPENAI_LIMIT_SETTINGS);
+  return new OpenAiProvider({ apiKey: KEY, limits, baseUrl, promptCaching });
+}
+
 async function providerAnswering(...replies: Parameters<LocalServers["answering"]>) {
   const server = await servers.answering(...replies);
-  const limits = readProviderLimits({}, OPENAI_LIMIT_SETTINGS);
-  return {
-    local: server,
-    provider: new OpenAiProvider({ apiKey: KEY, limits, baseUrl: server.url }),
-  };
+  return { local: server, provider: providerOf(CACHING_ON, server.url) };
+}
+
+async function providerWithCachingOffAnswering(...replies: Parameters<LocalServers["answering"]>) {
+  const server = await servers.answering(...replies);
+  return { local: server, provider: providerOf(CACHING_OFF, server.url) };
 }
 
 function attemptWith(provider: OpenAiProvider, handOnToken: (text: string) => void = () => {}) {
+  return attemptOf(provider, REQUEST, handOnToken);
+}
+
+function attemptOf(
+  provider: OpenAiProvider,
+  request: ModelRequest,
+  handOnToken: (text: string) => void = () => {},
+) {
   const [model] = provider.models;
   if (!model) throw new Error("the provider lists no model");
   const context = { ...MARKS, signal: new AbortController().signal, handOnToken };
-  return provider.operationFor(model, REQUEST).attempt(context);
+  return provider.operationFor(model, request).attempt(context);
+}
+
+function bodiesReceived(local: { received: { body: string }[] }): string[] {
+  return local.received.map((received) => received.body);
 }
 
 describe("the OpenAI provider's settings", () => {
   test("lists one model", () => {
-    const provider = new OpenAiProvider({
-      apiKey: KEY,
-      limits: readProviderLimits({}, OPENAI_LIMIT_SETTINGS),
-    });
+    const provider = providerOf(CACHING_ON);
     expect(provider.models).toHaveLength(1);
   });
 
@@ -105,8 +128,10 @@ describe("one attempt through the openai package", () => {
     expect(local.received[0]).toMatchObject({ method: "POST", path: "/responses" });
     expect(JSON.parse(local.received[0]?.body ?? "{}")).toEqual({
       model: provider.models[0],
-      ...REQUEST,
+      instructions: REQUEST.instructions,
+      input: REQUEST.input,
       stream: true,
+      prompt_cache_key: REQUEST.kind,
     });
   });
 
@@ -224,22 +249,20 @@ describe("one attempt through the openai package", () => {
   });
 
   test("describes what it sends without the key", async () => {
-    const provider = new OpenAiProvider({
-      apiKey: KEY,
-      limits: readProviderLimits({}, OPENAI_LIMIT_SETTINGS),
-    });
+    const provider = providerOf(CACHING_ON);
     const described = provider.operationFor("m", REQUEST).describe(MARKS);
-    expect(described).toMatchObject({ provider: "openai", model: "m", body: REQUEST });
+    expect(described).toMatchObject({
+      provider: "openai",
+      model: "m",
+      body: { instructions: REQUEST.instructions, input: REQUEST.input },
+    });
     expect(JSON.stringify(described)).not.toContain(KEY);
   });
 });
 
 describe("reading the text out of a response", () => {
   test("a response with no text gives an empty string", () => {
-    const provider = new OpenAiProvider({
-      apiKey: KEY,
-      limits: readProviderLimits({}, OPENAI_LIMIT_SETTINGS),
-    });
+    const provider = providerOf(CACHING_ON);
     expect(provider.textOf({ output: [{ type: "reasoning" }] })).toBe("");
     expect(provider.textOf(undefined)).toBe("");
   });
@@ -258,5 +281,67 @@ describe("what the OpenAI provider says it sent", () => {
       "X-Request-Id": local.received[0]?.headers["x-request-id"],
       "Idempotency-Key": local.received[0]?.headers["idempotency-key"],
     });
+  });
+});
+
+describe("prompt caching", () => {
+  const OTHER_INPUT = { ...REQUEST, input: "Say hello to Sam, who joined this week." };
+  const OTHER_KIND = { ...REQUEST, kind: "follow-up" };
+  const ANSWER = () => replyWithEvents(eventsOfAnAnswer("m", ["Hi"]));
+
+  test("two requests of one kind send the same bytes up to the input, with the instructions ahead of it", async () => {
+    const { local, provider } = await providerAnswering(ANSWER(), ANSWER());
+    await attemptOf(provider, REQUEST);
+    await attemptOf(provider, OTHER_INPUT);
+    const [first = "", second = ""] = bodiesReceived(local);
+    const openingOf = (body: string) => body.slice(0, body.indexOf('"input"'));
+    expect(openingOf(first)).toContain(JSON.stringify(REQUEST.instructions));
+    expect(openingOf(first)).toBe(openingOf(second));
+  });
+
+  test("the cache key is the same for two requests of one kind", async () => {
+    const { local, provider } = await providerAnswering(ANSWER(), ANSWER());
+    await attemptOf(provider, REQUEST);
+    await attemptOf(provider, OTHER_INPUT);
+    const keys = bodiesReceived(local).map((body) => JSON.parse(body).prompt_cache_key);
+    expect(keys[0]).toEqual(expect.any(String));
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  test("the cache key differs between kinds", async () => {
+    const { local, provider } = await providerAnswering(ANSWER(), ANSWER());
+    await attemptOf(provider, REQUEST);
+    await attemptOf(provider, OTHER_KIND);
+    const keys = bodiesReceived(local).map((body) => JSON.parse(body).prompt_cache_key);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  test("switched off, a request carries no cache key and is otherwise the same", async () => {
+    const { local, provider } = await providerWithCachingOffAnswering(ANSWER());
+    await attemptOf(provider, REQUEST);
+    expect(JSON.parse(local.received[0]?.body ?? "{}")).toEqual({
+      model: provider.models[0],
+      instructions: REQUEST.instructions,
+      input: REQUEST.input,
+      stream: true,
+    });
+  });
+
+  test("the provider says whether its caching is on", () => {
+    expect(providerOf(CACHING_ON).promptCaching).toBe(true);
+    expect(providerOf(CACHING_OFF).promptCaching).toBe(false);
+  });
+
+  test("reads the input tokens served from the cache out of a real response's shape", async () => {
+    const { provider } = await providerAnswering(
+      replyWithEvents(eventsOfAnAnswer("m", ["Hi"], { cachedTokens: 1_152 })),
+    );
+    const outcome = await attemptWith(provider);
+    expect(provider.cachedInputTokensOf(outcome.body)).toBe(1_152);
+  });
+
+  test("reads no figure out of a response that reports no usage", () => {
+    expect(providerOf(CACHING_ON).cachedInputTokensOf({ output: [] })).toBeUndefined();
+    expect(providerOf(CACHING_ON).cachedInputTokensOf(undefined)).toBeUndefined();
   });
 });

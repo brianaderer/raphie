@@ -21,7 +21,8 @@ export interface HelloParts {
 
 export interface HelloRun {
   runKey: string;
-  request: ModelRequest;
+  /** The step names the request's kind itself. */
+  request: Omit<ModelRequest, "kind">;
 }
 
 export interface HelloAnswer {
@@ -35,7 +36,7 @@ export interface HelloAnswer {
 export const HELLO_STEP = "hello";
 
 const HelloState = Annotation.Root({
-  request: Annotation<ModelRequest>(),
+  request: Annotation<HelloRun["request"]>(),
   answer: Annotation<HelloAnswer>(),
 });
 
@@ -55,6 +56,7 @@ export async function runHello(run: HelloRun, parts: HelloParts): Promise<HelloA
 function helloGraph(runKey: string, parts: HelloParts) {
   const chatModel = new HandlerChatModel({
     handler: parts.handler,
+    requestKind: HELLO_STEP,
     listeners: {
       onEvent: parts.onEvent,
       onCallFinished: (call) => storeModelCall(parts.recorder, { runKey, step: HELLO_STEP }, call),

@@ -14,6 +14,8 @@ import type { ModelRequest } from "../model/provider.ts";
 
 export interface HandlerChatModelParts {
   handler: ModelRequestHandler;
+  /** The kind of request every call of this model is: one model per step, one kind per step. */
+  requestKind: string;
   /** Told of the call's events and of the finished call, for this model's whole life. */
   listeners?: CompletionListeners;
 }
@@ -34,11 +36,13 @@ const PARTS_APART = "\n\n";
 
 export class HandlerChatModel extends BaseChatModel {
   private readonly handler: ModelRequestHandler;
+  private readonly requestKind: string;
   private readonly listeners: CompletionListeners;
 
   constructor(parts: HandlerChatModelParts) {
     super({});
     this.handler = parts.handler;
+    this.requestKind = parts.requestKind;
     this.listeners = parts.listeners ?? {};
   }
 
@@ -47,13 +51,14 @@ export class HandlerChatModel extends BaseChatModel {
   }
 
   async _generate(messages: BaseMessage[]): Promise<ChatResult> {
-    const answer = await this.handler.complete(modelRequestOf(messages), this.listeners);
+    const request = { kind: this.requestKind, ...promptOf(messages) };
+    const answer = await this.handler.complete(request, this.listeners);
     return { generations: [{ text: answer.text, message: messageOf(answer) }] };
   }
 }
 
 /** System messages become the instructions, which come first; human messages the input. */
-function modelRequestOf(messages: BaseMessage[]): ModelRequest {
+function promptOf(messages: BaseMessage[]): Omit<ModelRequest, "kind"> {
   const types = messages.map((message) => message.getType());
   const firstHuman = types.indexOf(HUMAN);
   const isSystemThenHuman =

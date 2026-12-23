@@ -16,6 +16,11 @@ export interface ModelCall {
   model: string;
   durationMs: number;
   outcome: AttemptOutcomeKind;
+  /**
+   * The input tokens the service served from its prompt cache, when the provider's caching is
+   * on and the answer reported them. Absent otherwise: caching off, or no figure in the answer.
+   */
+  cachedInputTokens?: number;
 }
 
 export interface ModelFigures {

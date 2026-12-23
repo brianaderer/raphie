@@ -1,8 +1,19 @@
 import type { ProviderLimits } from "../config/config.ts";
 import type { Operation } from "../requester/requester.ts";
 
-/** What is asked of a model. Nothing here belongs to one provider. */
+/**
+ * What is asked of a model. Nothing here belongs to one provider.
+ *
+ * Arranged for caching (plans/07-agentic-request-handler.md): the instructions hold only what is
+ * the same on every request of one kind, and are sent ahead of the input, which holds everything
+ * that varies.
+ */
 export interface ModelRequest {
+  /**
+   * The caller's name for this sort of request, the same on every request built from the same
+   * instructions. A provider that caches groups the requests of one kind by it.
+   */
+  kind: string;
   instructions: string;
   input: string;
 }
@@ -16,8 +27,15 @@ export interface ModelProvider {
   /** The models it offers, by the names the provider knows them by. */
   readonly models: readonly string[];
   readonly limits: ProviderLimits;
+  /**
+   * Whether this provider asks its service to reuse a prompt's opening, and measures how much
+   * was reused. The handler reads it from the provider it chose; no caller sets it.
+   */
+  readonly promptCaching: boolean;
   /** One call to one of its models, for the requester to attempt, retry and record. */
   operationFor(model: string, request: ModelRequest): Operation;
   /** The text in the body of an answered attempt. Empty when it holds none. */
   textOf(answerBody: unknown): string;
+  /** The input tokens the service served from its cache, as the body reports them; undefined when it reports none. */
+  cachedInputTokensOf(answerBody: unknown): number | undefined;
 }

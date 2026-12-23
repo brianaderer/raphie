@@ -67,7 +67,9 @@ flowchart TD
 
 ## Data model
 
-**Model request**: the instructions and the input, as text. Nothing provider-specific.
+**Model request**: the kind of request, named by the caller, and the instructions and the
+input, as text. Nothing provider-specific. A graph step names its kind once, on the chat model
+it asks through (`src/agent/handler-chat-model.ts`); the hello step's kind is `hello`.
 
 **Prompts are structured to support caching.** A provider can reuse its work on the opening of
 a prompt it has seen before, and charges less for that part. So a model request is built with
@@ -98,9 +100,16 @@ switch is the variable `OPENAI_PROMPT_CACHING`, on unless set to off.)*
 - The order of a request (what is fixed first, what varies last) is the same either way: it
   is the caller's arrangement and costs nothing when the switch is off.
 
-*(To be confirmed against OpenAI's documentation when this is built, not checked here:
-whether OpenAI reuses a prompt's opening on its own when no key is sent. If it does, off
-means only that this tool stops asking for and measuring it.)* How the agent arranges its
+Confirmed on 2026-12-23, when this was built: OpenAI reuses a prompt's opening on its own. Its
+prompt-caching guide (developers.openai.com/api/docs/guides/prompt-caching) says "Prompt caching
+is enabled by default for supported OpenAI models", and that a key "influence[s] routing; [it
+does] not pin requests to a machine or guarantee a cache hit". So off means only that this tool
+stops asking for the routing and stops measuring; OpenAI may still serve the opening from its
+cache. The names are those of the installed `openai` package (7.82.1): the request's
+`prompt_cache_key`, and the response's `usage.input_tokens_details.cached_tokens`, which a
+stream carries in its `response.completed` event. The guide gives the minimum cacheable length
+as 1,024 tokens for GPT-5.6 and later and says it varies for earlier models; the tool's model is
+`gpt-5.5`. How the agent arranges its
 prompt for caching, and why, is in `plans/10-agent.md`, Caching.
 
 **Model answer**: the text, with the provider, the model, the duration and the attempts.
@@ -280,6 +289,16 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Caching built, in `b650d6e`, `7442dc8` and `6512378`. `OPENAI_PROMPT_CACHING` is
+  read by `src/config/config.ts`, on unless `off`; the OpenAI provider holds it as its switch.
+  A model request carries its kind; on, the provider sends the kind itself as
+  `prompt_cache_key` (the "derived" key is the kind unchanged), and off it sends no key; the kind
+  is never sent as a field of its own. The handler reads the switch from the chosen provider and,
+  on, keeps each attempt's cached input tokens in its tally entry as `cachedInputTokens`; off,
+  none. The tally's figures do not sum them yet. No database change: the stored response of each
+  attempt already holds the whole usage block. The test that the switch is the chosen
+  provider's is in `tests/model/handler.test.ts`, not the provider's test file, because only the
+  handler can show it. The "to be confirmed" note above is replaced by what was confirmed.
 - 2026-12-23: The provider's caching switch written into the data model and the tests. Not
   built.
 - 2026-12-23: The invariant's check built, as proposed, in the commit that adds this entry: the

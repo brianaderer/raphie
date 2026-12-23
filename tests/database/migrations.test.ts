@@ -10,7 +10,12 @@ import {
   MIGRATIONS_FOLDER,
   MigrationFailedError,
 } from "../../src/database/migrations.ts";
-import { createTestDatabase, runQuery, tableNamesIn } from "../support/database.ts";
+import {
+  createTestDatabase,
+  failOnConnectionLost,
+  runQuery,
+  tableNamesIn,
+} from "../support/database.ts";
 
 const PROJECT_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const DRIZZLE_KIT = join(PROJECT_ROOT, "node_modules", ".bin", "drizzle-kit");
@@ -24,7 +29,7 @@ let scratch: string;
 
 beforeEach(async () => {
   url = await createTestDatabase();
-  database = await Database.connect(url);
+  database = await Database.connect(url, failOnConnectionLost);
   scratch = mkdtempSync(join(tmpdir(), "raphie-migrations-"));
 });
 

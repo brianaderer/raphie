@@ -142,6 +142,16 @@ describe("test-model, when a service repeats the key back", () => {
     expect(logs.join("")).not.toContain(KEY);
   });
 
+  test("the key is not in the database either, though the answer that held it is", async () => {
+    const runKey = runKeyPrinted(await testModel([REPEATS_THE_KEY]));
+    const stored = JSON.stringify([
+      await runQuery(databaseUrl, "select * from pipeline_runs where run_key = $1", [runKey]),
+      await runQuery(databaseUrl, "select * from api_responses where run_key = $1", [runKey]),
+    ]);
+    expect(stored).toContain("Incorrect API key provided");
+    expect(stored).not.toContain(KEY);
+  });
+
   test("a key with a line break in it is refused before any request, and not shown", async () => {
     const result = await testModel([HELLO], { OPENAI_API_KEY: "first-half-of-key\nsecond-half" });
     expect(result.exitCode).toBe(2);

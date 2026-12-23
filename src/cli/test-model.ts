@@ -22,9 +22,10 @@ export const testModel: Command = {
     const logger = createLogger(context.settings.log);
     const handler = modelHandlerFrom(context, logger);
     const request = await modelRequestFrom(commandArguments);
+    const secretValues = context.settings.log.secretValues ?? [];
     try {
       return await context.withDatabase((database) =>
-        runAndPrint(request, handler, new RunRecorder(database)),
+        runAndPrint(request, handler, new RunRecorder(database, secretValues)),
       );
     } finally {
       // The path of the log first: it is what a person needs if anything after it goes wrong.

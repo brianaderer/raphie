@@ -8,7 +8,7 @@ import {
   type StoredResponse,
   UnknownRunError,
 } from "../../src/database/recorder.ts";
-import { createTestDatabase, runQuery } from "../support/database.ts";
+import { createTestDatabase, failOnConnectionLost, runQuery } from "../support/database.ts";
 
 const KEY = "sk-test-key-that-must-not-be-stored";
 
@@ -18,9 +18,9 @@ let recorder: RunRecorder;
 
 beforeAll(async () => {
   url = await createTestDatabase();
-  database = await Database.connect(url);
+  database = await Database.connect(url, failOnConnectionLost);
   await applyMigrations(database);
-  recorder = new RunRecorder(database);
+  recorder = new RunRecorder(database, [KEY]);
 });
 
 afterAll(async () => {
@@ -51,7 +51,56 @@ async function aStartedRun(): Promise<string> {
   return runKey;
 }
 
+async function everythingStoredFor(runKey: string): Promise<string> {
+  return JSON.stringify([
+    await runQuery(url, "select * from pipeline_runs where run_key = $1", [runKey]),
+    await runQuery(url, "select * from api_responses where run_key = $1", [runKey]),
+  ]);
+}
+
+// A service may repeat a key back under any name, so the value itself is what is looked for.
+describe("the program's own secret, wherever it appears in what is stored", () => {
+  test("is not stored in what a run was asked", async () => {
+    const runKey = randomUUID();
+    await recorder.startRun(runKey, { prompt: `Is ${KEY} a valid key?` });
+    expect(await everythingStoredFor(runKey)).toContain("a valid key?");
+    expect(await everythingStoredFor(runKey)).not.toContain(KEY);
+  });
+
+  test("is not stored in why a run failed", async () => {
+    const runKey = await aStartedRun();
+    await recorder.failRun(runKey, `Incorrect API key provided: ${KEY}`);
+    expect(await everythingStoredFor(runKey)).toContain("Incorrect API key provided");
+    expect(await everythingStoredFor(runKey)).not.toContain(KEY);
+  });
+
+  test("is not stored in a request or in its answer", async () => {
+    const runKey = await aStartedRun();
+    await recorder.storeResponse(
+      aResponse(runKey, {
+        request: { input: `Sent with "${KEY}"` },
+        response: { error: { message: `Incorrect API key provided: ${KEY}` } },
+      }),
+    );
+    expect(await everythingStoredFor(runKey)).toContain("Incorrect API key provided");
+    expect(await everythingStoredFor(runKey)).not.toContain(KEY);
+  });
+
+  test("leaves an attempt that got no answer without one", async () => {
+    const runKey = await aStartedRun();
+    await recorder.storeResponse(aResponse(runKey, { status: undefined, response: undefined }));
+    expect((await recorder.responsesOf(runKey))[0]).not.toHaveProperty("response");
+  });
+});
+
 describe("a pipeline run", () => {
+  test("that was never started cannot be ended: finishing or failing it is refused", async () => {
+    await expect(recorder.finishRun(randomUUID())).rejects.toBeInstanceOf(RunNotFoundError);
+    await expect(recorder.failRun(randomUUID(), "it broke")).rejects.toBeInstanceOf(
+      RunNotFoundError,
+    );
+  });
+
   test("once started, is read back as started, with what it was asked", async () => {
     const runKey = await aStartedRun();
     const run = await recorder.runOf(runKey);

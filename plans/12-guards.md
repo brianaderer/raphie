@@ -56,7 +56,10 @@ draft and returns a verdict. It is asynchronous, so the wrapper awaits it.
 
 **A verdict**: the condition's name, whether the draft passed, and when it did not, the
 **issues**: each one says which rule was broken and the part of the draft that broke it
-*(the shape of an issue is proposed)*.
+*(the shape of an issue is proposed)*. As built, an issue carries the condition's name, the rule
+in the brief's words, the excerpt (the whole sentence or sentences that broke it, one a line)
+and a plain sentence on what is wrong, such as a long sentence's count of words. It is defined
+in `src/events/events.ts`, because the guards reject event carries it.
 
 **The status** of the guards on one draft, in order: streaming, checking, then reject or pass.
 
@@ -75,12 +78,22 @@ prefixes are held as one named list in that shared code: Mr., Mrs., Ms., Dr., Pr
 Jr., St., matched whatever their capitals. An abbreviation that is not
 a prefix, such as "Inc." or "e.g.", is not on the list and ends a sentence where it stands.
 
+**The first word of a sentence**, for the two rules that compare first words (no banned
+opener, no repeated first word), is compared in lower case and without the punctuation around
+it, so "Furthermore," is the word furthermore and "Hi" matches "hi" *(proposed: the data
+model defines a word but not how two words are compared)*. **The word "fantastic"** is
+matched as a word of its own in any capitals: "fantastic!" and "fantastic-looking" fail,
+"fantastically" passes *(proposed)*.
+
 One consequence, stated so it is not a surprise: because a new line ends a sentence, a
 greeting such as "Hi Jane," and each line of a sign-off are sentences of their own, and
 their first words count for the rule against two consecutive sentences starting alike.
 
 The punctuation ends a sentence only when a space, a new line or the end of the draft
-follows it, so "3.5" is not split. An empty line is not a sentence.
+follows it, so "3.5" is not split. An empty line is not a sentence. A second consequence of the
+same rule: punctuation followed by a closing quotation mark or bracket, as in `"we help."`
+then a space, is not followed by a space, so it does not end the sentence, and the next
+sentence is joined to it.
 
 ## Edge contracts
 
@@ -95,6 +108,13 @@ token events, then request succeeded or request failed. The wrapper collects the
 the draft. It starts checking on request succeeded and at no other moment: a draft that broke
 off part-way is not checked.
 
+As built *(proposed)*, the wrapper takes the events as an async iterable, with the draft's
+number and the text around the draft; turning the handler's listener into that iterable
+belongs to stage 3. Request failed fails the check with the request's reason; a stream that
+ends without request succeeded fails it too; an error the stream itself raises (the handler's
+failure, which carries the attempts) passes through unchanged. A request that succeeds with no
+text fails the check rather than passing an empty draft *(proposed; not in the plan before)*.
+
 **Events out**: the guards emit status events of their own into the same shared, typed event
 module the requester's events live in (`src/events/events.ts`; `plans/01-requester.md`,
 Streaming). Four are added:
@@ -108,7 +128,9 @@ Streaming). Four are added:
 
 *(The names as written and what each carries are proposed.)* The page that describes the
 events, `docs/architecture/events.md`, gains these four and their order when they are built,
-and the request log records them like every other event.
+and the request log records them like every other event. As built, the events are emitted to a
+listener the caller hands the wrapper; nothing records or shows them until stage 3 attaches the
+guards to a step.
 
 **Checking**: every condition is run on every draft, each awaited, and every issue is
 collected. A draft that breaks three rules is returned with all three, so the model is not
@@ -123,7 +145,10 @@ step of `plans/10-agent.md` is not guarded and prints as it does now.
 **The greeting and the sign-off** are added by the program and not written by the model
 (`plans/10-agent.md`). *(Proposed: the agent hands them to the guards with the stream, and the
 conditions run on the whole email, so the count of exclamation marks and the rule against two
-consecutive sentences starting alike cover the text a person will see.)*
+consecutive sentences starting alike cover the text a person will see.)* As built, the wrapper
+is handed an opening and a closing with the stream, joins the opening, the draft and the
+closing with a new line between each part that is not empty, and runs the conditions on that
+whole. The greeting itself is not built here.
 
 **What the guards hand back**: the verdicts, and on a rejection every issue. The guards
 report; they do not checkpoint, do not ask the model for anything and do not count drafts.
@@ -237,6 +262,16 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built stages 1 and 2: the shared sentence and word splitting
+  (`src/guards/sentences.ts`, commit 864c298); the six conditions, one file each under
+  `src/guards/conditions/`, and the issue type (commit 552b37a); the wrapper
+  (`src/guards/guards.ts`), the list of the brief's conditions and the four guards events in
+  `src/events/events.ts` (the commit that adds this line). `docs/architecture/events.md`
+  brought from planned to built, and `docs/architecture/guards.md` added. Recorded how the
+  build fills what the plan left open: the shape of an issue, how first words are compared,
+  how "fantastic" is matched, the input as an async iterable, the failure of a draft with no
+  text, how the opening and closing are joined to the draft, and that nothing records or shows
+  the events until stage 3; and a consequence of the sentence rule for closing quotation marks.
 - 2026-12-23: Brought onto the build line. This plate's questions are renumbered so they do
   not collide with other branches: OPEN-21 became OPEN-30 and OPEN-22 became OPEN-31.
 - 2026-12-23: Noted that the greeting and the sign-off come from the program, and proposed

@@ -4,7 +4,8 @@
 
 ## Purpose
 
-`src/events/events.ts` names everything that can happen to a request, once. The requester that
+`src/events/events.ts` names everything that can happen to a request, and to the guards' check
+of a draft, once. The requester that
 reports an event, the log that records it, the model request handler that passes it on and the
 command line that shows it all use the same name and the same type.
 
@@ -17,6 +18,9 @@ command line that shows it all use the same name and the same type.
 | `AttemptSummary` | An attempt as an event describes it: number, duration, outcome, and the status or error text when there is one. |
 | `RequestEvent` | The typed events of one request. Each carries the request's id. |
 | `RequestEventListener` | A function that is told of each event. |
+| `GuardsIssue` | One way a draft broke one of the brief's rules: the condition, the rule, the part of the draft and what is wrong with it. |
+| `GuardsEvent` | The typed events of the guards on one draft. Each carries the draft's number. |
+| `GuardsEventListener` | A function that is told of each guards event. |
 
 ## How it works
 
@@ -47,19 +51,22 @@ handed on.
 Three more names appear only in the log: alert raised, alert not delivered, and event listener
 failed.
 
-**Planned, not yet built: the guards' events** (`plans/12-guards.md`). The guards read a
-model request's events and emit four of their own, about one draft of the model's text:
+**The guards' events** (`plans/12-guards.md`). The guards read a model request's events and
+emit four of their own, about one draft of the model's text, as `GuardsEvent`:
 
 | Event | When | Carries |
 |---|---|---|
 | guards streaming | the first token of a draft arrives | the draft's number |
-| guards checking | the stream has completed and the conditions start | the draft's number |
-| guards reject | at least one condition failed | the draft's number and every issue |
+| guards checking | the request has succeeded and the conditions start | the draft's number |
+| guards reject | at least one condition found an issue | the draft's number and every issue |
 | guards pass | every condition passed | the draft's number |
 
-They come in that order, ending in reject or pass. While they are emitted the command line
-shows the status and not the draft's text; the text is shown on pass. None of these names is
-in `src/events/events.ts` yet.
+They come in that order, ending in reject or pass. A draft whose request fails or whose stream
+breaks off gets guards streaming at most, and no other. An issue (`GuardsIssue`) names the
+condition that found it, the rule in the brief's words, the sentence or sentences that broke it,
+and a plain sentence on what is wrong. Nothing yet listens to these events: the command line
+does not show them and the request log does not record them, until the guards are attached to
+a step of the agent (stage 3 of the plan).
 
 `RequestEvent` is a union told apart by `name`, so code that handles each event by a `switch`
 fails the type check when an event is added and not handled.
@@ -76,6 +83,8 @@ Nothing.
 - [Model requests](model.md) reads each attempt's event for the tally and the alerts, and passes
   every event on. The OpenAI provider uses the outcomes.
 - [The command line](cli.md): `test-model` prints them.
+- [The guards](guards.md) read a request's events and emit their own, and their conditions
+  report issues in the shape defined here.
 
 ## Configuration and data
 

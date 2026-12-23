@@ -17,6 +17,10 @@ export enum EventName {
   AlertRaised = "alert raised",
   AlertNotDelivered = "alert not delivered",
   ListenerFailed = "event listener failed",
+  GuardsStreaming = "guards streaming",
+  GuardsChecking = "guards checking",
+  GuardsReject = "guards reject",
+  GuardsPass = "guards pass",
 }
 
 export enum AttemptOutcomeKind {
@@ -74,3 +78,19 @@ export interface GuardsIssue {
   /** What is wrong with that part, in one plain sentence. */
   explanation: string;
 }
+
+interface OfOneDraft {
+  /** 1 for the first draft of a run, one more for each draft written after a rejection. */
+  draftNumber: number;
+}
+
+/** What the guards report about one draft, in order: streaming, checking, then reject or pass. */
+export type GuardsEvent = OfOneDraft &
+  (
+    | { name: EventName.GuardsStreaming }
+    | { name: EventName.GuardsChecking }
+    | { name: EventName.GuardsReject; issues: GuardsIssue[] }
+    | { name: EventName.GuardsPass }
+  );
+
+export type GuardsEventListener = (event: GuardsEvent) => void;

@@ -17,6 +17,11 @@ describe("the rule against the word fantastic", () => {
     },
   );
 
+  test("passes a longer word that only starts with it", async () => {
+    const verdict = await noFantastic.check("Your team did fantastically.");
+    expect(verdict.passed).toBe(true);
+  });
+
   test("passes a draft without the word", async () => {
     const verdict = await noFantastic.check("Your team is excellent.");
     expect(verdict).toEqual({ condition: "no fantastic", passed: true, issues: [] });

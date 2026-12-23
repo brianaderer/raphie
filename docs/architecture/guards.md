@@ -1,0 +1,88 @@
+# Guards
+
+[← Architecture index](README.md)
+
+## Purpose
+
+`src/guards/` enforces the brief's rules for the email (`docs/challenge-brief.md`, section 6;
+checklist rows C21 to C26 of `docs/challenge-criteria.md`). It takes the stream of events of one
+model request, collects the model's text into a draft, and once the request has succeeded runs
+every rule on the whole email. It reports what it found and does nothing more: it does not
+checkpoint, does not ask the model for anything and does not count drafts. The plan is
+`plans/12-guards.md`.
+
+Nothing calls it yet. Attaching it to a step of the agent, and handling a rejection, is stage 3
+of the plan.
+
+## Public interface
+
+| Name | File | What it is |
+|---|---|---|
+| `Guards` | `src/guards/guards.ts` | Built with a list of conditions. `check(draft, onEvent)` collects the draft, runs every condition and answers with a `GuardsReport`. |
+| `DraftToCheck` | `src/guards/guards.ts` | The draft's number (given by the caller), the request's events as an async iterable, and the frame. |
+| `EmailFrame`, `NO_FRAME` | `src/guards/guards.ts` | The text the program writes before and after the draft (the greeting and the sign-off), and the frame with neither. |
+| `GuardsReport` | `src/guards/guards.ts` | The draft's number, the whole email checked, whether it passed, every verdict and every issue. |
+| `DraftNotCompletedError` | `src/guards/guards.ts` | The request failed, or the stream ended before it succeeded; nothing was checked. Carries the reason. |
+| `EmptyDraftError` | `src/guards/guards.ts` | The request succeeded with no text; an empty draft is never a pass. |
+| `ConditionCouldNotRunError` | `src/guards/guards.ts` | A condition's own code raised. Names the condition, and carries the error as its cause. |
+| `Condition`, `Verdict` | `src/guards/condition.ts` | A rule as code: a name, the rule in the brief's words, and an asynchronous check of the whole email that answers with a verdict (the condition's name, whether it passed, its issues). |
+| `verdictOf`, `issueOf` | `src/guards/condition.ts` | Build a verdict and an issue for a condition, so every condition fills them the same way. |
+| `BRIEF_CONDITIONS` | `src/guards/conditions/brief-conditions.ts` | The six conditions, in the brief's order. |
+| `sentencesOf`, `wordsOf`, `firstWordForComparisonOf`, `KNOWN_PREFIXES` | `src/guards/sentences.ts` | The one definition of a sentence and a word that the conditions share. |
+
+## How it works
+
+**Checking one draft.** `check` reads the events in order. The first token emits guards
+streaming; every token's text is kept. Request succeeded ends the reading: guards checking is
+emitted, the frame's opening, the draft and the frame's closing are joined, each on a line of its
+own, and every condition is started at once on that whole email and awaited together. Every issue
+of every condition is collected, in the order of the list, and guards reject (carrying them all)
+or guards pass is emitted. Checking starts at request succeeded and at no other moment.
+
+A draft that does not complete is never checked, and neither reject nor pass is emitted for it:
+
+- request failed raises `DraftNotCompletedError` with the request's reason;
+- a stream that ends without request succeeded raises `DraftNotCompletedError`;
+- an error raised by the stream itself (the handler's failure, carrying its attempts) passes
+  through unchanged.
+
+A condition that raises fails the check with `ConditionCouldNotRunError`; it is never counted as
+a pass.
+
+**Sentences and words** (`src/guards/sentences.ts`). A sentence ends at a full stop, a question
+mark or an exclamation mark followed by a space, a new line or the end of the email, and at every
+new line. The full stop after a known prefix (Mr., Mrs., Ms., Dr., Prof., Sr., Jr., St., in any
+capitals) does not end one; an abbreviation not on that list does. A full stop inside a number,
+such as 3.5, is not followed by a space and does not end one. An empty line is not a sentence.
+A word is a string broken by spaces, so a hyphenated word is one word. Two rules compare the
+first words of sentences: they compare them in lower case and without the punctuation around
+them, so "Furthermore," is the word furthermore.
+
+**The six conditions**, one file each under `src/guards/conditions/`:
+
+| File | Fails when | The issue's excerpt |
+|---|---|---|
+| `no-em-dash.ts` | a sentence holds an em dash (U+2014); a hyphen and an en dash pass | each sentence holding one |
+| `no-banned-opener.ts` | a sentence's first word is furthermore or additionally | each such sentence |
+| `no-fantastic.ts` | the word fantastic appears, in any capitals, as a word of its own (so "fantastically" passes and "fantastic!" fails) | each sentence holding it |
+| `one-exclamation-mark.ts` | the email holds more than one exclamation mark | one issue: every sentence holding one, a line each, with the count |
+| `no-repeated-first-word.ts` | two consecutive sentences start with the same word | one issue per pair: both sentences, a line each |
+| `no-long-sentence.ts` | a sentence has more than 30 words | each such sentence, with its count |
+
+Adding a rule is adding a file and listing it in `brief-conditions.ts`; `Guards` does not change.
+A condition imports no model package and makes no request.
+
+## Uses
+
+- [Events](events.md): the request's events it reads, and the guards' event names, events and
+  issue type it emits.
+
+## Used by
+
+Nothing yet. The agent will use it once a step of the graph is guarded (`plans/12-guards.md`,
+Rollout, stage 3).
+
+## Configuration and data
+
+None. The limits it enforces (one exclamation mark, 30 words) are named constants in their
+condition's file, as the brief fixes them.

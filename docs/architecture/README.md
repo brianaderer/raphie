@@ -16,6 +16,7 @@ built. The command that writes an email is not.
 | `src/requester/` | [requester.md](requester.md) | Makes one request with time limits, retries and a total budget |
 | `src/agent/` | [agent.md](agent.md) | Runs the model pipeline as a LangGraph graph; today a one-step stub |
 | `src/model/` | [model.md](model.md) | Asks a language model for text through the requester, and counts how each model does |
+| `src/guards/` | [guards.md](guards.md) | Checks a model's draft against the brief's six rules for the email and reports every issue; not yet attached to a step |
 | `src/events/` | [events.md](events.md) | The shared names and types of what happens to a request |
 | `src/logger/` | [logger.md](logger.md) | Writes the durable request log, and renders it for a person |
 | `src/alerts/` | [alerts.md](alerts.md) | Tells a person at once that a call failed or was slow |

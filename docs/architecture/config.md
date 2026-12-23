@@ -13,7 +13,7 @@ environment variable itself. `src/cli.ts` passes the process's environment in.
 | Name | What it does |
 |---|---|
 | `loadEnvironmentFile(path?)` | Copies the variables in `.env` into the process's environment. A variable that is already set wins over the file. A missing file is not an error. |
-| `readSettings(environment)` | Answers with `Settings`: the requester's four limits (`requestPolicy`), the log's folder, least level and the secret values it must hide (`log`), the database's settings (`database`: `url` when `DATABASE_URL` is set, and the tool's own Postgres's `embedded` folder and port) and the helper's address (`helperUrl`). |
+| `readSettings(environment)` | Answers with `Settings`: the requester's four limits (`requestPolicy`), the log's folder, least level and the secret values it must hide (`log`), the database's settings (`database`: `url` when `DATABASE_URL` is set, and the tool's own Postgres's `embedded` folder and port) the helper's address (`helperUrl`), and the two lines between the helper's three confidence treatments (`helperConfidenceLines`: `high` and `low`, read by [the agent](agent.md)). |
 | `readOpenAiKey(environment)` | Answers with the key, or raises `MissingSettingError` or `MalformedSecretError`. |
 | `readOpenAiBaseUrl(environment)` | Answers with the address in `OPENAI_BASE_URL`, or `undefined` when it is not set. |
 | `readProviderLimits(environment, settings)` | Answers with a model provider's `ProviderLimits`: the provider's own defaults, each replaced by its variable when that is set. |
@@ -38,7 +38,8 @@ the requester, with its own value ([requester.md](requester.md)).
 is refused too, so a commented-out limit in `.env.example` must be given a value when it is
 uncommented. `LOG_LEVEL` must be one of the six levels. `HELPER_URL` and `OPENAI_BASE_URL` must be
 URLs, and an empty one counts as not set; so must `DATABASE_URL`. `DATABASE_PORT` must be a whole
-number above zero. The message shows the refused value, except for `DATABASE_URL`, which can hold
+number above zero. `HELPER_CONFIDENCE_HIGH` and `HELPER_CONFIDENCE_LOW` must be numbers from 0 to 1
+written in plain decimals, and the lower line may not be above the upper one. The message shows the refused value, except for `DATABASE_URL`, which can hold
 a password and is shown only by its length.
 
 **What is refused without being shown.** The key must be one line of printable characters with no
@@ -73,6 +74,8 @@ variable, and `README.md` explains each.
 | `HELPER_MAX_ATTEMPTS` | `3` |
 | `HELPER_TOTAL_BUDGET_MS` | `60000` |
 | `HELPER_FIRST_BACKOFF_MS` | `500` |
+| `HELPER_CONFIDENCE_HIGH` | `0.7` |
+| `HELPER_CONFIDENCE_LOW` | `0.4` |
 | `LOG_DIRECTORY` | `logs` |
 | `LOG_LEVEL` | `debug` |
 | `OPENAI_BASE_URL` | the `openai` package's own address |

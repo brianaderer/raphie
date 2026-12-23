@@ -54,12 +54,23 @@ export interface DatabaseSettings {
   embedded: EmbeddedDatabaseSettings;
 }
 
+/**
+ * Where the helper's confidence moves from one treatment of its hints to the next
+ * (plans/10-agent.md, and README.md, "How the tool handles confidence"). A confidence exactly on
+ * a line gets the treatment above it.
+ */
+export interface ConfidenceLines {
+  high: number;
+  low: number;
+}
+
 export interface Settings {
   requestPolicy: RequestPolicy;
   log: LogSettings;
   database: DatabaseSettings;
   /** The go-to-market helper endpoint the tool calls. */
   helperUrl: string;
+  helperConfidenceLines: ConfidenceLines;
 }
 
 export type Environment = Record<string, string | undefined>;
@@ -94,6 +105,12 @@ const DEFAULT_EMBEDDED_DATABASE: EmbeddedDatabaseSettings = {
   directory: "data/postgres",
   port: 54329,
 };
+// A judgement, not a measurement: the brief gives only 0.85 and 0.15 as anchors, and the real
+// helper answered nothing but errors while this was built (README.md, "Where the lines sit").
+const DEFAULT_CONFIDENCE_LINES: ConfidenceLines = { high: 0.7, low: 0.4 };
+const CONFIDENCE_HIGH_VARIABLE = "HELPER_CONFIDENCE_HIGH";
+const CONFIDENCE_LOW_VARIABLE = "HELPER_CONFIDENCE_LOW";
+const DECIMAL_NUMBER = /^\d+(\.\d+)?$/;
 const REAL_HELPER_URL =
   "https://code-challenge-basic-463015353641.us-central1.run.app/company-analysis";
 
@@ -144,6 +161,7 @@ export function readSettings(environment: Environment): Settings {
     log: readLogSettings(environment),
     database: readDatabaseSettings(environment),
     helperUrl: readUrl(environment, HELPER_URL_VARIABLE) ?? REAL_HELPER_URL,
+    helperConfidenceLines: readConfidenceLines(environment),
   };
 }
 
@@ -224,6 +242,27 @@ function readWholeNumber(environment: Environment, variable: string, fallback: n
     throw new InvalidSettingError(variable, value, "a whole number above zero");
   }
   return Number(value);
+}
+
+function readConfidenceLines(environment: Environment): ConfidenceLines {
+  const high = readShare(environment, CONFIDENCE_HIGH_VARIABLE, DEFAULT_CONFIDENCE_LINES.high);
+  const low = readShare(environment, CONFIDENCE_LOW_VARIABLE, DEFAULT_CONFIDENCE_LINES.low);
+  if (low > high) {
+    const expected = `no higher than ${CONFIDENCE_HIGH_VARIABLE}, which is ${high}`;
+    throw new InvalidSettingError(CONFIDENCE_LOW_VARIABLE, String(low), expected);
+  }
+  return { high, low };
+}
+
+/** A number from 0 to 1. */
+function readShare(environment: Environment, variable: string, fallback: number): number {
+  const value = environment[variable];
+  if (value === undefined) return fallback;
+  const share = Number(value);
+  if (!DECIMAL_NUMBER.test(value) || share > 1) {
+    throw new InvalidSettingError(variable, value, "a number from 0 to 1");
+  }
+  return share;
 }
 
 function readDatabaseSettings(environment: Environment): DatabaseSettings {

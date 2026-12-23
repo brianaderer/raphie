@@ -169,8 +169,8 @@ is opened.
 ## Settings
 
 Set these in `.env`, or in front of a command for one run (`LOG_LEVEL=trace npm run cli -- ...`),
-which wins over the file. All but the key are optional. Limits are whole numbers above zero; a limit
-that you uncomment must be given a value.
+which wins over the file. All but the key are optional. Limits are whole numbers above zero, and
+the two confidence lines numbers from 0 to 1; a setting that you uncomment must be given a value.
 
 | Setting | Unset | What it does |
 |---|---|---|
@@ -180,6 +180,8 @@ that you uncomment must be given a value.
 | `HELPER_MAX_ATTEMPTS` | `3` | How many attempts one request may make |
 | `HELPER_TOTAL_BUDGET_MS` | `60000` | How long one request may take in all |
 | `HELPER_FIRST_BACKOFF_MS` | `500` | The first wait between attempts, which then doubles |
+| `HELPER_CONFIDENCE_HIGH` | `0.7` | A helper's answer at or above this confidence is given to the model as facts (see "How the tool handles confidence") |
+| `HELPER_CONFIDENCE_LOW` | `0.4` | At or above this, and below the line above, only the broad kind of company is given; below it, no hint is given. It may not be above `HELPER_CONFIDENCE_HIGH`. |
 | `LOG_DIRECTORY` | `logs` | The folder for the logs |
 | `LOG_LEVEL` | `debug` | The least level written: `trace`, `debug`, `info`, `warn`, `error` or `fatal` |
 | `OPENAI_ATTEMPT_TIMEOUT_MS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_TOTAL_BUDGET_MS`, `OPENAI_FIRST_BACKOFF_MS` | the matching `HELPER_` limit | The same four limits, for requests to OpenAI |

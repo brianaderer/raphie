@@ -180,3 +180,36 @@ describe("a secret that is malformed", () => {
     expect(message).not.toContain("hunter2hunter2");
   });
 });
+
+describe("the lines between the helper's three confidence treatments", () => {
+  test("are 0.7 and 0.4 when nothing is set", () => {
+    expect(readSettings(NOTHING_SET).helperConfidenceLines).toEqual({ high: 0.7, low: 0.4 });
+  });
+
+  test("are each set by its variable", () => {
+    const settings = readSettings({ HELPER_CONFIDENCE_HIGH: "0.9", HELPER_CONFIDENCE_LOW: "0.2" });
+    expect(settings.helperConfidenceLines).toEqual({ high: 0.9, low: 0.2 });
+  });
+
+  test.each(["0", "1", "0.5"])("a value of %j, from 0 to 1, is taken", (value) => {
+    const settings = readSettings({ HELPER_CONFIDENCE_HIGH: value, HELPER_CONFIDENCE_LOW: "0" });
+    expect(settings.helperConfidenceLines.high).toBe(Number(value));
+  });
+
+  const refusedValues = ["-0.1", "1.01", "seven", "", "0.5x"];
+  test.each(
+    ["HELPER_CONFIDENCE_HIGH", "HELPER_CONFIDENCE_LOW"].flatMap((variable) =>
+      refusedValues.map((value) => [variable, value]),
+    ),
+  )("%s set to %j is refused, naming the variable", (variable, value) => {
+    const read = () => readSettings({ [variable]: value });
+    expect(read).toThrow(InvalidSettingError);
+    expect(read).toThrow(new RegExp(`^${variable}`));
+  });
+
+  test("a lower line above the upper one is refused, naming both", () => {
+    const read = () => readSettings({ HELPER_CONFIDENCE_HIGH: "0.3", HELPER_CONFIDENCE_LOW: "0.5" });
+    expect(read).toThrow(InvalidSettingError);
+    expect(read).toThrow(/HELPER_CONFIDENCE_LOW.*HELPER_CONFIDENCE_HIGH/);
+  });
+});

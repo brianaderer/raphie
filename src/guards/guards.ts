@@ -74,7 +74,9 @@ export class Guards {
     const text = await collectDraft(draft, onEvent);
     onEvent({ name: EventName.GuardsChecking, draftNumber });
     const email = emailOf(draft.frame, text);
-    const verdicts = await Promise.all(this.conditions.map((condition) => run(condition, email)));
+    const verdicts = await Promise.all(
+      this.conditions.map((condition) => run(condition, email, text)),
+    );
     const issues = verdicts.flatMap((verdict) => verdict.issues);
     const passed = issues.length === 0;
     onEvent(
@@ -114,9 +116,9 @@ function emailOf(frame: EmailFrame, text: string): string {
   return [frame.opening, text, frame.closing].filter((part) => part !== "").join("\n");
 }
 
-async function run(condition: Condition, email: string): Promise<Verdict> {
+async function run(condition: Condition, email: string, draft: string): Promise<Verdict> {
   try {
-    return await condition.check(email);
+    return await condition.check(email, draft);
   } catch (failure) {
     throw new ConditionCouldNotRunError(condition.name, failure);
   }

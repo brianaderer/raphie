@@ -15,6 +15,7 @@ import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
 import { createTestDatabase, runQuery } from "../support/database.ts";
 import {
+  EMBEDDINGS_ANSWERING,
   type EmailGraphRig,
   FANTASTIC_BODY,
   HIGH_CONFIDENCE_HINTS,
@@ -49,6 +50,7 @@ afterEach(async () => {
   for (const rig of rigs.splice(0)) {
     await rig.model.close();
     await rig.helper.close();
+    await rig.embeddings.close();
     rmSync(rig.logFolder, { recursive: true });
   }
 });
@@ -65,6 +67,7 @@ async function rigWith(
     logFolder: mkdtempSync(join(tmpdir(), "raphie-email-checkpoints-")),
     model: await LocalServer.answering(...modelReplies),
     helper: await LocalServer.answering(helperReply),
+    embeddings: await LocalServer.answering(EMBEDDINGS_ANSWERING),
   };
   rigs.push(rig);
   return rig;
@@ -133,14 +136,16 @@ describe("a run stopped after a rejection", () => {
 });
 
 describe("a finished run, run again under its key", () => {
-  test("returns its saved email and calls neither the helper nor the model", async () => {
+  test("returns its saved email and score, and calls neither the helper, the model nor the embeddings", async () => {
     const first = await rigWith([modelWriting(PASSING_BODY)]);
     const run = newRun();
     const written = await writeEmail(run, partsAgainst(first).parts);
     const again = await rigWith([modelWriting(PASSING_BODY)]);
+    expect(written.alignment).toMatchObject({ kind: "scored" });
     expect(await writeEmail(run, partsAgainst(again).parts)).toEqual(written);
     expect(again.model.received).toHaveLength(0);
     expect(again.helper.received).toHaveLength(0);
+    expect(again.embeddings.received).toHaveLength(0);
   });
 
   test("whose every draft was rejected, raises the same failure and calls nothing", async () => {
@@ -173,6 +178,7 @@ describe("the run's checkpoints", () => {
       EmailStep.Prompt,
       EmailStep.Write,
       EmailStep.Guards,
+      EmailStep.Alignment,
     ]);
   });
 

@@ -118,7 +118,8 @@ covers one command with one option; to be compared with `commander` if commands 
 
 ### `write-email`
 
-Not built. What the brief requires is marked with its row in `docs/challenge-criteria.md`;
+Built on branch `build/write-email` (see the change log); the departures are written below where
+they apply, each *(proposed)*. What the brief requires is marked with its row in `docs/challenge-criteria.md`;
 everything else is *(proposed)*.
 
 **How it is started** *(proposed)*.
@@ -201,6 +202,16 @@ answers into a run that cannot be saved. The run's key is made once all four are
 
 The tally's figures, which `test-model` prints, are not printed: they are in the tally's file.
 
+*(Proposed, as built:)* the draft's `writing` line comes from an event of the graph's own, draft
+requested, which the write step tells before it asks the model, since the guards' first event
+comes only once the draft is written (`plans/10-agent.md`); `checking`, `passed` and `rejected`
+come from the guards' events. A line for an attempt or a retry names the service, as
+`· helper, attempt 1: answered, unavailable (503), 11 ms` or `· model, retry in 6 ms`; an attempt
+that answered with a usable answer has no line. The alignment line reads `Alignment, reported
+only and rejecting nothing: tone alignment <n>, input-output correlation <n> (<model>).`, or
+`Alignment: no score, because <reason>.` When input is not typed at a terminal it is not echoed,
+so the terminal module ends each question's line itself. `help` prints to standard output.
+
 **Failures, and the exit codes** of `src/cli/command.ts` (0 succeeded, 1 tried and did not
 succeed, 2 written wrong).
 
@@ -212,7 +223,7 @@ succeed, 2 written wrong).
 | the model fails after the requester's retries | each attempt's outcome, the key, that the run can be resumed with `--resume <key>`, the log | nothing | 1 |
 | every draft rejected | a failure: the last draft, labelled as rejected and not an email, with each of its issues, and how many drafts were written; the key, the log | nothing | 1 |
 | a condition raises | the condition's name and its error, the key, that the run can be resumed, the log | nothing | 1 |
-| a checkpoint cannot be saved | that the run stopped because a step with no checkpoint could be repeated on resume (`plans/11-checkpointer.md`), the key, the log | nothing | 1 |
+| a checkpoint cannot be saved | that the run stopped because a step with no checkpoint could be repeated on resume (`plans/11-checkpointer.md`), the key, the log *(not built: the saver's own error is not a named error yet, OPEN-26, so it is raised as a program error after the key and the log are printed)* | nothing | 1 |
 | the database cannot be reached or started | what to check, as `test-model` says it today; nothing asked, nothing called | nothing | 1 |
 | an option or a setting written wrong, the key missing or malformed, input ended early | what is wrong, naming the option, variable or question; nothing called | nothing | 2 |
 
@@ -274,13 +285,17 @@ a live model or the real helper.
   labelled as rejected with its issues, exit 1;
 - the model failing after its retries: standard output is empty, each attempt is shown, with
   the key and how to resume, exit 1;
-- a condition that raises: its name is shown, exit 1;
+- a condition that raises: its name is shown, exit 1 *(as built, in
+  `tests/cli/email-outcome.test.ts`, through the function the command calls on a failed run,
+  since nothing outside the process can make a condition's code raise)*;
 - the embedding call failing: the email is on standard output, the alignment line says why
   there is no score, exit 0;
 - a database nothing answers at: says so, asks nothing, calls neither the helper nor the model,
   exit 1;
 - with no key set: names the variable, calls nothing, exit 2;
-- the run is stored under the key it printed, with its inputs and its email.
+- the run is stored under the key it printed, with its inputs and its email *(as built: with its
+  inputs and as succeeded; the email is in the run's checkpoints, not in the `emails` table, whose
+  `subject` column needs a value the email does not have)*.
 
 `tests/cli/write-email-questions.test.ts`:
 
@@ -348,6 +363,22 @@ its options, the program with no command running it, and its exit codes.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: `write-email` built on branch `build/write-email`, rollout steps 3 to 7 (85f3d77),
+  with the graph's alignment score (5b6bf2c) and the guards' salutation condition (e58f8de):
+  `src/cli/write-email.ts`, its options in `src/cli/email-inputs.ts`, its questions in
+  `src/cli/email-questions.ts`, its status lines in `src/cli/email-status.ts`, its endings in
+  `src/cli/email-outcome.ts`, and the handler's assembly shared with `test-model` in
+  `src/cli/model-handler.ts`. `src/cli/ask.ts` writes questions to standard error and tells
+  ended input from an empty answer. No command runs `write-email`; `help` prints the usage.
+  `README.md` leads with it. Tests: `tests/cli/write-email.test.ts`,
+  `tests/cli/write-email-questions.test.ts`, `tests/cli/write-email-resume.test.ts`,
+  `tests/cli/email-outcome.test.ts`, and `tests/cli/usage.test.ts` changed; against
+  `tests/support/openai-stand-in.ts`, a local helper and the test database. Departures, marked
+  *(proposed)* above: the `writing` line from a graph event of its own, the attempt lines naming
+  the service, the line ended after a piped answer, the raising condition tested in-process. Not
+  built: a named message for a checkpoint that cannot be saved; the email as a row of `emails`.
+  Rollout step 8, the owner's run on the brief's two examples, is not done: no live model was
+  called.
 - 2026-12-23: `write-email` planned, all of it proposed: the goal's "later plate" sentence
   replaced by the command's account; a second flow for it with its failure paths; its start,
   questions, output, failures and exit codes, resuming, tests and rollout. The program with no

@@ -18,6 +18,8 @@ import type { ModelProvider, ModelRequest } from "../provider.ts";
 
 const PROVIDER_NAME = "openai";
 const MODELS = ["gpt-5.5"] as const;
+/** The models that write, for whoever must know them before a provider is made, such as a price list. */
+export const OPENAI_WRITING_MODELS: readonly string[] = MODELS;
 
 /** The model that turns text into vectors, and the variable that replaces it (plans/15-smoke-and-evals.md). */
 export const OPENAI_EMBEDDING_MODEL_SETTING: ModelNameSetting = {

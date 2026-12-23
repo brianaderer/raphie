@@ -52,6 +52,16 @@ describe("the migrations", () => {
     ]);
   });
 
+  test("leave the emails table without a subject, since an email has no subject line", async () => {
+    await applyMigrations(database);
+    const columns = await runQuery(
+      url,
+      "select column_name from information_schema.columns where table_name = 'emails'",
+    );
+    expect(columns.map((column) => column.column_name)).not.toContain("subject");
+    expect(columns.map((column) => column.column_name)).toContain("body");
+  });
+
   test("applied twice, change nothing the second time", async () => {
     await applyMigrations(database);
     const appliedOnce = await appliedMigrations();

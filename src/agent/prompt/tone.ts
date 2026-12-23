@@ -9,5 +9,10 @@ const TONE_TEXTS: Record<Tone, string> = {
 };
 
 export function toneSegment(state: EmailState): string {
-  return TONE_TEXTS[state.inputs.tone];
+  return toneText(state.inputs.tone);
+}
+
+/** The segment's text for the tone named, as a run of that tone is sent it. */
+export function toneText(tone: Tone): string {
+  return TONE_TEXTS[tone];
 }

@@ -1,0 +1,46 @@
+import { EveryDraftRejectedError, ModelFailedError } from "../agent/email-errors.ts";
+import type { WrittenEmail } from "../agent/email-graph.ts";
+import type { AlignmentScore } from "../guards/alignment.ts";
+import { ConditionCouldNotRunError } from "../guards/guards.ts";
+import { printRequestFailure } from "./attempts.ts";
+
+/**
+ * How a run of write-email ends, as the person sees it (plans/02-command-line.md, Failures): the
+ * email alone on standard output, once; everything else on standard error.
+ */
+
+const DECIMAL_PLACES = 3;
+
+export function showEmail(written: WrittenEmail): void {
+  process.stdout.write(`${written.email}\n`);
+  console.error(alignmentLine(written.alignment));
+}
+
+function alignmentLine(score: AlignmentScore): string {
+  if (score.kind === "unavailable") return `Alignment: no score, because ${score.reason}.`;
+  const tone = score.toneAlignment.toFixed(DECIMAL_PLACES);
+  const correlation = score.inputOutputCorrelation.toFixed(DECIMAL_PLACES);
+  return `Alignment, reported only and rejecting nothing: tone alignment ${tone}, input-output correlation ${correlation} (${score.embeddingModel}).`;
+}
+
+/** Shows a way the graph ends without an email; raises anything else, which is the program's fault. */
+export function showFailure(failure: unknown, runKey: string): void {
+  if (failure instanceof EveryDraftRejectedError) {
+    showEveryDraftRejected(failure);
+    return;
+  }
+  if (failure instanceof ModelFailedError) printRequestFailure(failure);
+  else if (failure instanceof ConditionCouldNotRunError) console.error(failure.message);
+  else throw failure;
+  console.error(`To resume it: npm run cli -- write-email --resume ${runKey}`);
+}
+
+// The last draft is shown so the person can see what was refused, and labelled so it is never
+// taken for the email.
+function showEveryDraftRejected({ lastDraft, draftCount }: EveryDraftRejectedError): void {
+  console.error(`No email: all ${draftCount} drafts were rejected.`);
+  console.error("The last draft, rejected and not an email:");
+  for (const line of lastDraft.text.trim().split("\n")) console.error(`  | ${line}`);
+  console.error("Its issues:");
+  for (const issue of lastDraft.issues) console.error(`  - ${issue.rule}: ${issue.location}`);
+}

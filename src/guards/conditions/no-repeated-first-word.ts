@@ -1,8 +1,8 @@
 import type { GuardsIssue } from "../../events/events.ts";
-import { type Condition, issueOf, verdictOf } from "../condition.ts";
+import { issueOf, verdictOf, type WholeEmailCondition } from "../condition.ts";
 import { firstWordForComparisonOf, sentencesOf } from "../sentences.ts";
 
-export const noRepeatedFirstWord: Condition = {
+export const noRepeatedFirstWord: WholeEmailCondition = {
   name: "no repeated first word",
   rule: "No two consecutive sentences may start with the same word",
   async check(email) {

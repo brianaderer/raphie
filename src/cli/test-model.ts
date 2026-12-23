@@ -3,29 +3,14 @@ import { checkpointerFor } from "../agent/checkpointer.ts";
 import { type HelloAnswer, type HelloParts, type HelloRun, runHello } from "../agent/hello.ts";
 import { Alerter } from "../alerts/alerter.ts";
 import { TerminalChannel } from "../alerts/terminal-channel.ts";
-import {
-  readOpenAiBaseUrl,
-  readOpenAiKey,
-  readOpenAiPromptCaching,
-  readProviderLimits,
-} from "../config/config.ts";
 import { RunRecorder } from "../database/recorder.ts";
 import { EventName, type RequestEvent } from "../events/events.ts";
-import { createLogger, type Logger } from "../logger/logger.ts";
-import { FirstCandidateChooser } from "../model/chooser.ts";
-import { type CandidateFigures, ModelRequestHandler } from "../model/handler.ts";
-import { OPENAI_LIMIT_SETTINGS, OpenAiProvider } from "../model/providers/openai.ts";
-import { ModelCallTally } from "../model/tally.ts";
-import { createRequester } from "../requester/requester.ts";
+import { createLogger } from "../logger/logger.ts";
+import type { CandidateFigures } from "../model/handler.ts";
 import { Terminal } from "./ask.ts";
 import { printRequestFailure } from "./attempts.ts";
-import {
-  type Command,
-  type CommandContext,
-  EXIT_FAILED,
-  EXIT_OK,
-  parsedArguments,
-} from "./command.ts";
+import { type Command, EXIT_FAILED, EXIT_OK, parsedArguments } from "./command.ts";
+import { modelHandlerFor } from "./model-handler.ts";
 
 const DEFAULT_PROMPT = "Say hello in one sentence.";
 const DEFAULT_INSTRUCTIONS = "Answer plainly and briefly.";
@@ -37,7 +22,8 @@ export const testModel: Command = {
     "Send a prompt to the model through the request handler and print its answer as it arrives.",
   async run(commandArguments, context) {
     const logger = createLogger(context.settings.log);
-    const handler = handlerFrom(context, logger);
+    const alerter = new Alerter([new TerminalChannel()], logger);
+    const handler = modelHandlerFor(context, { logger, alerter });
     const run = await runFrom(commandArguments);
     try {
       return await context.withDatabase(async (database) =>
@@ -71,24 +57,6 @@ async function runAndPrint(run: HelloRun, parts: HelloParts): Promise<number> {
     printFailure(error);
     return EXIT_FAILED;
   }
-}
-
-/** Puts the handler together from its parts: the one provider, its limits, the tally, the alerts. */
-function handlerFrom(context: CommandContext, logger: Logger): ModelRequestHandler {
-  const { settings, environment } = context;
-  const provider = new OpenAiProvider({
-    apiKey: readOpenAiKey(environment),
-    limits: readProviderLimits(environment, OPENAI_LIMIT_SETTINGS),
-    baseUrl: readOpenAiBaseUrl(environment),
-    promptCaching: readOpenAiPromptCaching(environment),
-  });
-  return new ModelRequestHandler({
-    providers: [provider],
-    chooser: new FirstCandidateChooser(),
-    tally: new ModelCallTally({ directory: settings.log.directory }),
-    alerter: new Alerter([new TerminalChannel()], logger),
-    requester: createRequester({ logger, policy: settings.requestPolicy }),
-  });
 }
 
 /** The run asked for: a new key, or the one given to resume; and the request. */

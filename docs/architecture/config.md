@@ -28,7 +28,10 @@ form, so a command that makes no model request runs without a key, or with a mal
 
 **The log is told what to hide.** `readSettings` puts the value of every variable in
 `SECRET_VARIABLES` that is set into `log.secretValues`, and [the request log](logger.md) removes those
-values from what it writes. A new service's key is added to that list.
+values from what it writes. A new service's key is added to that list. `DATABASE_URL` is not a secret
+as a whole but carries one, so the whole address and its password go in too: the password as the
+address writes it and, when it is percent-encoded, as it reads decoded. [The database's
+recorder](database.md) removes the same values from what it stores.
 
 **A provider's limits are optional.** `ProviderLimits.requestPolicy` holds only the limits that
 the provider states or whose variable is set. A limit that is missing there is filled in later by

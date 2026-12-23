@@ -20,7 +20,7 @@ beforeAll(async () => {
   url = await createTestDatabase();
   database = await Database.connect(url);
   await applyMigrations(database);
-  recorder = new RunRecorder(database);
+  recorder = new RunRecorder(database, []);
 });
 
 afterAll(async () => {
@@ -161,5 +161,51 @@ describe("a stored response", () => {
     await expect(recorder.storeResponse(aResponse(randomUUID()))).rejects.toBeInstanceOf(
       UnknownRunError,
     );
+  });
+});
+
+describe("a secret of the program's own, wherever it appears in what is stored", () => {
+  let knowingTheKey: RunRecorder;
+
+  beforeAll(() => {
+    knowingTheKey = new RunRecorder(database, [KEY]);
+  });
+
+  async function storedText(table: string, runKey: string): Promise<string> {
+    const rows = await runQuery(url, `select * from ${table} where run_key = $1`, [runKey]);
+    return JSON.stringify(rows);
+  }
+
+  test("is not in a stored response whose service repeated it back", async () => {
+    const runKey = randomUUID();
+    await knowingTheKey.startRun(runKey, { prompt: "Say hello." });
+    const response = { error: { message: `Incorrect API key provided: ${KEY}` } };
+    await knowingTheKey.storeResponse(aResponse(runKey, { status: 401, response }));
+    const stored = await storedText("api_responses", runKey);
+    expect(stored).toContain("Incorrect API key provided");
+    expect(stored).not.toContain(KEY);
+  });
+
+  test("is not in a stored request that carried it outside any field named as a secret", async () => {
+    const runKey = randomUUID();
+    await knowingTheKey.startRun(runKey, { prompt: "Say hello." });
+    const request = { body: { input: `My key is ${KEY}` } };
+    await knowingTheKey.storeResponse(aResponse(runKey, { request }));
+    expect(await storedText("api_responses", runKey)).not.toContain(KEY);
+  });
+
+  test("is not in the failure of a run whose error text held it", async () => {
+    const runKey = randomUUID();
+    await knowingTheKey.startRun(runKey, { prompt: "Say hello." });
+    await knowingTheKey.failRun(runKey, `Error: 401 Incorrect API key provided: ${KEY}`);
+    const stored = await storedText("pipeline_runs", runKey);
+    expect(stored).toContain("Incorrect API key provided");
+    expect(stored).not.toContain(KEY);
+  });
+
+  test("is not in what a run was asked", async () => {
+    const runKey = randomUUID();
+    await knowingTheKey.startRun(runKey, { prompt: `Repeat ${KEY}` });
+    expect(await storedText("pipeline_runs", runKey)).not.toContain(KEY);
   });
 });

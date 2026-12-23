@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
   InvalidSettingError,
   loadEnvironmentFile,
+  MalformedSecretError,
   MissingSettingError,
+  readOpenAiBaseUrl,
   readOpenAiKey,
   readSettings,
 } from "../../src/config/config.ts";
@@ -86,6 +88,63 @@ describe("the database's settings", () => {
 
   test("refuse a port that is not a whole number, naming the variable", () => {
     expect(() => readSettings({ DATABASE_PORT: "five" })).toThrow(/DATABASE_PORT/);
+  });
+});
+
+describe("a DATABASE_URL that carries a name and password", () => {
+  const WITH_A_PASSWORD = "postgres://someone:a-database-password@db.example.com:5432/raphie";
+
+  test("is accepted, since that is how a database is reached", () => {
+    expect(readSettings({ DATABASE_URL: WITH_A_PASSWORD }).database.url).toBe(WITH_A_PASSWORD);
+  });
+
+  test("puts its password among the values the log hides", () => {
+    const { secretValues } = readSettings({ DATABASE_URL: WITH_A_PASSWORD }).log;
+    expect(secretValues).toContain("a-database-password");
+  });
+
+  test("puts the whole address among the values the log hides", () => {
+    const { secretValues } = readSettings({ DATABASE_URL: WITH_A_PASSWORD }).log;
+    expect(secretValues).toContain(WITH_A_PASSWORD);
+  });
+
+  test("puts its password among them as written in the address and as it reads decoded", () => {
+    const url = "postgres://someone:pass%40word-for-the-db@db.example.com/raphie";
+    const { secretValues } = readSettings({ DATABASE_URL: url }).log;
+    expect(secretValues).toEqual(
+      expect.arrayContaining(["pass%40word-for-the-db", "pass@word-for-the-db"]),
+    );
+  });
+
+  test("when refused, is named and not repeated", () => {
+    let message = "";
+    try {
+      readSettings({ DATABASE_URL: "postgres://someone:a-database-password@db:no-port/raphie" });
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).toContain("DATABASE_URL");
+    expect(message).not.toContain("a-database-password");
+    expect(message).not.toContain("someone");
+  });
+
+  test("does not let HELPER_URL carry one", () => {
+    const read = () =>
+      readSettings({
+        DATABASE_URL: WITH_A_PASSWORD,
+        HELPER_URL: "https://someone:hunter2hunter2@example.com/x",
+      });
+    expect(read).toThrow(MalformedSecretError);
+    expect(read).toThrow(/HELPER_URL/);
+  });
+
+  test("does not let OPENAI_BASE_URL carry one", () => {
+    const read = () =>
+      readOpenAiBaseUrl({
+        DATABASE_URL: WITH_A_PASSWORD,
+        OPENAI_BASE_URL: "https://someone:hunter2hunter2@example.com/v1",
+      });
+    expect(read).toThrow(MalformedSecretError);
   });
 });
 

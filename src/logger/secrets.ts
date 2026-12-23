@@ -34,6 +34,25 @@ export function withSecretValuesRemoved(line: string, secretValues: readonly str
   return secretValues.filter(isLongEnoughToSearchFor).reduce(withoutValue, line);
 }
 
+/**
+ * A copy of plain data, such as withSecretsHidden gives, in which every one of the given secret
+ * values is replaced by its length wherever it appears in a text or a name.
+ */
+export function withSecretValuesRemovedFrom(
+  value: unknown,
+  secretValues: readonly string[],
+): unknown {
+  if (typeof value === "string") return withSecretValuesRemoved(value, secretValues);
+  if (Array.isArray(value))
+    return value.map((item) => withSecretValuesRemovedFrom(item, secretValues));
+  if (typeof value !== "object" || value === null) return value;
+  const entries = Object.entries(value).map(([name, held]) => [
+    withSecretValuesRemoved(name, secretValues),
+    withSecretValuesRemovedFrom(held, secretValues),
+  ]);
+  return Object.fromEntries(entries);
+}
+
 function isLongEnoughToSearchFor(secretValue: string): boolean {
   return secretValue.length >= SHORTEST_SECRET;
 }

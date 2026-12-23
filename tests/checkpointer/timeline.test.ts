@@ -52,7 +52,7 @@ beforeEach(async () => {
   server = await LocalServer.answering(UNAVAILABLE, HELLO);
   const { handler } = handlerAgainst(server, logFolder);
   const guards = [{ name: GUARD, judge: async () => ({ approved: true }) }];
-  parts = { handler, recorder: new RunRecorder(database), checkpointer, guards };
+  parts = { handler, recorder: new RunRecorder(database, []), checkpointer, guards };
   runKey = randomUUID();
   await runHello({ runKey, request: REQUEST }, parts);
   timeline = await timelineOf(runKey, parts);

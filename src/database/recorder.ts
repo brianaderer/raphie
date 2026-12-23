@@ -1,5 +1,9 @@
 import { asc, eq } from "drizzle-orm";
-import { withSecretsHidden } from "../logger/secrets.ts";
+import {
+  withSecretsHidden,
+  withSecretValuesRemoved,
+  withSecretValuesRemovedFrom,
+} from "../logger/secrets.ts";
 import type { Database } from "./database.ts";
 import { apiResponses, pipelineRuns } from "./schema.ts";
 
@@ -57,14 +61,27 @@ export class UnknownRunError extends Error {
 
 const FOREIGN_KEY_VIOLATION = "23503";
 
+/**
+ * Nothing is stored with a secret in it, by the same two guards as the log: a field named as a
+ * secret is held as its length, and each of the program's own secret values is removed wherever
+ * it appears, so a key that a service repeats in an error text never reaches a row.
+ */
 export class RunRecorder {
-  constructor(private readonly database: Database) {}
+  constructor(
+    private readonly database: Database,
+    private readonly secretValues: readonly string[],
+  ) {}
 
   /** A new run is recorded as started. A run already recorded is started again, for a resume. */
   async startRun(runKey: string, input: unknown): Promise<void> {
     await this.database.orm
       .insert(pipelineRuns)
-      .values({ runKey, status: "started", input, startedAt: new Date() })
+      .values({
+        runKey,
+        status: "started",
+        input: this.withoutSecrets(input),
+        startedAt: new Date(),
+      })
       .onConflictDoUpdate({
         target: pipelineRuns.runKey,
         set: { status: "started", finishedAt: null, failure: null },
@@ -76,7 +93,10 @@ export class RunRecorder {
   }
 
   async failRun(runKey: string, failure: string): Promise<void> {
-    await this.markEnded(runKey, { status: "failed", failure });
+    await this.markEnded(runKey, {
+      status: "failed",
+      failure: withSecretValuesRemoved(failure, this.secretValues),
+    });
   }
 
   async runOf(runKey: string): Promise<RunRecord> {
@@ -93,7 +113,7 @@ export class RunRecorder {
     try {
       await this.database.orm
         .insert(apiResponses)
-        .values(rowOf(response))
+        .values(this.rowOf(response))
         .onConflictDoNothing({ target: [apiResponses.requestKey, apiResponses.attempt] });
     } catch (error) {
       if (codeOf(error) === FOREIGN_KEY_VIOLATION)
@@ -112,6 +132,19 @@ export class RunRecorder {
     return rows.map(responseOf);
   }
 
+  private rowOf(response: StoredResponse): typeof apiResponses.$inferInsert {
+    return {
+      ...response,
+      request: this.withoutSecrets(response.request),
+      status: response.status ?? null,
+      response: response.response === undefined ? null : this.withoutSecrets(response.response),
+    };
+  }
+
+  private withoutSecrets(value: unknown): unknown {
+    return withSecretValuesRemovedFrom(withSecretsHidden(value), this.secretValues);
+  }
+
   private async markEnded(
     runKey: string,
     ending: { status: RunRecord["status"]; failure: string | null },
@@ -121,15 +154,6 @@ export class RunRecorder {
       .set({ ...ending, finishedAt: new Date() })
       .where(eq(pipelineRuns.runKey, runKey));
   }
-}
-
-function rowOf(response: StoredResponse): typeof apiResponses.$inferInsert {
-  return {
-    ...response,
-    request: withSecretsHidden(response.request),
-    status: response.status ?? null,
-    response: response.response === undefined ? null : withSecretsHidden(response.response),
-  };
 }
 
 function responseOf(row: typeof apiResponses.$inferSelect): StoredResponse {

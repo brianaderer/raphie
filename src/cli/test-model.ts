@@ -38,7 +38,7 @@ export const testModel: Command = {
       return await context.withDatabase(async (database) =>
         runAndPrint(run, {
           handler,
-          recorder: new RunRecorder(database),
+          recorder: new RunRecorder(database, context.settings.log.secretValues ?? []),
           checkpointer: await checkpointerFor(database),
         }),
       );

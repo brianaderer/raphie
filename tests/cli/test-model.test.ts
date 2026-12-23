@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { createTestDatabase, runQuery } from "../support/database.ts";
+import { createTestDatabase, runQuery, tableNamesIn } from "../support/database.ts";
 import { freePort } from "../support/free-port.ts";
 import { LocalServer, replyAfter, replyWith, replyWithEvents } from "../support/local-server.ts";
 import { eventsOfAnAnswer } from "../support/openai-stream.ts";
@@ -52,6 +52,24 @@ async function testModel(
 
 function everythingPrinted(result: CliResult): string {
   return result.stdout + result.stderr;
+}
+
+/**
+ * Every row of every table the tool keeps, as one text, read straight from Postgres. Binary
+ * columns, where the checkpointer keeps a run's state, are read as the text they hold.
+ */
+async function everyRowOfTheDatabase(): Promise<string> {
+  const tables = await tableNamesIn(databaseUrl);
+  const rows = await Promise.all(
+    tables.map((table) => runQuery(databaseUrl, `select * from "${table}"`)),
+  );
+  return JSON.stringify(rows, binaryAsText);
+}
+
+function binaryAsText(_name: string, value: unknown): unknown {
+  const { type, data } = (value ?? {}) as { type?: unknown; data?: unknown };
+  if (type !== "Buffer" || !Array.isArray(data)) return value;
+  return Buffer.from(data).toString("utf8");
 }
 
 function runKeyPrinted(result: CliResult): string {
@@ -142,6 +160,14 @@ describe("test-model, when a service repeats the key back", () => {
     const logs = readdirSync(logFolder).map((file) => readFileSync(join(logFolder, file), "utf8"));
     expect(logs.join("")).toContain("Incorrect API key provided");
     expect(logs.join("")).not.toContain(KEY);
+  });
+
+  test("the key is in no row of the database, though the answer that held it is", async () => {
+    const runKey = runKeyPrinted(await testModel([REPEATS_THE_KEY]));
+    const stored = await everyRowOfTheDatabase();
+    expect(stored).toContain(runKey);
+    expect(stored).toContain("Incorrect API key provided");
+    expect(stored).not.toContain(KEY);
   });
 
   test("a key with a line break in it is refused before any request, and not shown", async () => {

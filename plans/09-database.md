@@ -181,6 +181,12 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry: `DATABASE_URL` may carry a name and password,
+  and the whole address and its password (as written and as decoded) join the values the log
+  removes; `RunRecorder` removes the same values from a run's input, its failure text and every
+  stored request and response, beside hiding fields named as secrets. Logged as a gap: the
+  checkpointer's tables are written by LangGraph and keep a model's answer that repeats the key
+  (OPEN-27).
 - 2026-12-23: In the commit that adds this entry: `pipeline_runs.started_at` and `finished_at`
   became UTC to the millisecond, from the program's clock, in a second migration
   (`migrations/0001_run_times_to_the_millisecond.sql`), so a run's start and end sit on the same

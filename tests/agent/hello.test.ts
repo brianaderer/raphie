@@ -53,7 +53,7 @@ async function helloAgainst(...replies: Parameters<typeof LocalServer.answering>
   const runKey = randomUUID();
   const parts = {
     handler: records.handler,
-    recorder: new RunRecorder(database),
+    recorder: new RunRecorder(database, []),
     checkpointer,
     onEvent: (event: RequestEvent) => events.push(event),
   };

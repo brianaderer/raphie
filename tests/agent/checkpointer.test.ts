@@ -48,7 +48,7 @@ afterEach(async () => {
 
 function partsWith(guards: Guard[] = []): HelloParts {
   const { handler } = handlerAgainst(server, logFolder);
-  return { handler, recorder: new RunRecorder(database), checkpointer, guards };
+  return { handler, recorder: new RunRecorder(database, []), checkpointer, guards };
 }
 
 /** A stand-in for a guard (plans/12-guards.md is not built): approves, or fails its first time. */

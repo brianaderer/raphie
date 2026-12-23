@@ -4,9 +4,200 @@ A command-line tool that writes one cold outreach email at a time, from Raphie t
 might benefit from customer service automation. It is a solution to Raphie's code challenge; the
 brief is kept word for word in `docs/challenge-brief.md`.
 
-**Where it stands:** the objective below is written down and the agent rules and checks are in
-place. The tool itself is not built yet, so there are no steps to run it. This page gains them
-with the code.
+**Where it stands:** the parts that make requests, record them and report on them are built and can
+be run by hand: a command that calls an endpoint, a command that sends a prompt to the model, and a
+command that shows the log. The command that asks the four questions and writes the email is not
+built yet. The steps below run what exists.
+
+## Getting started
+
+### What you need
+
+- `git`.
+- **Node.js 24, or 26 or later**, which brings `npm`. Check with `node --version`; it should print a
+  version that starts with `v24`, or with `v26` or higher. Get it from https://nodejs.org, or run `nvm install` in the clone if you use `nvm`. The
+  test tool does not support Node 23 or 25.
+- An OpenAI API key, for `test-model` only. Everything else runs without one.
+
+### 1. Get the code and install
+
+```bash
+git clone https://github.com/brianaderer/raphie.git
+cd raphie
+npm ci
+```
+
+`npm ci` installs the exact versions this project names. It ends with a line such as
+`added 95 packages, and audited 96 packages in 2s`; the number can differ between machines. If it
+warns `EBADENGINE`, your Node version is wrong.
+
+### 2. Make your settings file
+
+```bash
+cp .env.example .env
+```
+
+This prints nothing. To use the model, open `.env` and put your key after `OPENAI_API_KEY=`; keys come
+from https://platform.openai.com/api-keys. Everything else in the file is optional. Git ignores
+`.env`. All the settings are explained under [Settings](#settings).
+
+### 3. Run it
+
+This calls a stand-in for the go-to-market helper, on your own machine, so it needs no network and no
+key:
+
+```bash
+npm run cli -- --helper-stub high-confidence test-endpoint --body '{"name":"Big Bet Sports"}'
+```
+
+It first asks for a URL and offers the stand-in's address in square brackets. **Press Return** to
+accept it. You should then see this, with your own port, time and path:
+
+```
+The helper's stand-in is answering, playing "high-confidence".
+Sending POST http://127.0.0.1:50839/company-analysis ...
+Status: 200
+Attempts: 1
+Time in attempts: 15 ms
+{
+  "vertical": "igaming",
+  "companyType": "operator",
+  "operatingRegions": [
+    "US"
+  ],
+  "supportMotion": "high_volume",
+  "isCryptoRelated": false,
+  "kycAmlIntensity": "high",
+  "confidence": 0.85
+}
+Log: /path/to/raphie/logs/2026-12-23.log
+```
+
+Now read the record of that request:
+
+```bash
+npm run cli -- show-log
+```
+
+It prints each event of the request, starting with a line like
+`2026-12-23 20:36:38.661Z  INFO   request started  [815d72bd]` and ending with `request succeeded`.
+Times are UTC, and so is the date in the file's name.
+
+### 4. Ask the model something
+
+This needs the key from step 2, uses the network, and is charged to your OpenAI account:
+
+```bash
+npm run cli -- test-model "Say hello in one sentence."
+```
+
+You should see lines starting with `·` as the request is made, the model's answer as it is written,
+and then the provider, the model, the number of attempts, the log's path, and a line of figures
+starting `Tally`. Without a key it prints `OPENAI_API_KEY is not set. Put it in .env (see .env.example).`
+If it prints `OPENAI_API_KEY is not in a form that can be used`, the key was not copied cleanly: see
+[Settings](#settings).
+
+### 5. Run the compiled copy
+
+The steps above run the TypeScript source. To compile it to JavaScript and run that instead, as a live
+install would:
+
+```bash
+npm run build
+npm start -- --helper-stub high-confidence test-endpoint --body '{"name":"Big Bet Sports"}'
+```
+
+The build prints only the command it runs. The second command asks for the URL and answers as in
+step 3. `npm start` takes the same commands as `npm run cli`, and compiles again by itself when the
+source is newer.
+
+## Commands
+
+Run `npm run cli` with nothing after it to see this list.
+
+| Command | What it does |
+|---|---|
+| `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
+| `test-model [prompt] [--instructions '<text>']` | Sends the prompt to the model and prints its answer as it arrives. |
+| `show-log [file]` | Prints a log file in readable form: today's, unless you name one. |
+
+A command ends with exit code 0 when it worked, 1 when what it tried failed, and 2 when it was typed
+wrong or a setting is wrong or missing.
+
+**The helper's stand-in.** Put `--helper-stub <scenario>` before the command to have a small server on
+your machine answer in place of the real helper for that run:
+
+| Scenario | What it does |
+|---|---|
+| `as-specified` | What the brief describes: mostly quick, about one in ten a 503, about one in ten slow (3 to 8 seconds). Used when no scenario is named. |
+| `always-unavailable` | Always a 503, so you can watch the retries fail. |
+| `high-confidence` | Always answers, with `confidence` 0.85. |
+| `low-confidence` | Always answers, with `confidence` 0.15. |
+
+Without the flag, `test-endpoint` offers the real helper. On 2026-12-23 that answered 503 to every
+valid request (`docs/helper-endpoint-outage.md`). While it does, the command tries up to three times,
+prints `No usable answer after 3 attempt(s)` with each attempt, and ends with exit code 1.
+
+## Settings
+
+Set these in `.env`, or in front of a command for one run (`LOG_LEVEL=trace npm run cli -- ...`),
+which wins over the file. All but the key are optional. Limits are whole numbers above zero; a limit
+that you uncomment must be given a value.
+
+| Setting | Unset | What it does |
+|---|---|---|
+| `OPENAI_API_KEY` | no model requests | Your OpenAI key |
+| `HELPER_URL` | the endpoint in the brief | Where the go-to-market helper is |
+| `HELPER_ATTEMPT_TIMEOUT_MS` | `20000` | How long one attempt may take, in milliseconds |
+| `HELPER_MAX_ATTEMPTS` | `3` | How many attempts one request may make |
+| `HELPER_TOTAL_BUDGET_MS` | `60000` | How long one request may take in all |
+| `HELPER_FIRST_BACKOFF_MS` | `500` | The first wait between attempts, which then doubles |
+| `LOG_DIRECTORY` | `logs` | The folder for the logs |
+| `LOG_LEVEL` | `debug` | The least level written: `trace`, `debug`, `info`, `warn`, `error` or `fatal` |
+| `OPENAI_ATTEMPT_TIMEOUT_MS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_TOTAL_BUDGET_MS`, `OPENAI_FIRST_BACKOFF_MS` | the matching `HELPER_` limit | The same four limits, for requests to OpenAI |
+| `OPENAI_SLOW_ALERT_MS` | `5000` | An attempt on the model that takes longer than this prints an alert |
+| `OPENAI_BASE_URL` | OpenAI's own address | Where OpenAI's API is, for a proxy |
+
+The OpenAI key must be on one line with no spaces inside it. `HELPER_URL` and `OPENAI_BASE_URL` must not
+carry a name and password (`https://name:password@...`). Otherwise a command that uses the setting
+stops with exit code 2 and a message that names the setting and does not repeat its value:
+
+```
+OPENAI_API_KEY is not in a form that can be used. It must be one line with no spaces, and a URL must not carry a name and password. Its value is not shown here.
+```
+
+To correct a key, copy it again from https://platform.openai.com/api-keys and put it after
+`OPENAI_API_KEY=` in `.env`.
+
+The logs are never deleted by the tool. They hold the full text of every request and answer. The
+OpenAI key is replaced by its length wherever it appears in a line; what this does not catch is listed
+in `docs/architecture/logger.md`.
+
+## Working on the code
+
+```bash
+npm run check
+```
+
+This runs everything a change must pass: the linter, the type check, the tests with coverage, and the
+build. It takes about ten seconds and needs no network and no key. You should see
+`Test Files  18 passed (18)`, a coverage summary, and no error after the build. The linter also prints
+`Found 1 info`, which is not a failure. The tests run the same whatever is in your `.env`.
+
+| Command | What it runs |
+|---|---|
+| `npm test` | The tests once, with coverage. A browsable report is written to `coverage/index.html`. |
+| `npx vitest` | The tests again on every save. Press `q` to stop. |
+| `npx tsc --noEmit --watch` | The type check again on every save. Ctrl-C to stop. |
+| `npm run typecheck` | The type check once |
+| `npm run lint` | The linter once |
+| `npm run format` | Rewrites files to the project's style and fixes what the linter can |
+
+`npm run dev` is meant to run both watchers in one terminal. At present it runs the tests once and
+then stops, so use the two watch commands above in two terminals.
+
+GitHub runs the same checks on every push and pull request (`.github/workflows/checks.yml`). How the
+code is built is described in `docs/architecture/README.md`.
 
 ## Primary objective
 
@@ -25,8 +216,8 @@ suppliers, affiliates, and companies in payments, risk, data and compliance.
 | A short description of the company | A sportsbook operator with high withdrawal volume and frequent KYC tickets |
 | The tone, one of `direct` or `warm` | `direct` |
 
-The project is set up with `npm init`. The brief suggests Node's `readline` module for the
-questions and requires the `openai` package for the model call.
+The brief asks for a project set up with `npm init`, suggests Node's `readline` module for the
+questions, and requires the `openai` package for the model call.
 
 ### 2. What every email must contain
 
@@ -104,19 +295,6 @@ The brief sizes the work at two to three hours and asks for a note of what would
 more time. It is submitted by sharing this repository on GitHub and tagging `agould65`, by 10pm
 Eastern on 2026-12-23.
 
-## Configuration
-
-```bash
-git clone https://github.com/brianaderer/raphie.git
-cd raphie
-cp .env.example .env
-```
-
-The tool will read one secret, the OpenAI key, from that `.env` file in the root of the clone. Git
-ignores the file. Open it and put the key after `OPENAI_API_KEY=`; a key comes from
-https://platform.openai.com/api-keys. The other settings in the file are optional and can stay
-commented out. Nothing reads this file until the tool is built, so this step can wait until then.
-
 ## With more time
 
 Nothing recorded yet. Ideas are added here as the work turns them up.
@@ -137,13 +315,16 @@ enforce them, are part of the repository:
 | `tests/hooks/` | Tests for the checks that run before a push and on each reply, and for the push chain's scripts |
 | `tests/skills/` | Tests for the script a new session uses to read what other sessions did |
 | `tests/run-all.sh` | Runs all of those tests with one command |
+| `.github/workflows/checks.yml` | Runs the project's checks, and those tests, on GitHub for every push and pull request |
 | `docs/architecture/` | How the code is actually built, one document per module, starting at `docs/architecture/README.md` |
 
 The check on each reply needs no setup inside a Claude Code session: `.claude/settings.json`
 turns it on. The check before a push is git's own hook and must be turned on once per clone,
 as below. Until then no push from the clone is checked, an agent's included; a Claude Code session
 started there is told so. The checks and their tests need `git` 2.36 or newer (`git --version`
-prints yours), `bash` and `python3` on the machine, and nothing else.
+prints yours), `bash` and `python3` on the machine. The check before a push also runs
+`npm run check`, so it needs a Node version named under
+[What you need](#what-you-need) and the packages installed by `npm ci`.
 
 To turn on the check that runs before a push, once per clone, from its root:
 
@@ -169,12 +350,14 @@ Run /push-chain in an agent session (or: claude -p "/push-chain"), then push aga
 To push without it, once: SKIP_PUSH_CHAIN=1 git push ...
 ```
 
-A push that holds only documentation or commits already reviewed goes through silently: the check
-prints nothing and git pushes as usual.
+When no commit is held back, the hook runs `npm run check` and shows its output. If that passes, git
+pushes as usual. If it fails, or if the packages are not installed, the push is refused with a line
+that says which.
 
 To see the refusal without sending anything, add `--dry-run` to the push. On a new branch git
 wants `git push -u origin <branch>`; a bare `git push` stops earlier, with git's own message about
-a missing upstream. The one-push skip shown in the message is for the repository's owner only.
+a missing upstream. The one-push skip shown in the message is for the repository's owner only, and it
+does not skip `npm run check`.
 
 Clearing a refusal means running the push chain, which needs Claude Code installed and signed in.
 How far it goes depends on how it is started:
@@ -194,7 +377,7 @@ To run every test of these checks and scripts, from the root of the clone:
 tests/run-all.sh
 ```
 
-It runs three test files, takes about half a minute, and needs no network. You should see:
+It runs three test files, takes up to a minute, and needs no network. You should see:
 
 - one `ok` line for each check on what runs before a push and on the push chain's scripts, ending in `all tests passed`;
 - then, for the check on each reply and again for the script that reads other sessions, a row of

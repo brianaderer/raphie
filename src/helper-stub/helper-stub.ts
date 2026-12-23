@@ -1,0 +1,200 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+
+/**
+ * A stand-in for the go-to-market helper endpoint, on this machine, for work offline and while
+ * the real one is down (plans/06-helper-stub.md). It is a real HTTP server, so the requester,
+ * its limits, its retries and the log are exercised exactly as against the real endpoint.
+ */
+
+export enum StubScenario {
+  /** What the brief describes: mostly fast, now and then slow, now and then a 503. */
+  AsSpecified = "as-specified",
+  /** What the real endpoint did on 2026-12-23: a 503 to every valid request. */
+  AlwaysUnavailable = "always-unavailable",
+  HighConfidence = "high-confidence",
+  LowConfidence = "low-confidence",
+}
+
+export interface HelperStub {
+  url: string;
+  close(): Promise<void>;
+}
+
+export interface StubOptions {
+  /** Numbers from 0 up to 1. A test hands in its own, so a run can be repeated exactly. */
+  random?: () => number;
+  quickestSlowMs?: number;
+  slowestMs?: number;
+}
+
+interface Hints {
+  vertical: string;
+  companyType: string;
+  operatingRegions: string[];
+  supportMotion: string;
+  isCryptoRelated: boolean;
+  kycAmlIntensity: string;
+  confidence: number;
+}
+
+const HELPER_PATH = "/company-analysis";
+const LOCAL_ADDRESS = "127.0.0.1";
+const HIGH_CONFIDENCE = 0.85;
+const LOW_CONFIDENCE = 0.15;
+// "A small percentage of the time" and "occasionally", in the brief's words.
+const SHARE_UNAVAILABLE = 0.1;
+const SHARE_SLOW = 0.1;
+const DEFAULT_QUICKEST_SLOW_MS = 3_000;
+const DEFAULT_SLOWEST_MS = 8_000;
+
+const OPERATOR: Hints = {
+  vertical: "igaming",
+  companyType: "operator",
+  operatingRegions: ["US"],
+  supportMotion: "high_volume",
+  isCryptoRelated: false,
+  kycAmlIntensity: "high",
+  confidence: HIGH_CONFIDENCE,
+};
+const PAYMENTS_SUPPLIER: Hints = {
+  ...OPERATOR,
+  companyType: "b2b_platform",
+  supportMotion: "mixed",
+  isCryptoRelated: true,
+};
+// The stand-in has no model. It knows the companies the brief names; for any other it answers
+// as an endpoint that does not know the company would: with low confidence.
+const KNOWN_COMPANIES = new Map<string, Hints>([
+  ["big bet sports", OPERATOR],
+  ["riverline sportsbook", OPERATOR],
+  ["apexpay gaming", PAYMENTS_SUPPLIER],
+]);
+const UNKNOWN_COMPANY: Hints = {
+  vertical: "unknown",
+  companyType: "unknown",
+  operatingRegions: [],
+  supportMotion: "unknown",
+  isCryptoRelated: false,
+  kycAmlIntensity: "unknown",
+  confidence: LOW_CONFIDENCE,
+};
+const UNAVAILABLE_BODY = {
+  error: "Failed to analyze company go-to-market hints",
+  message: "API service temporarily unavailable",
+};
+
+type Answer = { status: number; body: object | string; delayMs?: number };
+
+export async function startHelperStub(
+  scenario: StubScenario,
+  options: StubOptions = {},
+): Promise<HelperStub> {
+  const answerFor = answererFor(scenario, options);
+  const server = createServer((request, response) => {
+    readBody(request).then((body) => send(response, request, answerTo(request, body, answerFor)));
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, LOCAL_ADDRESS, resolve);
+  });
+  return { url: urlOf(server), close: () => closed(server) };
+}
+
+function urlOf(server: Server): string {
+  return `http://${LOCAL_ADDRESS}:${(server.address() as AddressInfo).port}${HELPER_PATH}`;
+}
+
+async function closed(server: Server): Promise<void> {
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+}
+
+function readBody(request: IncomingMessage): Promise<string> {
+  return new Promise((resolve) => {
+    let body = "";
+    request.on("data", (chunk) => {
+      body += chunk;
+    });
+    request.on("end", () => resolve(body));
+  });
+}
+
+/** The checks the real endpoint was seen to make, in the order it makes them. */
+function answerTo(
+  request: IncomingMessage,
+  body: string,
+  answerFor: (name: string) => Answer,
+): Answer {
+  if (request.method !== "POST" || request.url !== HELPER_PATH)
+    return { status: 404, body: "404 Not Found" };
+  const name = nameIn(body);
+  if (name === undefined) return { status: 400, body: "Malformed JSON in request body" };
+  if (name === "")
+    return {
+      status: 400,
+      body: { success: false, error: 'Field "name" is required and cannot be empty' },
+    };
+  return answerFor(name);
+}
+
+/** The name in the body: undefined when the body is not JSON, empty when it has no usable name. */
+function nameIn(body: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    const name =
+      typeof parsed === "object" && parsed !== null
+        ? (parsed as { name?: unknown }).name
+        : undefined;
+    return typeof name === "string" ? name.trim() : "";
+  } catch {
+    return undefined;
+  }
+}
+
+function answererFor(scenario: StubScenario, options: StubOptions): (name: string) => Answer {
+  const answerers: Record<StubScenario, (name: string) => Answer> = {
+    [StubScenario.AsSpecified]: asSpecified(options),
+    [StubScenario.AlwaysUnavailable]: () => ({ status: 503, body: UNAVAILABLE_BODY }),
+    [StubScenario.HighConfidence]: (name) => ({
+      status: 200,
+      body: { ...hintsFor(name), confidence: HIGH_CONFIDENCE },
+    }),
+    [StubScenario.LowConfidence]: (name) => ({
+      status: 200,
+      body: { ...hintsFor(name), confidence: LOW_CONFIDENCE },
+    }),
+  };
+  return answerers[scenario];
+}
+
+function asSpecified(options: StubOptions): (name: string) => Answer {
+  const random = options.random ?? Math.random;
+  const quickestSlowMs = options.quickestSlowMs ?? DEFAULT_QUICKEST_SLOW_MS;
+  const slowestMs = options.slowestMs ?? DEFAULT_SLOWEST_MS;
+  return (name) => {
+    if (random() < SHARE_UNAVAILABLE) return { status: 503, body: UNAVAILABLE_BODY };
+    const isSlow = random() < SHARE_SLOW;
+    const delayMs = isSlow ? quickestSlowMs + random() * (slowestMs - quickestSlowMs) : 0;
+    return { status: 200, body: hintsFor(name), delayMs };
+  };
+}
+
+function hintsFor(name: string): Hints {
+  return KNOWN_COMPANIES.get(name.toLowerCase()) ?? UNKNOWN_COMPANY;
+}
+
+function send(response: ServerResponse, request: IncomingMessage, answer: Answer): void {
+  const isJson = typeof answer.body !== "string";
+  const requestId = request.headers["x-request-id"];
+  const delay = setTimeout(() => {
+    response.writeHead(answer.status, {
+      "Content-Type": isJson ? "application/json" : "text/plain",
+      ...(typeof requestId === "string" ? { "X-Request-Id": requestId } : {}),
+    });
+    response.end(isJson ? JSON.stringify(answer.body) : answer.body);
+  }, answer.delayMs ?? 0);
+  // An asker that has gone, or a stand-in being closed, ends the wait: a timer left behind
+  // would keep the whole program from ending until the delay ran out.
+  response.once("close", () => clearTimeout(delay));
+}

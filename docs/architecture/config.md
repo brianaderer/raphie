@@ -1,0 +1,78 @@
+# Configuration
+
+[← Architecture index](README.md)
+
+## Purpose
+
+`src/config/config.ts` is the only code that decides what a setting means: its variable, its
+default and which values are refused. Every other module is handed its settings and reads no
+environment variable itself. `src/cli.ts` passes the process's environment in.
+
+## Public interface
+
+| Name | What it does |
+|---|---|
+| `loadEnvironmentFile(path?)` | Copies the variables in `.env` into the process's environment. A variable that is already set wins over the file. A missing file is not an error. |
+| `readSettings(environment)` | Answers with `Settings`: the requester's four limits (`requestPolicy`), the log's folder, least level and the secret values it must hide (`log`) and the helper's address (`helperUrl`). |
+| `readOpenAiKey(environment)` | Answers with the key, or raises `MissingSettingError` or `MalformedSecretError`. |
+| `readOpenAiBaseUrl(environment)` | Answers with the address in `OPENAI_BASE_URL`, or `undefined` when it is not set. |
+| `readProviderLimits(environment, settings)` | Answers with a model provider's `ProviderLimits`: the provider's own defaults, each replaced by its variable when that is set. |
+| `hasCredentials(url)` | Whether a URL carries a user name or a password. |
+| `InvalidSettingError`, `MissingSettingError`, `MalformedSecretError` | A setting a person must correct. Each message names the variable; the last never repeats the value. |
+| `RequestPolicy`, `ProviderLimits`, `ProviderLimitSettings`, `LogSettings`, `Settings`, `Environment`, `LogLevel` | The types and the enum of levels that other modules share. |
+
+## How it works
+
+**The key is checked apart from the rest.** Only `readOpenAiKey` requires `OPENAI_API_KEY` and checks its
+form, so a command that makes no model request runs without a key, or with a malformed one.
+
+**The log is told what to hide.** `readSettings` puts the value of every variable in
+`SECRET_VARIABLES` that is set into `log.secretValues`, and [the request log](logger.md) removes those
+values from what it writes. A new service's key is added to that list.
+
+**A provider's limits are optional.** `ProviderLimits.requestPolicy` holds only the limits that
+the provider states or whose variable is set. A limit that is missing there is filled in later by
+the requester, with its own value ([requester.md](requester.md)).
+
+**What is refused.** A limit must be a whole number above zero. A limit that is present but empty
+is refused too, so a commented-out limit in `.env.example` must be given a value when it is
+uncommented. `LOG_LEVEL` must be one of the six levels. `HELPER_URL` and `OPENAI_BASE_URL` must be
+URLs, and an empty one counts as not set. The message shows the refused value.
+
+**What is refused without being shown.** The key must be one line of printable characters with no
+spaces; spaces around it are dropped first. `HELPER_URL` and `OPENAI_BASE_URL` must not carry a name and password
+(`https://name:password@...`), which would be logged with the address. These raise
+`MalformedSecretError`. The message for a missing key shows no value either.
+
+## Uses
+
+- `dotenv`, to read the file. No other module imports it.
+
+## Used by
+
+- `src/cli.ts` loads the file, reads the settings, and turns the three errors into exit code 2.
+- `src/cli/test-endpoint.ts` checks a URL it is given with `hasCredentials`.
+- `src/cli/test-model.ts` reads the key, the OpenAI address and the provider's limits.
+- `src/cli/command.ts`, [the request log](logger.md), [the requester](requester.md) and
+  [model requests](model.md) import its types; the log also uses the `LogLevel` enum.
+
+## Configuration and data
+
+`.env`, in the folder the program is started from. Git ignores it. `.env.example` lists every
+variable, and `README.md` explains each.
+
+| Variable | Default |
+|---|---|
+| `OPENAI_API_KEY` | none; needed only by `test-model` |
+| `HELPER_URL` | the endpoint in the brief |
+| `HELPER_ATTEMPT_TIMEOUT_MS` | `20000` |
+| `HELPER_MAX_ATTEMPTS` | `3` |
+| `HELPER_TOTAL_BUDGET_MS` | `60000` |
+| `HELPER_FIRST_BACKOFF_MS` | `500` |
+| `LOG_DIRECTORY` | `logs` |
+| `LOG_LEVEL` | `debug` |
+| `OPENAI_BASE_URL` | the `openai` package's own address |
+| `OPENAI_ATTEMPT_TIMEOUT_MS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_TOTAL_BUDGET_MS`, `OPENAI_FIRST_BACKOFF_MS` | the matching `HELPER_` limit |
+| `OPENAI_SLOW_ALERT_MS` | `5000`, stated in `src/model/providers/openai.ts` |
+
+The tests are in `tests/config/config.test.ts`.

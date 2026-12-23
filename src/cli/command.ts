@@ -1,0 +1,50 @@
+import { type ParseArgsConfig, parseArgs } from "node:util";
+import type { Environment, Settings } from "../config/config.ts";
+
+/** The command was written wrong: unknown command, missing argument, body that is not JSON. */
+export const EXIT_USAGE_ERROR = 2;
+/** The command was understood and what it tried did not succeed. */
+export const EXIT_FAILED = 1;
+export const EXIT_OK = 0;
+
+/** What the person wrote or set wrong, said back to them. */
+export class UsageError extends Error {}
+
+/** What the program worked out before the command runs. */
+export interface CommandContext {
+  settings: Settings;
+  /** The process's environment with the environment file loaded, for settings read only when needed. */
+  environment: Environment;
+  /** The scenario the helper's stand-in is playing, when the stand-in is answering for the helper. */
+  helperStubScenario?: string;
+}
+
+export interface Command {
+  name: string;
+  /** How the command is written, shown in the usage. */
+  usage: string;
+  /** One line on what it does, shown in the usage. */
+  summary: string;
+  /** Runs the command and answers with the program's exit code. */
+  run(commandArguments: string[], context: CommandContext): Promise<number>;
+}
+
+/**
+ * A command's arguments, split into its options and the rest. An option the command does not
+ * have is the person's mistake, so it is said back to them and not thrown as a program error.
+ */
+export function parsedArguments<const Options extends NonNullable<ParseArgsConfig["options"]>>(
+  commandArguments: string[],
+  options: Options,
+) {
+  try {
+    return parseArgs({ args: commandArguments, options, allowPositionals: true });
+  } catch (error) {
+    if (isParseArgsError(error)) throw new UsageError(error.message);
+    throw error;
+  }
+}
+
+function isParseArgsError(error: unknown): error is Error {
+  return error instanceof Error && String(Object(error).code).startsWith("ERR_PARSE_ARGS");
+}

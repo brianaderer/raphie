@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
-# Git pre-push hook: refuses a push that holds commits which have not been through
-# /push-chain (documented once, reviewed once; AGENTS.md, rule 12). It only checks.
-# It starts no model and makes no commit.
-# Enable once per clone:  git config core.hooksPath .githooks
-# Skip once (the owner):  SKIP_PUSH_CHAIN=1 git push ...
+# Git pre-push hook. It refuses a push that:
+#   - holds commits which have not been through /push-chain (documented once, reviewed
+#     once; AGENTS.md, rule 12), or
+#   - comes from a project whose own checks fail: `npm run check`, which is the linter,
+#     the type check, the tests and the build (plans/05-continuous-integration.md).
+# It only checks. It starts no model and makes no commit.
+# Enable once per clone:           git config core.hooksPath .githooks
+# Skip the chain once (the owner): SKIP_PUSH_CHAIN=1 git push ...
+# The project's checks are never skipped.
 set -euo pipefail
-[ "${SKIP_PUSH_CHAIN:-}" = 1 ] && exit 0
 
 remote_name=$1
-checker="$(git rev-parse --show-toplevel)/.claude/hooks/unreviewed-commits.sh"
+repo_root=$(git rev-parse --show-toplevel)
+checker="$repo_root/.claude/hooks/unreviewed-commits.sh"
 no_such_ref_sha='^0+$'   # git writes all zeros for a ref that does not exist
 refused_exit_code=1      # git: any exit but 0 abandons the push
 
@@ -51,11 +55,40 @@ refuse_push() {
   exit "$refused_exit_code"
 }
 
+chain_is_skipped() {
+  [ "${SKIP_PUSH_CHAIN:-}" = 1 ]
+}
+
+has_a_project() {
+  [ -f "$repo_root/package.json" ]
+}
+
+refuse_for_the_project() {
+  echo "pre-push: $1 Not pushed." >&2
+  exit "$refused_exit_code"
+}
+
+# Checks the files as they are in the working folder, which is what the developer just ran.
+run_the_projects_checks() {
+  [ -d "$repo_root/node_modules" ] ||
+    refuse_for_the_project "the project's packages are not installed, so its checks cannot run. Run: npm install"
+  (cd "$repo_root" && npm run --silent check) >&2 ||
+    refuse_for_the_project "npm run check failed (the linter, the type check, the tests or the build)."
+}
+
 unreviewed=""
+something_is_pushed=false
 while read -r local_ref local_sha _remote_ref remote_sha; do
-  found=$(unreviewed_commits_for_ref "$local_ref" "$local_sha" "$remote_sha")
-  unreviewed+="$found"$'\n'
+  [[ "$local_sha" =~ $no_such_ref_sha ]] || something_is_pushed=true
+  if ! chain_is_skipped; then
+    found=$(unreviewed_commits_for_ref "$local_ref" "$local_sha" "$remote_sha")
+    unreviewed+="$found"$'\n'
+  fi
 done
 
 unreviewed=$(sort -u <<<"$unreviewed" | sed '/^$/d')
 [ -z "$unreviewed" ] || refuse_push "$unreviewed"
+
+if "$something_is_pushed" && has_a_project; then
+  run_the_projects_checks
+fi

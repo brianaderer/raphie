@@ -1,0 +1,61 @@
+# Helper stand-in
+
+[← Architecture index](README.md)
+
+## Purpose
+
+`src/helper-stub/helper-stub.ts` answers in place of the go-to-market helper endpoint, on this
+machine, for work offline and while the real one is down (`docs/helper-endpoint-outage.md`). It is
+a real HTTP server, so the requester, its limits, its retries and the log all work as they do
+against the real endpoint.
+
+## Public interface
+
+`startHelperStub(scenario, options?)` starts the server on a free port of `127.0.0.1` and answers
+with its `url` and a `close` function. `options` lets a test supply the random numbers and the
+length of a slow answer.
+
+`StubScenario` names what it can play:
+
+| Scenario | What it does |
+|---|---|
+| `as-specified` | What the brief describes. One valid request in ten gets a 503. One in ten of the rest is answered after 3 to 8 seconds. The others are answered at once. |
+| `always-unavailable` | A 503 to every valid request. |
+| `high-confidence` | A 200 at once, with `confidence` 0.85. |
+| `low-confidence` | A 200 at once, with `confidence` 0.15. |
+
+A person starts it with the `--helper-stub` flag ([cli.md](cli.md)).
+
+## How it works
+
+It makes the checks the real endpoint was seen to make: 404 for anything but
+`POST /company-analysis`, 400 for a body that is not JSON or has no usable `name`. It sends back
+the request's `X-Request-Id`.
+
+It has no model. It knows the three companies the brief names (Big Bet Sports, Riverline
+Sportsbook, ApexPay Gaming) and answers with high confidence for those. For any other name every
+hint is `unknown` or empty, and the confidence is low. The two confidence scenarios keep the
+company's hints and replace only the confidence.
+
+A slow answer waits on a timer. The timer is cancelled when the asker goes or the stand-in is closed, so
+it never keeps the program running after its work is done.
+
+`as-specified` uses real chance when a person runs it. No test does: the tests of that scenario
+supply their own random numbers, and that it is the default is tested on the function that reads the
+flag, without starting the stand-in.
+
+## Uses
+
+Node's `http` only.
+
+## Used by
+
+- `src/cli.ts`, which starts it for one run and closes it at the end.
+- `src/cli/stub-flag.ts`, which takes the scenarios' names from `StubScenario`.
+
+## Configuration and data
+
+None. It keeps nothing between runs.
+
+The tests are in `tests/helper-stub/helper-stub.test.ts`, and those of the flag in
+`tests/cli/helper-stub-flag.test.ts` and `tests/cli/stub-flag.test.ts`.

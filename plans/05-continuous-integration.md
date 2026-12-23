@@ -7,7 +7,7 @@
 The linter and the tests run by themselves on every push, and the result is on record beside the
 commit, where the person judging the work can see it.
 
-It is planned here before it is built.
+The local check and the workflow are built. The proving runs on GitHub remain.
 
 It is separate from the push chain of `AGENTS.md`, rule 12, which this plate also describes below.
 The chain is run by a model, which reads the code before a push; this is a machine running the
@@ -133,7 +133,7 @@ rule 3, item 2: a guard nobody has seen fail is a hope):
 
 ## Open in this plan
 
-Nothing.
+Nothing logged. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
@@ -145,6 +145,7 @@ Nothing.
   skill named for a push that never pushed was taken for one that did.
 - 2026-12-23: The agent that pushes watches the workflow's run on that commit and acts on a red
   mark. This was proposed above and is now part of the push chain.
+- 2026-12-23: The type check, with the linter, tests and build, is enforced on every push by the pre-push hook and by the GitHub workflow.
 - 2026-12-23: The gate before a push is git's own hook, `.githooks/pre-push`, and the checks run there.
   This replaces "both existing checks": the check that read each shell command inside an agent
   session has been removed (`AGENTS.md`, rule 12).
@@ -159,6 +160,12 @@ What changed in this plate or in the build of it, newest first.
 
 - 2026-12-23: Four defects in the push chain's branch list fixed in `.claude/hooks/finished-branches.sh` (1c90ac4): a branch is now held when git cannot read its worktree, which closes OPEN-24, and when its worktree has a very long list of uncommitted files, which was read as clean; a failure to list or count branches ends in exit 2; and the rule that holds release branches has a test. The list of reasons above gained the unreadable worktree. The skill's confirm stage now boot-tests the pushed commit by its hash. The script's eleven tests pass. The workflow on GitHub, `npm run check` and its place in the push hook are still not built.
 - 2026-12-23: The push chain extended to gather, build and test, push, watch and confirm; the section "From finished branches to a confirmed main" added. Built: `.claude/hooks/finished-branches.sh` with its tests in `tests/hooks/test_push_checks.sh`, and the rewritten `.claude/skills/push-chain/SKILL.md` (964c2db). The script's seven tests pass. The workflow on GitHub is not built yet, so there is no run to watch. One fault in the script is logged as OPEN-24.
+- 2026-12-23: The test that could fail by chance is gone, so it can no longer refuse a push or mark a
+  commit red for no fault in the code (`2535d9e`, OPEN-17 resolved). The proving runs on GitHub remain.
+- 2026-12-23: The goal says what is built. The two cases asked of `tests/hooks/test_push_checks.sh`
+  exist and pass, with three more: packages not installed, the owner's skip, and a push that only
+  deletes a branch. One test of the project can fail by chance (OPEN-17).
+- 2026-12-23: Built (`d61f8ba`): `.githooks/pre-push` runs `npm run check` and refuses on failure or missing packages, never skipped by the owner's one-push skip; `.github/workflows/checks.yml` added. The proving runs on GitHub wait for the first push that carries the workflow.
 - 2026-12-23: Added that the agent which pushes watches the workflow's run and acts on a red mark (proposed).
 - 2026-12-23: From a consistency review: the local checks moved to git's own hook, the only gate left; `npm run check` and the workflow's steps made to agree with plate 04, build included; the workflow's place in the rollout made to agree with plate 04.
 - 2026-12-23: Local check before a push ruled in; the workflow gains the build step and runs the tests with `vitest`.

@@ -1,0 +1,82 @@
+# Model requests
+
+[← Architecture index](README.md)
+
+## Purpose
+
+`src/model/` is the one way the tool asks a language model for something. It picks a provider and
+a model, has the requester make the request, and keeps figures on how each model does.
+
+## Public interface
+
+| Name | File | What it does |
+|---|---|---|
+| `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, onEvent?)` answers with the text, the provider, the model, the request's id and the attempts. `figures()` gives the tally's figures for every model that could be chosen. |
+| `ModelRequest`, `ModelProvider` | `src/model/provider.ts` | What is asked (`instructions` and `input`), and what a provider must supply: its name, models, limits, the operation for one call, and how to read the text out of an answer. |
+| `OpenAiProvider`, `OPENAI_LIMIT_SETTINGS` | `src/model/providers/openai.ts` | The one provider, and the variables that set its limits. |
+| `ModelChooser`, `FirstCandidateChooser` | `src/model/chooser.ts` | How a model is chosen. The installed chooser takes the first candidate. |
+| `ModelCallTally` | `src/model/tally.ts` | `record(call)` and `figuresFor(provider, model)`. |
+| `ModelAnswerEmptyError`, `NoModelAvailableError` | `handler.ts`, `chooser.ts` | The model answered with no text; there was no model to choose. |
+
+`complete` also raises the requester's three errors ([requester.md](requester.md)).
+
+## How it works
+
+**The handler** is made from its parts: the providers, the chooser, the tally, the alerter and the
+requester. For each request it asks the chooser for a provider and model, and hands the
+requester that provider's operation and limits. Every event is passed on to the caller first. If it
+is a finished attempt, it is then reported to the alerter and added to the tally, in that order, so
+nothing that goes wrong in the tool's own records can cost the caller an event. This is done even when
+the caller's listener throws. An alert can be raised by an attempt that is then retried; its detail
+gives the attempt's outcome, and its status and error text when it has them.
+
+**The limits.** The OpenAI provider states none of the requester's four limits. Each one whose
+variable is set is passed with the request; the others are the requester's own.
+
+**The OpenAI provider** calls the Responses API through the `openai` package, asking for a stream.
+The package's own retries are off, so each attempt the requester counts is one call. Each piece of
+text is handed on as it arrives. The attempt succeeds when the API says the response is complete,
+and its outcome holds the whole response. The model is `gpt-5.5`.
+
+**An answer the service gives up on.** The API can end a stream by saying that the response failed, or
+that it is incomplete (a length limit or a filter cut it short). Both make a failed attempt whose
+error states the service's reason, and which holds the response. A failed one is retried. An
+incomplete one is not, because the same request would be cut short the same way. If text had already
+been handed on, neither is retried ([requester.md](requester.md)). The service's
+reason is in the alert and, for an incomplete one, in the message of the error raised. A stream that
+stops without any of these endings counts as a failed connection.
+
+**An empty answer.** When a completed response holds no text, `complete` raises
+`ModelAnswerEmptyError`. The attempt itself counts as a success in the tally, and this error does
+not carry the attempts (OPEN-16 in `plans/90-open-questions.md`).
+
+**Caching.** `instructions` is for what is the same on every request of a kind and `input` for
+what varies, so that a provider can reuse its work on the opening of the prompt. The code sends
+them as they are given; it does not check this. No cache key is sent and cached tokens are not
+counted yet (`plans/07-agentic-request-handler.md`).
+
+**The tally** is kept in files because one run makes about one request, too few to judge by. It
+appends one JSON line per attempt and works out, over the last 7 days, the calls, failures, share
+that failed, median time and slowest time. Nothing chooses a model by these figures yet. A line that
+cannot be read, such as one cut short when the program was stopped, is passed over. A tally that cannot
+be written says so once on standard error and does not stop the request.
+
+## Uses
+
+- `openai`, only in `src/model/providers/openai.ts`.
+- [The requester](requester.md), [alerts](alerts.md), [events](events.md), and types from
+  [configuration](config.md).
+
+## Used by
+
+- [The command line](cli.md): `test-model` puts the handler together and calls it.
+
+## Configuration and data
+
+- `OPENAI_API_KEY`, `OPENAI_BASE_URL` and the five `OPENAI_` limits ([config.md](config.md)). The
+  command line reads them and hands them in.
+- `model-calls-<YYYY-MM-DD>.log` (UTC) in the log's folder. It holds figures only; what was said is
+  in the request log. Nothing deletes or rotates it.
+
+The tests are in `tests/model/`. They use a local server that replays the shape of a real OpenAI
+stream, and make no call to OpenAI.

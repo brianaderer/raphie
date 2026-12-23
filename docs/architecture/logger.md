@@ -1,0 +1,94 @@
+# Request log
+
+[← Architecture index](README.md)
+
+## Purpose
+
+`src/logger/` keeps a durable record of what the tool did: one line of JSON per event, in a file
+that outlives the run. It also turns those lines into text a person can read.
+
+## Public interface
+
+| Name | File | What it does |
+|---|---|---|
+| `createLogger(settings)` | `src/logger/logger.ts` | Answers with a `Logger`: one function per level (`trace`, `debug`, `info`, `warn`, `error`, `fatal`), each taking an event name and its fields; `filePath`, the full path of the file; and `runId`, the id on every line of this run. |
+| `todaysLogFile(settings)` | `src/logger/logger.ts` | The full path of the file a logger with these settings writes to today. |
+| `renderLogLine(rawLine)` | `src/logger/render.ts` | One JSON line as readable text. |
+| `withSecretsHidden(value)` | `src/logger/secrets.ts` | A copy of the value in which every field named as a secret has its value replaced by its length. |
+| `withSecretValuesRemoved(line, secretValues)` | `src/logger/secrets.ts` | The line with each of the given values replaced by its length. |
+
+## How it works
+
+**The file.** `<folder>/<YYYY-MM-DD>.log`. The day is UTC, as the times in the lines are. A run
+that crosses midnight keeps the file it started with. The folder and the file are created when the
+first event is written. Later runs append. Nothing deletes or rotates a file.
+
+**A line** holds the time, the level, the event's name, the run's id and the fields it was given.
+The event names come from the shared list in [events.md](events.md).
+
+**Written through.** Each line is on disk before the call returns, so a run that is interrupted
+still leaves everything up to that point.
+
+**Secrets** are kept out in two ways, both in `src/logger/secrets.ts`.
+
+- *By value.* The settings carry the values of the program's own secrets (`secretValues`, worked out
+  by [configuration](config.md); today the OpenAI key). Each finished line is searched for them just
+  before it is written, and each one found becomes `[hidden, <n> characters]`. It does not matter
+  what carried the value: a header, an error's text or an answer that repeats it.
+- *By name.* A secret that is not ours cannot be known in advance, so the value of any field named
+  `authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`, `api-key` or
+  `openai_api_key`, however it is capitalised, is replaced in the same way. Lists and objects of
+  any class are searched. An object with a `toJSON` method, such as a date, is searched as what it
+  writes itself as. An error is searched with its name, message and stack kept.
+
+A new secret of the program's own is added to `SECRET_VARIABLES` in `src/config/config.ts`.
+`Idempotency-Key` is not a secret and is written whole.
+
+**Values that cannot be written as they are** cost only themselves, never their line. An object that
+holds itself is written as `[Circular]`, anything nested more than 100 deep as `[Too deep]`, and a
+value that raises an error when it is read as `[Unreadable: <the error's name>]`.
+
+**What the hiding does not catch**
+
+- A secret of the program's own that is shorter than eight characters is not searched for, because it
+  could be an ordinary word. It is hidden only under one of the names above.
+- A secret split across separate lines is not recognised. The pieces of a model's answer are logged
+  one to a line at `trace`, which the default level leaves out (OPEN-21 in
+  `plans/90-open-questions.md`).
+- A secret written in another form, such as base64, is not recognised (OPEN-21).
+- A URL is written with its query, so a token in it that is not one of the program's own secrets is
+  logged.
+
+A `Map`, a `Set` and a `Headers` object are written as `{}`: what they hold is not leaked, but it is
+not recorded either.
+
+**A log that cannot be written** does not stop the work. The first failure is reported on standard
+error, and later ones are dropped.
+
+**The readable form.** The time (UTC), the level, the event and the first eight characters of the
+request's id on one line, then every remaining field, indented, with objects as indented JSON. The
+run's id is left out. A line that is not a log event is shown as it is, after
+`?? not a log line: `.
+
+## Uses
+
+- `pino`, which writes the lines. No other module imports it.
+- [Configuration](config.md): the `LogSettings` type and the `LogLevel` enum.
+- [Events](events.md): the event names.
+
+## Used by
+
+- [The requester](requester.md) records every request, attempt, retry and result.
+- [Alerts](alerts.md) records each alert, and each one that could not be delivered.
+- [The command line](cli.md): `test-endpoint` and `test-model` create a logger, and `show-log`
+  reads a file through `renderLogLine`.
+
+## Configuration and data
+
+`LOG_DIRECTORY` (default `logs`, in the folder the program is started from) and `LOG_LEVEL`
+(default `debug`: `trace` events are left out). The values to hide come from
+`OPENAI_API_KEY`. Git ignores `logs/`. The same folder holds the
+tally of model calls, `model-calls-<YYYY-MM-DD>.log`, which [model requests](model.md) writes
+itself and `show-log` does not read as log events.
+
+The tests are in `tests/logger/`.

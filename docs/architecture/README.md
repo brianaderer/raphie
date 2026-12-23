@@ -4,16 +4,56 @@ How the code in this repository is actually built, one document per module (`AGE
 These documents describe what is. What the owner decided should be built is in `plans/`; where
 the two disagree, the difference is logged in `plans/90-open-questions.md`.
 
-The repository holds no product code yet. The only code that runs is the tooling that enforces
-the agent rules.
+## The tool
+
+TypeScript on Node.js, in `src/`. The parts that make requests, record them and report on them are
+built. The command that writes an email is not.
 
 | Module | Document | What it does |
 |---|---|---|
-| Push checks | [push-checks.md](push-checks.md) | Through git's own pre-push hook, refuses a push that holds code which has not been documented and reviewed; tells a new agent session when that hook is not turned on or cannot run; and gives the push chain its list of branches ready to gather, its worktree, its landing step and its record of what was reviewed |
+| `src/cli.ts`, `src/cli/` | [cli.md](cli.md) | The program a person runs, and its commands |
+| `src/config/` | [config.md](config.md) | Reads every setting, gives defaults and refuses bad values |
+| `src/requester/` | [requester.md](requester.md) | Makes one request with time limits, retries and a total budget |
+| `src/model/` | [model.md](model.md) | Asks a language model for text through the requester, and counts how each model does |
+| `src/events/` | [events.md](events.md) | The shared names and types of what happens to a request |
+| `src/logger/` | [logger.md](logger.md) | Writes the durable request log, and renders it for a person |
+| `src/alerts/` | [alerts.md](alerts.md) | Tells a person at once that a call failed or was slow |
+| `src/helper-stub/` | [helper-stub.md](helper-stub.md) | Answers in place of the go-to-market helper, on this machine |
+
+How a model request passes through them:
+
+```mermaid
+flowchart LR
+  C[cli: test-model] --> H[model: handler]
+  H --> R[requester]
+  R --> O[model: OpenAI provider] --> A[(OpenAI)]
+  R -- events --> H
+  H -- events --> C
+  R --> L[(logger: request log)]
+  H --> T[(model: tally)]
+  H --> W[alerts]
+```
+
+`test-endpoint` is shorter: the command calls the requester, which sends the HTTP request itself.
+
+Tests are in `tests/<module>/` and run with `npm test`. `tests/support/` holds what they share: local
+HTTP servers, the shape of an OpenAI stream, a way to run the program as a child process, temporary
+folders, an alert channel that keeps what it is given, and helpers that read a log file's lines and
+catch the error a promise rejects with. A helper that two test files need goes there.
+`tests/groundwork/` tests the scripts in `package.json`. `npm run check` runs the linter, the type
+check, the tests and the build.
+
+## The agent tooling
+
+Shell and Python that enforce the agent rules.
+
+| Module | Document | What it does |
+|---|---|---|
+| Push checks | [push-checks.md](push-checks.md) | Through git's own pre-push hook, refuses a push that holds code which has not been documented and reviewed, or that comes from a project whose own checks fail; tells a new agent session when that hook is not turned on or cannot run; and gives the push chain its list of branches ready to gather, its worktree, its landing step and its record of what was reviewed. The same project checks run again on GitHub |
 | Reply check | [reply-check.md](reply-check.md) | Reads each reply an agent is about to end on and sends it back for a rewrite when it breaks the rules for writing to the owner |
 | Session digest | [session-digest.md](session-digest.md) | Turns the transcripts of other agent sessions into short text files a new session can read |
 
-`tests/run-all.sh` runs the tests of all three modules, prints a `==` line naming each test file
+`tests/run-all.sh` runs the tests of these three modules, prints a `==` line naming each test file
 before its output, and exits 1 if any of them fails.
 
 Each document has the same sections: Purpose, Public interface, How it works, Uses, Used by,

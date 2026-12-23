@@ -1,0 +1,33 @@
+# The same checks the pre-push hook runs, on a clean machine, for every push and pull
+# request (plans/05-continuous-integration.md). Each part is its own step, so a red mark
+# names the part that failed. It needs no secret: the tests call no outside service.
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install exactly what the lockfile names
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Tests of the agent tooling
+        run: tests/run-all.sh

@@ -511,6 +511,50 @@ test_pre_push_refuses_when_any_of_several_refs_is_unreviewed() {
   expect_exit 1 "unreviewed code on the first of two refs is refused" git -C "$repo" push -q origin bad good
 }
 
+# A repo about to push documentation only, so the push chain lets it through, holding a
+# project whose `npm run check` does what the given shell command does.
+repo_whose_project_check_runs() {
+  local check_command=$1 repo
+  repo=$(new_repo_with_remote); commit_files "$repo" "docs" docs/a.md
+  printf '{ "scripts": { "check": "%s" } }\n' "$check_command" > "$repo/package.json"
+  mkdir "$repo/node_modules"
+  echo "$repo"
+}
+
+test_pre_push_lets_a_push_through_when_the_projects_checks_pass() {
+  local repo
+  repo=$(repo_whose_project_check_runs "true")
+  expect_exit 0 "a push goes through when npm run check passes" git -C "$repo" push -q origin HEAD
+}
+
+test_pre_push_refuses_a_push_when_the_projects_checks_fail() {
+  local repo
+  repo=$(repo_whose_project_check_runs "echo the linter found a problem && false")
+  expect_exit 1 "a push is refused when npm run check fails" git -C "$repo" push -q origin HEAD
+  expect_error_message "the linter found a problem" "and the failing output is shown" git -C "$repo" push -q origin HEAD
+  expect_error_message "npm run check failed" "and the refusal says what failed" git -C "$repo" push -q origin HEAD
+}
+
+test_pre_push_refuses_a_push_when_the_projects_packages_are_not_installed() {
+  local repo
+  repo=$(repo_whose_project_check_runs "true"); rmdir "$repo/node_modules"
+  expect_exit 1 "a push is refused when node_modules is missing" git -C "$repo" push -q origin HEAD
+  expect_error_message "npm install" "and the refusal says to install" git -C "$repo" push -q origin HEAD
+}
+
+test_pre_push_runs_the_projects_checks_even_with_the_owners_skip() {
+  local repo
+  repo=$(repo_whose_project_check_runs "false")
+  expect_exit 1 "SKIP_PUSH_CHAIN=1 does not skip npm run check" env SKIP_PUSH_CHAIN=1 git -C "$repo" push -q origin HEAD
+}
+
+test_pre_push_runs_no_project_check_when_only_a_branch_is_deleted() {
+  local repo
+  repo=$(repo_whose_project_check_runs "false")
+  SKIP_PUSH_CHAIN=1 git -C "$repo" -c core.hooksPath=/dev/null push -q origin HEAD:refs/heads/doomed
+  expect_exit 0 "deleting a remote branch runs no check" git -C "$repo" push -q origin :doomed
+}
+
 # ---- finished-branches.sh, which branches the chain may gather ----------------
 
 # A repository whose first branch holds one commit and ignores the chain's worktrees, as this one does.

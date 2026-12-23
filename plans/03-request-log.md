@@ -57,12 +57,23 @@ everything below is on disk without being asked for.
 
 Bodies are written whole, never shortened or sampled.
 
-**Secrets.** The value of an `Authorization` header, and of any header or field whose name marks
-it as a key or token, is replaced before the line is written, by its length
-(`AGENTS.md`, rule 8). The helper needs no secret; this matters from the first OpenAI call. `Idempotency-Key` is not a
-secret and is written whole: the record must show that attempts shared one key. The names that
-are replaced are an explicit list at the top of the module *(proposed)*: `Authorization` and
-`OPENAI_API_KEY`, with any added by a later service.
+**Secrets.** No secret reaches the log (`AGENTS.md`, rule 8). Two guards, in this order of
+weight:
+- **By value.** The program knows the values of its own secrets: every variable named as a
+  secret in `src/config/config.ts`, today `OPENAI_API_KEY`. Each finished line is searched
+  for those exact values just before it is written, and each is replaced by its length. This
+  holds whatever carried the value: a header, an error's text, a service's answer that
+  repeats the key back, or data of any shape. A value shorter than eight characters is not
+  searched for, since it could be an ordinary word.
+- **By name.** For secrets that are not ours and so cannot be known in advance, the value of
+  any field named `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`,
+  `Api-Key` or `OPENAI_API_KEY` is replaced by its length, whatever its capitalisation.
+
+A secret that could not be hidden reliably is refused when settings are read, without being
+repeated: a key that is not one line of printable characters, and a URL that carries a name
+and password. A value nested more than a hundred deep is cut off, and one that cannot be read
+is written as unreadable, so that no value can cost its line. `Idempotency-Key` is not a
+secret and is written whole: the record must show that attempts shared one key.
 
 ## Edge contracts
 
@@ -115,10 +126,18 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Open in this plan
 
-Nothing.
+- OPEN-19 is resolved: see Decided.
 
 ## Decided
 
+- 2026-12-23: OPEN-19: the readable log shows basic metadata for each event. The complete
+  record, every call and every response, is kept in Postgres under the run's key
+  (`plans/09-database.md`, `plans/11-checkpointer.md`); the log is for a person watching,
+  the database for pausing, resuming and evaluating.
+- 2026-12-23: Secrets are kept out of the log by searching each finished line for the real
+  values of the program's own secrets, with the search by field name kept as a second guard
+  for secrets that are not ours. Matching on the values is certain where matching on names
+  depends on the shape of the data.
 - 2026-12-23: The command line gets `show-log`, which prints a log file through the reader (OPEN-8).
 - 2026-12-23: The files live in `logs/` at the root of the clone, one per day, never rotated; git ignores the
   folder.
@@ -129,8 +148,32 @@ Nothing.
 
 ## Change log
 
-What changed in this plate or in the build of it, newest first. Nothing built yet.
+- 2026-12-23: OPEN-19 resolved. Not built: `show-log` still prints every field, and the
+  complete record in Postgres waits on plates 09 and 11.
+What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: A secret split across log lines, or written in another form, is not caught by the
+  search by value built in `660890c`; logged as OPEN-21. The tests for both guards are in
+  `tests/logger/logger.test.ts`, those for the refusals in `tests/config/config.test.ts`,
+  `tests/cli/test-endpoint.test.ts` and `tests/cli/test-model.test.ts`, and they pass.
+- 2026-12-23: Secrets by value built with the wider name list, the depth limit and the
+  refusals above, after three reviews each found a shape of data the search by name missed.
+- 2026-12-23: Built (`7211249`): an error, and an object that writes itself, are now searched for
+  secrets too, where `e41042d` left them whole. An object that holds itself is marked and not
+  followed for ever.
+- 2026-12-23: Built (`e41042d`): a secret held in an instance of a class is hidden again, which `2535d9e`
+  had stopped doing. Only an `Error` and a value with a `toJSON` method, such as a date, are left whole.
+  The tests for both cases are in `tests/logger/logger.test.ts` and pass.
+- 2026-12-23: Built (`2535d9e`): a date in a log line is written as its ISO time (OPEN-14 resolved). To
+  hide secrets, only plain records and lists are now rebuilt; anything else is written as it is. The
+  test is in `tests/alerts/alerter.test.ts` and passes.
+- 2026-12-23: Built (`75902f9`): the logger, its daily file, the six levels, the explicit list of
+  secret names, the message when the log cannot be written, and the reader. It has been wired into
+  the requester since `f075c9e` and `show-log` since `868a1b8`. The listed tests exist in
+  `tests/logger/logger.test.ts` and `tests/logger/render.test.ts` and pass, except two: the reader is
+  tested a line at a time, with a request's events in order tested through `show-log`; and no test
+  asks for a readable form per event name, because the names are already words. Two faults or
+  departures are logged as OPEN-14 and OPEN-19.
 - 2026-12-23: `show-log` is decided, no longer proposed (OPEN-8).
 - 2026-12-23: From a consistency review: `Idempotency-Key` is written whole and the replaced names are an explicit list; the logger gives the path of its file; the folder and least level are named settings; the log says which limit ended an attempt; `show-log` marked as proposed.
 - 2026-12-23: Place and division of the files ruled: `logs/` in the clone, one file per day. `logs/` is in `.gitignore`. Tests are written with `vitest`.

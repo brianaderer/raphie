@@ -1,0 +1,37 @@
+{
+  "name": "raphie",
+  "version": "0.1.0",
+  "description": "A command-line tool that writes one cold outreach email at a time, from Raphie to a company that might benefit from customer service automation.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "cli": "tsx src/cli.ts",
+    "dev": "concurrently --names test,types --kill-others \"vitest\" \"tsc --noEmit --watch --preserveWatchOutput\"",
+    "test": "vitest run --coverage",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "build": "tsc --project tsconfig.build.json",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "prestart": "node scripts/build-if-stale.js",
+    "start": "node dist/cli.js"
+  },
+  "dependencies": {
+    "cockatiel": "4.0.0",
+    "dotenv": "18.0.10",
+    "openai": "7.82.1",
+    "pino": "10.4.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "24.19.5",
+    "@vitest/coverage-v8": "5.1.2",
+    "concurrently": "10.1.0",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

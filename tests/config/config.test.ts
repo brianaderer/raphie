@@ -1,0 +1,149 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import {
+  InvalidSettingError,
+  loadEnvironmentFile,
+  MissingSettingError,
+  readOpenAiKey,
+  readSettings,
+} from "../../src/config/config.ts";
+import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
+
+const NOTHING_SET = {};
+
+describe("the requester's limits", () => {
+  test("have their defaults when nothing is set", () => {
+    expect(readSettings(NOTHING_SET).requestPolicy).toEqual({
+      attemptTimeoutMs: 20_000,
+      maxAttempts: 3,
+      totalBudgetMs: 60_000,
+      firstBackoffMs: 500,
+    });
+  });
+
+  test.each([
+    ["HELPER_ATTEMPT_TIMEOUT_MS", "attemptTimeoutMs"],
+    ["HELPER_MAX_ATTEMPTS", "maxAttempts"],
+    ["HELPER_TOTAL_BUDGET_MS", "totalBudgetMs"],
+    ["HELPER_FIRST_BACKOFF_MS", "firstBackoffMs"],
+  ] as const)("%s sets its limit", (variable, limit) => {
+    expect(readSettings({ [variable]: "1234" }).requestPolicy[limit]).toBe(1234);
+  });
+
+  test.each(["0", "-5", "1.5", "seven", "", "12abc"])(
+    "a value of %j is refused, naming the variable",
+    (value) => {
+      const read = () => readSettings({ HELPER_MAX_ATTEMPTS: value });
+      expect(read).toThrow(InvalidSettingError);
+      expect(read).toThrow(/HELPER_MAX_ATTEMPTS/);
+    },
+  );
+});
+
+describe("the log's settings", () => {
+  test("default to the logs folder and the debug level", () => {
+    expect(readSettings(NOTHING_SET).log).toMatchObject({ directory: "logs", leastLevel: "debug" });
+  });
+
+  test("are read from their variables", () => {
+    const settings = readSettings({ LOG_DIRECTORY: "/tmp/elsewhere", LOG_LEVEL: "warn" });
+    expect(settings.log).toMatchObject({ directory: "/tmp/elsewhere", leastLevel: "warn" });
+  });
+
+  test("refuse a level that is not one of the six, naming the variable", () => {
+    expect(() => readSettings({ LOG_LEVEL: "loud" })).toThrow(/LOG_LEVEL/);
+  });
+});
+
+describe("the OpenAI key", () => {
+  test("is not needed to read the other settings", () => {
+    expect(() => readSettings(NOTHING_SET)).not.toThrow();
+  });
+
+  test("is returned when it is set", () => {
+    expect(readOpenAiKey({ OPENAI_API_KEY: "a-key-for-this-test" })).toBe("a-key-for-this-test");
+  });
+
+  test.each([undefined, "", "   "])(
+    "set to %j raises an error naming the variable and the file",
+    (value) => {
+      const read = () => readOpenAiKey({ OPENAI_API_KEY: value });
+      expect(read).toThrow(MissingSettingError);
+      expect(read).toThrow(/OPENAI_API_KEY/);
+      expect(read).toThrow(/\.env/);
+    },
+  );
+});
+
+describe("the .env file", () => {
+  let folder: string;
+  const variable = "RAPHIE_CONFIG_TEST_VALUE";
+
+  beforeEach(() => {
+    folder = createScratchFolder("config");
+    writeFileSync(join(folder, ".env"), `${variable}=from-the-file\n`);
+    delete process.env[variable];
+  });
+
+  afterEach(() => {
+    removeScratchFolder(folder);
+    delete process.env[variable];
+  });
+
+  test("supplies a variable that is not already set", () => {
+    loadEnvironmentFile(join(folder, ".env"));
+    expect(process.env[variable]).toBe("from-the-file");
+  });
+
+  test("does not replace a variable that is already set", () => {
+    process.env[variable] = "from-the-command-line";
+    loadEnvironmentFile(join(folder, ".env"));
+    expect(process.env[variable]).toBe("from-the-command-line");
+  });
+
+  test("may be missing", () => {
+    expect(() => loadEnvironmentFile(join(folder, "no-such-file"))).not.toThrow();
+  });
+});
+
+describe("the secrets the log must never hold", () => {
+  test("the OpenAI key's value is among the log's secret values", () => {
+    const settings = readSettings({ OPENAI_API_KEY: "  sk-test-value-0123456789  " });
+    expect(settings.log.secretValues).toEqual(["sk-test-value-0123456789"]);
+  });
+
+  test("with no key set, there are none", () => {
+    expect(readSettings({}).log.secretValues).toEqual([]);
+  });
+});
+
+describe("a secret that is malformed", () => {
+  const brokenKey = "sk-first-half\nsecond-half";
+
+  test("an OpenAI key with a line break in it is refused", () => {
+    expect(() => readOpenAiKey({ OPENAI_API_KEY: brokenKey })).toThrow(/OPENAI_API_KEY/);
+  });
+
+  test("the refusal does not repeat the key", () => {
+    let message = "";
+    try {
+      readOpenAiKey({ OPENAI_API_KEY: brokenKey });
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).not.toContain("first-half");
+    expect(message).not.toContain("second-half");
+  });
+
+  test("a helper URL carrying a name and password is refused without repeating them", () => {
+    let message = "";
+    try {
+      readSettings({ HELPER_URL: "https://someone:hunter2hunter2@example.com/x" });
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).toContain("HELPER_URL");
+    expect(message).not.toContain("hunter2hunter2");
+  });
+});

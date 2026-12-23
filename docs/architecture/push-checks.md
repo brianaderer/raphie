@@ -12,6 +12,7 @@ the part that does not need a model:
 - it decides which commits still need that work;
 - it refuses a push that holds any of them, whoever makes it, in a clone where git's own hook is
   turned on;
+- in the same hook, it refuses a push when the project's own checks (`npm run check`) fail;
 - it tells an agent session, as it starts, when that hook is not turned on or cannot run;
 - it gives the chain a separate checkout to work in, and moves the chain's documentation commit
   back onto the branch without disturbing anything else in progress;
@@ -39,7 +40,7 @@ uses `HEAD` when none is given, unless noted.
 | | `chain-worktree.sh land <base> <docs>` | Puts the documentation commit `<docs>`, which was made on top of `<base>`, onto the current branch and prints the new commit's short hash. Exit 3 if it could not, in which case the commit is kept on a branch (see below). Exit 4 if `<docs>` changes no files; nothing is landed. |
 | | `chain-worktree.sh remove <path>` | Deletes the checkout. |
 | | any other call, or one with an argument missing | Prints a usage line and exits 2. |
-| `.githooks/pre-push` | Run by git before a push, once the clone is set up for it. | Exit 1 with the list of commits when the push holds unreviewed commits; exit 1 with a message when a tag being pushed does not name a commit; exit 2 with the checker's message when the check itself fails; exit 0 otherwise. Any of these failures makes git abandon the push. |
+| `.githooks/pre-push` | Run by git before a push, once the clone is set up for it. | Exit 1 with the list of commits when the push holds unreviewed commits; exit 1 with a message when a tag being pushed does not name a commit; exit 1 with the failing output when `npm run check` fails, or with a message when `node_modules/` is missing; exit 2 with the checker's message when the check itself fails; exit 0 otherwise. Any of these failures makes git abandon the push. |
 | `.claude/hooks/push-gate-status.sh` | Run by Claude Code when an agent session starts. Takes no arguments. | Prints what is wrong, and what to do about it, when `.githooks/pre-push` is not turned on in this clone, is missing from this checkout or is not executable; prints nothing when none of these is so. Always exits 0, so it never stops a session from starting. |
 | `tests/hooks/test_push_checks.sh` | `tests/hooks/test_push_checks.sh` | Runs the tests for all of the above. Prints one `ok` or `FAIL` line per check, then `all tests passed` (exit 0) or a count of failures (exit 1). |
 
@@ -135,8 +136,24 @@ the commits that still need the chain:
 
 If anything is listed across all branches and tags, `refuse_push` prints the commits and how to
 proceed, and exits 1, which makes git abandon the push. If the checker itself fails, the hook ends
-with the checker's message and exit 2, which also abandons the push. The check is skipped only
+with the checker's message and exit 2, which also abandons the push. This check is skipped only
 when `SKIP_PUSH_CHAIN` is exactly `1`; any other value is ignored.
+
+**The project's own checks.** When no commit is held back, the hook runs `npm run check` in the root
+of the checkout: the linter, the type check, the tests and the build. Its output is shown, on
+standard error. If it fails, `refuse_for_the_project` says so and exits 1. Four things to know:
+
+- It checks the files as they are in the working folder, which may hold uncommitted changes, and not
+  the commits being pushed. The workflow on GitHub checks the commits.
+- With no `node_modules/` it refuses and says to run `npm install`. It does not check that what is
+  installed is current.
+- `SKIP_PUSH_CHAIN=1` does not skip it.
+- It does not run when the push only deletes branches, or in a repository with no `package.json`.
+
+**The same checks on GitHub.** `.github/workflows/checks.yml` runs on every push to GitHub and every
+pull request, on a clean machine with the Node version in `.nvmrc`. It installs with `npm ci`, then
+runs the linter, the type check, the tests and the build as one step each, so that a failure names
+its part, and last `tests/run-all.sh`. It needs no secret and may only read the repository.
 
 **Saying when the gate is off.** Git runs the hook only in a clone where it has been turned on, and
 only when the hook file is there and can be run. A fresh clone starts with it off.
@@ -179,7 +196,8 @@ Files staged for other work stay staged and are not part of the new commit.
 them when it ends, along with `.test-tmp/` itself when nothing else is in it. It needs no
 network. Each test function builds the repositories it needs, so one failure does not cause
 another, and every function named `test_*` is run without being listed. It covers each script
-above, including the real `git push` being refused by `.githooks/pre-push`, and the notice given
+above, including the real `git push` being refused by `.githooks/pre-push`, the project's checks
+passing, failing, not installed, and not skipped by the owner's skip, and the notice given
 when that hook is off, missing or not executable, or the setting points elsewhere. Every
 reason for holding a branch has a test. `AGENTS.md`, rule 12, requires the file to pass after any
 change to `.claude/hooks/` or `.githooks/`.
@@ -190,6 +208,8 @@ change to `.claude/hooks/` or `.githooks/`.
 - `git` 2.36 or newer, for everything. The version is set by `--remerge-diff`, which
   `changed-files.sh` uses on merges.
 - `bash`. The scripts run under the bash 3.2 that macOS ships.
+- `npm` and the scripts in `package.json`: `.githooks/pre-push` runs `check`, and the workflow runs
+  `lint`, `typecheck`, `test` and `build`.
 - Inside the module: `has-source-changes.sh` and `is-skippable-commit.sh` call `changed-files.sh`;
   `unreviewed-commits.sh` calls `is-skippable-commit.sh` and reads what `mark-reviewed.sh` wrote;
   `.githooks/pre-push` calls `unreviewed-commits.sh`. `finished-branches.sh` and
@@ -210,6 +230,7 @@ change to `.claude/hooks/` or `.githooks/`.
 | `.claude/hooks/is-skippable-commit.sh` | `unreviewed-commits.sh`; the `document-commit` and `uncle-bob` skills, to leave out documentation commits; the `document-commit` subagent, to confirm its own commit carries the trailer |
 | `.claude/hooks/changed-files.sh` | `has-source-changes.sh` and `is-skippable-commit.sh` only |
 | `tests/hooks/test_push_checks.sh` | `tests/run-all.sh` |
+| `.github/workflows/checks.yml` | GitHub, on every push and pull request |
 
 ## Configuration and data
 
@@ -217,7 +238,7 @@ change to `.claude/hooks/` or `.githooks/`.
 |---|---|---|
 | Push hook switch | `git config core.hooksPath .githooks`, once per clone | Turns on `.githooks/pre-push`. Without it, no push from that clone is checked, an agent's included. The hook file must also be present and executable in the checkout. |
 | Session notice wiring | `.claude/settings.json`, under `hooks.SessionStart` | Runs `push-gate-status.sh` when an agent session starts. |
-| `SKIP_PUSH_CHAIN` | Set to `1` directly in front of one push: `SKIP_PUSH_CHAIN=1 git push` | The owner's skip for one push. Only the value `1` skips. Only the owner uses it (`AGENTS.md`, rule 12). |
+| `SKIP_PUSH_CHAIN` | Set to `1` directly in front of one push: `SKIP_PUSH_CHAIN=1 git push` | The owner's skip of the push chain for one push. It does not skip `npm run check`. Only the value `1` skips. Only the owner uses it (`AGENTS.md`, rule 12). |
 | `Docs-Sync:` trailer | The message of a documentation commit | Marks the commit as the chain's own output. |
 | `refs/chain/reviewed/<hash>` | The local clone's git references | One per commit recorded by the chain. Never pushed. |
 | `local/` and `release/` branch names | Top of `.claude/hooks/finished-branches.sh` | A branch whose name starts with either is never offered for gathering. The `push-chain` skill names its own branch `release/<date>-<short hash of main>`. |

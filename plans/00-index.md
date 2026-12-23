@@ -7,7 +7,14 @@ start from [the template](TEMPLATE.md).
 | Plate | What it shows |
 |---|---|
 | [01 — Requester (DRAFT)](01-requester.md) | Making an HTTP request to a service that can be slow or fail: a time limit per attempt, retries with backoff, a failure budget, and what makes a repeat safe |
-| [02 — Command line (DRAFT)](02-command-line.md) | The program a person runs; for now two commands: one calls an endpoint and prints the response, one prints a log readably |
+| [02 — Command line (DRAFT)](02-command-line.md) | The program a person runs; for now three commands: one calls an endpoint and prints the response, one sends a prompt to the model, one prints a log readably |
 | [03 — Request log (DRAFT)](03-request-log.md) | Durable log files with standard levels, holding every request, attempt and response |
 | [04 — Groundwork (DRAFT)](04-groundwork.md) | The project itself, built first: TypeScript on Node.js, how it is run, type-checked, tested and linted, and how the key is read |
 | [05 — Continuous integration (DRAFT)](05-continuous-integration.md) | The linter, the type check and the tests run on every push, with the result marked on the commit; and the push chain, one command from finished branches to a confirmed `main` |
+| [06 — Helper stub (DRAFT)](06-helper-stub.md) | A stand-in for the helper endpoint on the developer's machine, started by a flag, with the helper's address an environment variable, for work offline and while the real one is down |
+| [07 — Agentic request handler (DRAFT)](07-agentic-request-handler.md) | Asking a language model through the requester: providers as modules with their model lists, a tally of speed and failures per model, and the place a later choice between models goes |
+| [08 — Alerts (DRAFT)](08-alerts.md) | One shared module that tells a person at once when a call was slow or failed; for now it prints at the terminal |
+| [09 — Database (DRAFT)](09-database.md) | A Postgres started with the tool: API responses stored under a key, the record of each pipeline run, and the home of the checkpoints |
+| [10 — Agent (DRAFT)](10-agent.md) | The model pipeline as a LangGraph graph; for now one hello-world step, which the command line's `test-model` runs |
+| [11 — Checkpointer (DRAFT)](11-checkpointer.md) | Each run saved after every step under its idempotency key, for resuming and for evals; where the guards hook in |
+| [12 — Guards (DRAFT, stub)](12-guards.md) | Checks between the pipeline's steps; only where they attach is recorded so far |

@@ -14,8 +14,8 @@ Its first caller is the go-to-market helper described in `README.md`, which the 
 occasionally take several seconds" and "may return 503". The caller must always get an answer it
 can act on: the email is still written when the helper fails.
 
-The call to OpenAI does not go through this module: the brief requires the `openai` package,
-which makes its own requests. How those are bounded and logged belongs to that feature's plate.
+The call to OpenAI is made by the `openai` package, as the brief requires, and this module runs that
+call under the same limits, retries and record (`plans/07-agentic-request-handler.md`).
 
 **Terms used here.** A *request* is one thing a caller asks for. An *attempt* is one HTTP
 exchange made for it; a request has one or more attempts. The *failure budget* is the limit on
@@ -109,7 +109,8 @@ authentication for the helper. Every attempt carries two extra headers:
   nothing that acknowledges the key.
 - INFERRED: it does not act on the key. A client cannot make a server idempotent; only the
   server can remember a key and replay its first answer. Whether it does could only be shown by
-  two successful answers to one key, and the helper has not answered successfully today (OPEN-1).
+  two successful answers to one key, and the helper has not answered successfully today
+  (`docs/helper-endpoint-outage.md`).
 - INFERRED from the brief: the call looks up hints and changes nothing, so repeating it is safe
   in any case. The cost of a repeat is time, and possibly a different answer for the same name.
 
@@ -136,6 +137,33 @@ running it, is ours to write and test:
 
 **A 2xx whose body is not JSON** is a failed attempt and is retried, like a 5xx *(proposed)*:
 the service answered, but not with something the caller can use.
+
+## Streaming
+
+*(The details are proposed. What is built, and where it departs, is in the change log.)* An HTTP
+exchange waits for the whole body and parses it as JSON (`src/requester/attempt.ts`). A streamed
+response changes these things:
+
+- **What is returned**: the caller gets a stream of typed events as they happen. First the
+  request's status: request started, attempt started, attempt failed, retry scheduled. Then,
+  once a model replies, its text as token events. Last, request succeeded or request failed,
+  carrying the attempts. A caller that wants only the result can still await it.
+- **The event types** live in one shared module *(location proposed: `src/events/`)*, imported
+  by the requester that emits them, the handler that passes them on, the command line that
+  shows them and the logger that records them. Each event is one member of a discriminated
+  union, so a reader that forgets a kind does not compile. The log's event names
+  (`src/logger/logger.ts`) come from the same module *(proposed)*, so one event has one name
+  everywhere.
+- **Any operation, not only an HTTP exchange**: the requester runs its limits and retries round
+  an operation it is handed. The HTTP exchange it makes itself is one such operation; a
+  provider's call through its package is another (`plans/07-agentic-request-handler.md`).
+- **The time limits**: "no answer within the attempt's limit" splits into no first event
+  within a limit, and too long a silence between events. The total limit still bounds all of it.
+- **Retries**: a failure before the first event is retried as now. A stream that breaks after
+  events have been handed on is not retried by the requester, because the caller may already
+  have shown them; it ends with a failure that says how far it got.
+- **The record**: the log holds every event of every attempt, whole (`AGENTS.md`, rule 9), and
+  the assembled text.
 
 ## Tests
 
@@ -171,11 +199,29 @@ policy, so the tests use milliseconds, not seconds.
 
 ## Open in this plan
 
-- OPEN-1 (project-wide): the helper fails on every request today, so the success path can only
-  be tested against the local server.
+- OPEN-12 is resolved: see Decided.
+- OPEN-13: the text of an answer that breaks off part-way is not in the log.
+
+The helper fails on every request today (resolved as OPEN-1: the
+build proceeds against the stand-in in `plans/06-helper-stub.md`), so the success path is
+tested against a local server.
 
 ## Decided
 
+- 2026-12-23: OPEN-12: one time limit covers a whole attempt, a streamed answer included, and
+  its default stays 20 seconds. No separate limits for the first text or for silence between
+  pieces.
+- 2026-12-23: The requester runs its limits and retries round an operation it is handed, so a
+  provider's call through its own package is retried, recorded and limited like an HTTP
+  exchange.
+- 2026-12-23: The requester emits events for the request's status, and when a model replies the
+  same stream carries its tokens. The event types are a shared, typed module.
+- 2026-12-23: The requester is to handle a response that arrives as a stream of server-sent
+  events, and hand the events on as they arrive, so the command line can show a model's text
+  while it is being written. Not yet designed; what it changes is listed under Streaming.
+- 2026-12-23: The requester takes limits with a request (time per attempt, attempts, total
+  time, first wait). Each one given replaces the environment's value for that request only.
+  Model requests use this (`plans/07-agentic-request-handler.md`).
 - 2026-12-23: The default limit on one attempt is 20000 ms and the default total is 60000 ms. This
   replaces 7 seconds and 20 seconds: the helper was measured answering as late as 14.8 seconds,
   which the first limit would have cut off. The attempts stay at 3.
@@ -192,8 +238,29 @@ policy, so the tests use milliseconds, not seconds.
 
 ## Change log
 
-What changed in this plate or in the build of it, newest first. Nothing built yet.
+- 2026-12-23: OPEN-12 resolved; the build already matches, so nothing changes in the code.
+What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Built (`e41042d`): a request rejected without an HTTP status, as when the service cuts a
+  model's answer short, fails with the service's reason in its message (OPEN-20 resolved). The test is in
+  `tests/model/handler.test.ts` and passes.
+- 2026-12-23: Tests added to `tests/requester/requester.test.ts`: 408, 429, 500 and 502 are retried like
+  a 503, and 400, 404 and 499 are not; a `Retry-After` written as a date is passed over for the usual
+  wait; a listener that throws is in the log (`cdcd462`, `2535d9e`). They pass. A model's answer that
+  the service cut short is now a rejected request, whose message does not fit it (OPEN-20).
+- 2026-12-23: The goal and the Streaming section now say that model calls run through this module and
+  that streaming is built. The departures in the entry for `20b7ca7` are logged as OPEN-12 and
+  OPEN-13. All the tests this plate lists exist in `tests/requester/requester.test.ts` and pass. The
+  built requester offers two functions, `send` for an HTTP request and `run` for any operation, where
+  the proposed contract names one, `sendRequest`.
+- 2026-12-23: Built (`f075c9e`): the HTTP exchange with a limit per attempt, retries with backoff, the
+  total budget, the two marking headers and the record of every attempt.
+- 2026-12-23: Built (`20b7ca7`): limits given with a request; running an operation handed in; typed events to a listener; tokens handed on; an answer that breaks off after tokens is not repeated. Departures from the proposed Streaming section: the attempt's time limit is not yet split into a first-event limit and a silence limit, one limit still bounds the whole attempt; and single tokens are logged at `trace`, below the default level, while the whole response is logged with the attempt.
+- 2026-12-23: Events and handed-in operations recorded under Decided and in Streaming.
+- 2026-12-23: Streaming recorded under Decided, with a proposed section on what it changes.
+- 2026-12-23: Limits given with a request recorded under Decided; not built yet. The helper's
+  outage is no longer an open question: the build proceeds against a stand-in
+  (`plans/06-helper-stub.md`).
 - 2026-12-23: Defaults raised to 20 seconds per attempt and 60 seconds in all, in the goal, flow, policy, settings table and the arithmetic. From a consistency review: the package paragraph corrected to what `cockatiel` really does (checked by running it) and what remains ours; the defaults given one home in `src/config/`; the requester now receives its logger and policy; a non-JSON 2xx and a wait that does not fit are stated and tested.
 - 2026-12-23: The four limits made settable by environment variable, with defaults; added what was measured of the helper's slow answers and what it implies for the defaults.
 - 2026-12-23: Package changed from `p-retry` to `cockatiel` chosen on merit: it models the per-attempt limit, the retries and the total budget as three layers. Tests are written with `vitest`.

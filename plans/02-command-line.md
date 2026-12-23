@@ -4,13 +4,14 @@
 
 ## Goal
 
-The program a person runs. For now it has two commands: `test-endpoint`, which calls an endpoint
-through the requester of plate 01 and prints what came back, and `show-log`, which prints a log
-file in readable form through the reader of plate 03.
+The program a person runs. For now it has three commands: `test-endpoint`, which calls an endpoint
+through the requester of plate 01 and prints what came back; `test-model`, which sends a prompt
+through the handler of plate 07; and `show-log`, which prints a log file in readable form through
+the reader of plate 03.
 
-It is stubbed in now, ahead of the email itself, with that single command.
+It is stubbed in now, ahead of the email itself, with those commands.
 
-The command exists to drive the requester and the log by hand against a real service before
+`test-endpoint` exists to drive the requester and the log by hand against a real service before
 anything is built on them. The four questions of the brief (recipient, company, description,
 tone) are a later plate; this one leaves room for them and does not design them.
 
@@ -60,7 +61,8 @@ covers one command with one option; to be compared with `commander` if commands 
 
 ## Tests
 
-File: `tests/cli/test-endpoint.test.ts`, run with `vitest` (decided, plate 04). Each
+Files: `tests/cli/test-endpoint.test.ts`, `tests/cli/show-log.test.ts`, `tests/cli/usage.test.ts` and
+`tests/cli/test-model.test.ts`, run with `vitest` (decided, plate 04). Each
 starts the program from source, through `tsx`, as a real child process against a local HTTP
 server, with the log folder set to a temporary one so no test writes into the real `logs/`.
 
@@ -80,10 +82,11 @@ server, with the log folder set to a temporary one so no test writes into the re
 
 ## Open in this plan
 
-Nothing.
+Nothing logged. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The command line gets a third command, `test-model [prompt]`, which sends a prompt through the agentic request handler and prints the request's events and the model's text as they arrive.
 - 2026-12-23: A second command, `show-log [file]`, prints a log file in readable form through the log
   module's reader, today's file by default (OPEN-8). This replaces "one command".
 - 2026-12-23: The questions are asked with Node's `readline`, as the brief suggests.
@@ -92,8 +95,21 @@ Nothing.
 
 ## Change log
 
-What changed in this plate or in the build of it, newest first. Nothing built yet.
+What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Built (`660890c`): `test-endpoint` refuses a URL that carries a name and password, and
+  `test-model` a malformed key, with exit code 2 and without repeating the value. `7211249` added the
+  missing test that `show-log` refuses an option it does not have. The tests are in `tests/cli/` and pass.
+- 2026-12-23: Built (`e41042d`): `show-log` refuses an option it does not have with exit code 2, like the
+  other commands. This was checked by running it; no test covers it for `show-log`.
+- 2026-12-23: Built (`2535d9e`): an option a command does not have is refused with exit code 2 and
+  named, as this plate says (OPEN-15 resolved). `test-model` prints the log's path before the tally's
+  figures. The tests run the program in an empty folder, without the developer's own settings, and
+  cannot reach a real service by omission (`cdcd462`). All pass.
+- 2026-12-23: The goal names all three commands and the tests' real files. All the listed tests exist
+  and pass. An unknown option departs from the exit codes above (OPEN-15).
+- 2026-12-23: Built (`60f0baa`): `test-model`, the `--helper-stub` flag read before the command, and commands handed the settings the program worked out.
+- 2026-12-23: Built (`868a1b8`): `test-endpoint` and `show-log`, with their exit codes and questions.
 - 2026-12-23: `show-log` added as a second command, in the goal, the flow and the tests (OPEN-8).
 - 2026-12-23: From a consistency review: the log path comes from the logger and is printed only after a request; the project set-up left to plate 04; tests start the source through `tsx` with a temporary log folder; reasoning about avoiding a package removed.
 - 2026-12-23: Tests are written with `vitest`; the command is shown for both start-ups of plate 04.

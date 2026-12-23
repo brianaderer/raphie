@@ -1,0 +1,154 @@
+# 09 — Database (DRAFT)
+
+[← Index](00-index.md) · [04 Groundwork](04-groundwork.md) · [10 Agent](10-agent.md) · [11 Checkpointer](11-checkpointer.md) · [Open questions](90-open-questions.md)
+
+## Goal
+
+A Postgres database that the tool owns and starts with itself. It holds three things:
+
+- every response from an outside service (the helper, the model), stored under a key, so a
+  response can be found again and a repeat of the same request can be recognised;
+- the record of each run of the model pipeline: that it started, with what, and how it ended;
+- the pipeline's checkpoints (`plans/11-checkpointer.md`).
+
+The request log (`plans/03-request-log.md`) stays as it is: the log is the full account of
+what went over the wire, read by a person; the database is what the program itself reads back.
+
+## Flow
+
+```mermaid
+flowchart TD
+  S[a start-up script runs: npm run dev, npm start, npm run cli, npm test] --> U[bring the database up]
+  U -- cannot start --> F1[stop: say what is missing and how to fix it, exit 1]
+  U --> W{accepting connections within the wait?}
+  W -- no --> F2[stop: say it did not come up, and where its own log is, exit 1]
+  W -- yes --> M[apply migrations not yet applied, in order]
+  M -- one fails --> F3[stop: name the migration and the error; nothing later is applied, exit 1]
+  M --> R[the program runs]
+  R --> P[pipeline run starts: one row, keyed by the run's key]
+  P --> A[each outside response is stored under the run's key and the step]
+  A -- the database is unreachable mid-run --> F4[the run fails and says so: a run with no record cannot be resumed or evaluated]
+  A --> E[run ends: the row is marked succeeded or failed]
+```
+
+## Data model
+
+*(Proposed; the tables follow from the three things the database holds.)*
+
+**`pipeline_runs`**: one row per run. `run_key` (primary key, the idempotency key of
+`plans/11-checkpointer.md`), `status` (an enum: started, succeeded, failed), `input` (what the
+run was asked, as JSON), `started_at`, `finished_at`, `failure` (text, when it failed).
+
+**`api_responses`**: one row per attempt on an outside service. `id`, `run_key` (references
+`pipeline_runs`), `step` (which part of the pipeline made the call), `service` (helper, or the
+provider and model), `request_key` (the idempotency key that request carried), `attempt`,
+`request` (JSON, exactly as sent), `status`, `response` (JSON, whole), `outcome`,
+`duration_ms`, `sent_at` and `answered_at` (UTC to the millisecond, taken when each happened;
+`plans/11-checkpointer.md`).
+Unique on (`request_key`, `attempt`), so writing the same attempt twice changes nothing.
+
+**`emails`**: one row per email the tool produced, written by the first migration with the
+other tables. `id`, `run_key` (references `pipeline_runs`; one run may produce more than one
+email if it is resumed or re-run), `sender_name`, `recipient_name`, `company_name`, `tone` (an
+enum: direct, warm), `company_description` (what the person typed), `hints` (the helper's
+answer as it was used, JSON, or null when the helper gave none), `hints_used` (whether the
+hints shaped the email, and the confidence that decided it), `subject`, `body`, `word_count`,
+`provider`, `model`, `created_at`. *(The columns are proposed; they follow from the four
+answers the brief asks a person for, the helper's hints and the email itself.)* An email is
+never updated: a new attempt at the same run is a new row.
+
+**Checkpoint tables**: created and owned by the checkpointer's package, in the same database.
+
+Nothing is deleted or updated in place except a run's status and finish time
+(`AGENTS.md`, rule 8). Secrets never reach a row: the same hiding the request log applies
+(`src/logger/secrets.ts`) is applied before a request is stored.
+
+## Edge contracts
+
+**Connection**: `DATABASE_URL`, read by the configuration module. Its default points at the
+database the start-up script brings up, so a fresh clone needs to set nothing.
+
+**The data model and the migration manager** are `drizzle-orm` and `drizzle-kit`.
+- The tables are declared once, in TypeScript, in `src/database/schema.ts`. Queries are written
+  against that declaration and are type-checked: a column that does not exist, or a value of
+  the wrong type, does not compile.
+- `drizzle-kit` is the migration manager. It compares the declaration with the last migration
+  and writes the difference as a numbered SQL file in `migrations/`, which is read and
+  committed like any other code. It applies the files not yet applied, in order, each once,
+  and records them in a table of its own.
+- A migration is never edited after it has been applied anywhere; a change is a new file.
+- It runs on the `pg` driver, the one the checkpointer's package also uses, so there is one
+  pool of connections.
+- The checkpointer's tables are the exception: its package creates and upgrades them itself
+  (`plans/11-checkpointer.md`), so they are not in `schema.ts` or `migrations/`.
+
+Both packages are imported only inside `src/database/`.
+
+**The start-up hook** (`package.json`): the scripts that run the program or its tests first
+run `scripts/start-database.js`, which brings the database up, waits for it, and applies
+migrations. The database itself is run by the `embedded-postgres` package: `npm install` fetches real Postgres
+binaries, and the tool starts them on start-up and stops them on exit, with its data in a
+folder inside the project that git ignores. This is a stand-in for now and not how it would
+run in production, where the tool would be given the address of a managed Postgres; the
+`README.md` says so. Docker is not used: the tool is not production-ready, and a container
+makes it harder to get data in and out.
+
+**Recorder** (`src/database/`): `startRun`, `finishRun`, `storeResponse`, `responsesOf(runKey)`.
+The requester's events (`src/events/events.ts`) are what it listens to *(proposed)*: an
+attempt that is answered or fails becomes a row, so nothing in the requester changes.
+
+## Tests
+
+Written first, against a real Postgres (`AGENTS.md`, rule 3: no fake stands in for the
+backend), each in a schema of its own so they do not meet:
+
+- `tests/database/migrations.test.ts`: a fresh database ends with every table; applying
+  twice changes nothing; the `emails` table is among them; a failing migration stops the rest and is named; the declaration in
+  `src/database/schema.ts` and the migration files agree, so no change to the model is left
+  without its migration.
+- `tests/database/recorder.test.ts`: a started run is read back as started; finishing marks
+  it; a stored response is read back whole under its run; storing the same attempt twice
+  leaves one row; a key in a request's headers is stored as its length, not its value; a
+  response for an unknown run is refused.
+- `tests/groundwork/start-database.test.ts`: with the database down, the script brings it up
+  and exits 0; with it already up, it exits 0 quickly; when it cannot be started, it exits 1
+  and says what to do.
+
+`.github/workflows/checks.yml` gains a Postgres for the tests to use.
+
+## Rollout
+
+1. The embedded Postgres, the start-up script, `DATABASE_URL`, the note in `README.md`.
+2. Migrations and the two tables.
+3. The recorder, listening to the requester's events.
+4. README: what must be installed, and what the first start prints.
+
+## Open in this plan
+
+Nothing is logged as open. The items marked *(proposed)* await sign-off.
+
+## Decided
+
+- 2026-12-23: Every call and every response is stored whole under the run's key, each with
+  its time as UTC to the millisecond (`plans/11-checkpointer.md`).
+- 2026-12-23: OPEN-10: Postgres is run by the `embedded-postgres` package for now. It is a
+  stand-in to be replaced for production, and the `README.md` records that. Docker is not
+  used, because the tool is not production-ready and a container makes data harder to get in
+  and out.
+- 2026-12-23: The first migration includes the data model for the email, beside the runs and
+  the API responses.
+- 2026-12-23: The data model is declared with `drizzle-orm` and migrations are managed by
+  `drizzle-kit`.
+- 2026-12-23: The tool gets a database to store and key API responses, to record the start of
+  the model pipeline, and to hold checkpoints. It is Postgres, and it is started by the
+  start-up scripts.
+
+## Change log
+
+- 2026-12-23: Millisecond UTC times on stored calls and responses added to the data model.
+- 2026-12-23: OPEN-10 resolved: the embedded package. Nothing of this plate is built.
+- 2026-12-23: `drizzle-orm` and `drizzle-kit` decided. The `emails` table added to the data
+  model, its columns proposed. Nothing of this plate is built.
+- 2026-12-23: The migration manager and the data model proposed as `drizzle-kit` and
+  `drizzle-orm`, in place of `node-pg-migrate` over plain `pg`.
+- 2026-12-23: Plate written.

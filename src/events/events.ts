@@ -1,0 +1,64 @@
+/**
+ * The names of everything that happens to a request, and the typed events that carry them.
+ * Shared by the requester that emits them, the model handler that passes them on, the command
+ * line that shows them and the logger that records them, so one event has one name everywhere
+ * (plans/01-requester.md, Streaming).
+ */
+
+export enum EventName {
+  RequestStarted = "request started",
+  AttemptStarted = "attempt started",
+  AttemptAnswered = "attempt answered",
+  AttemptFailed = "attempt failed",
+  RetryScheduled = "retry scheduled",
+  Token = "token",
+  RequestSucceeded = "request succeeded",
+  RequestFailed = "request failed",
+  AlertRaised = "alert raised",
+  AlertNotDelivered = "alert not delivered",
+  ListenerFailed = "event listener failed",
+}
+
+export enum AttemptOutcomeKind {
+  /** A usable answer. The only outcome that is a success. */
+  Answered = "answered",
+  /** The service could not serve it now: a 408, 429 or 5xx, or a response it reported as failed. */
+  AnsweredUnavailable = "answered, unavailable",
+  /** Any other answer, or a response the service ended incomplete: a repeat cannot help. */
+  AnsweredRejected = "answered, rejected",
+  /** A 2xx whose body is not JSON: the service answered, but not with something usable. */
+  AnsweredUnreadable = "answered, body is not JSON",
+  TimedOut = "no answer within the attempt's time limit",
+  CutShortByTotalLimit = "cut short by the request's total time limit",
+  ConnectionFailed = "connection failed",
+  /** The answer stopped part-way, after some of it had already been handed to the caller. */
+  StreamBroken = "the answer broke off after part of it was handed on",
+}
+
+/** One attempt as an event describes it. The whole answer is in the log, not in the event. */
+export interface AttemptSummary {
+  attempt: number;
+  durationMs: number;
+  outcome: AttemptOutcomeKind;
+  status?: number;
+  /** The error's text, when there was no answer or the service said why it gave up on one. */
+  error?: string;
+}
+
+interface OfOneRequest {
+  requestId: string;
+}
+
+export type RequestEvent = OfOneRequest &
+  (
+    | { name: EventName.RequestStarted }
+    | { name: EventName.AttemptStarted; attempt: number }
+    | ({ name: EventName.AttemptAnswered } & AttemptSummary)
+    | ({ name: EventName.AttemptFailed } & AttemptSummary)
+    | { name: EventName.RetryScheduled; attempt: number; waitMs: number }
+    | { name: EventName.Token; text: string }
+    | { name: EventName.RequestSucceeded; attempts: number; totalMs: number }
+    | { name: EventName.RequestFailed; attempts: number; totalMs: number; reason: string }
+  );
+
+export type RequestEventListener = (event: RequestEvent) => void;

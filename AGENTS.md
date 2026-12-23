@@ -216,6 +216,11 @@ text, grader prompts.
 4. A subagent does not start other agents unless its definition says so.
 5. Several sessions may be working in this repository at once. A new session starts with the
    `boot-up` skill and does not edit files another session owns.
+6. **The main conversation is kept free** (ruled 2026-12-23). Work that runs for a while without
+   needing the owner goes to a subagent in the background: the push chain and the push itself,
+   long test runs, reviews, and other self-contained subroutines. The session that talks to the
+   owner starts it, stays available, and reports the result when it arrives. A subagent that
+   pushes does so only on the owner's word for that push (rule 6).
 
 ## 11. Clean code (first ruled 2026-10-17)
 

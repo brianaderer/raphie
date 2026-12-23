@@ -1,0 +1,286 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { Alerter, AlertKind } from "../../src/alerts/alerter.ts";
+import { LogLevel, type ProviderLimits } from "../../src/config/config.ts";
+import { AttemptOutcomeKind, EventName, type RequestEvent } from "../../src/events/events.ts";
+import { createLogger, type Logger } from "../../src/logger/logger.ts";
+import { FirstCandidateChooser, NoModelAvailableError } from "../../src/model/chooser.ts";
+import { ModelAnswerEmptyError, ModelRequestHandler } from "../../src/model/handler.ts";
+import { OpenAiProvider } from "../../src/model/providers/openai.ts";
+import { ModelCallTally } from "../../src/model/tally.ts";
+import { createRequester, RequestBudgetSpentError } from "../../src/requester/requester.ts";
+import { failureOf } from "../support/failure-of.ts";
+import { LocalServers, replyAfter, replyWith, replyWithEvents } from "../support/local-server.ts";
+import { eventsEndingIn, eventsOfAnAnswer } from "../support/openai-stream.ts";
+import { RememberingChannel } from "../support/remembering-channel.ts";
+import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
+
+const KEY = "test-key-that-must-not-be-logged";
+const REQUEST = { instructions: "Answer in five words.", input: "Say hello to Jane." };
+// The requester's own policy allows one attempt; the provider's allows three. A retry therefore
+// proves the provider's limits were the ones used.
+const REQUESTER_POLICY = {
+  attemptTimeoutMs: 2_000,
+  maxAttempts: 1,
+  totalBudgetMs: 5_000,
+  firstBackoffMs: 10,
+};
+const PROVIDER_LIMITS: ProviderLimits = {
+  requestPolicy: {
+    attemptTimeoutMs: 2_000,
+    maxAttempts: 3,
+    totalBudgetMs: 5_000,
+    firstBackoffMs: 10,
+  },
+  slowAlertMs: 100,
+};
+const UNAVAILABLE = replyWith(503, { error: { message: "overloaded" } });
+const HELLO = replyWithEvents(eventsOfAnAnswer("m", ["Hello", " Jane."]));
+
+let scratch: string;
+let logger: Logger;
+let tally: ModelCallTally;
+let alerts: RememberingChannel;
+const servers = new LocalServers();
+
+beforeEach(() => {
+  scratch = createScratchFolder("handler");
+  logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace });
+  tally = new ModelCallTally({ directory: scratch });
+  alerts = new RememberingChannel();
+});
+
+afterEach(async () => {
+  await servers.closeAll();
+  removeScratchFolder(scratch);
+});
+
+function handlerOver(providers: OpenAiProvider[]): ModelRequestHandler {
+  return new ModelRequestHandler({
+    providers,
+    chooser: new FirstCandidateChooser(),
+    tally,
+    alerter: new Alerter([alerts], logger),
+    requester: createRequester({ logger, policy: REQUESTER_POLICY }),
+  });
+}
+
+async function handlerAnswering(...replies: Parameters<LocalServers["answering"]>) {
+  const server = await servers.answering(...replies);
+  const provider = new OpenAiProvider({
+    apiKey: KEY,
+    limits: PROVIDER_LIMITS,
+    baseUrl: server.url,
+  });
+  return { local: server, provider, handler: handlerOver([provider]) };
+}
+
+function logText(): string {
+  return readFileSync(logger.filePath, "utf8");
+}
+
+describe("a completion", () => {
+  test("returns the text and names the provider and model that produced it", async () => {
+    const { handler, provider } = await handlerAnswering(HELLO);
+    const answer = await handler.complete(REQUEST);
+    expect(answer).toMatchObject({
+      text: "Hello Jane.",
+      provider: "openai",
+      model: provider.models[0],
+    });
+  });
+
+  test("reaches the service with the chosen model's name", async () => {
+    const { handler, provider, local } = await handlerAnswering(HELLO);
+    await handler.complete(REQUEST);
+    expect(JSON.parse(local.received[0]?.body ?? "{}").model).toBe(provider.models[0]);
+  });
+
+  test("is retried under the provider's limits, not the requester's own", async () => {
+    const { handler, local } = await handlerAnswering(UNAVAILABLE, HELLO);
+    const answer = await handler.complete(REQUEST);
+    expect(answer.text).toBe("Hello Jane.");
+    expect(answer.attempts).toHaveLength(2);
+    expect(local.received).toHaveLength(2);
+  });
+
+  test("a limit the provider does not state falls back to the requester's own", async () => {
+    const server = await servers.answering(UNAVAILABLE, HELLO);
+    const limits = { requestPolicy: {}, slowAlertMs: 100 };
+    const provider = new OpenAiProvider({ apiKey: KEY, limits, baseUrl: server.url });
+    await failureOf(handlerOver([provider]).complete(REQUEST));
+    expect(server.received).toHaveLength(REQUESTER_POLICY.maxAttempts);
+  });
+
+  test("fails when attempts run out, carrying each one, and the package made one call per attempt", async () => {
+    const { handler, local } = await handlerAnswering(UNAVAILABLE);
+    const failure = (await failureOf(handler.complete(REQUEST))) as RequestBudgetSpentError;
+    expect(failure).toBeInstanceOf(RequestBudgetSpentError);
+    expect(failure.attempts.map((attempt) => attempt.status)).toEqual([503, 503, 503]);
+    expect(local.received).toHaveLength(3);
+  });
+
+  test("fails when the response holds no text, and does not return an empty answer", async () => {
+    const { handler } = await handlerAnswering(replyWithEvents(eventsOfAnAnswer("m", [])));
+    expect(await failureOf(handler.complete(REQUEST))).toBeInstanceOf(ModelAnswerEmptyError);
+  });
+
+  test("fails before any request when there is no candidate", async () => {
+    expect(await failureOf(handlerOver([]).complete(REQUEST))).toBeInstanceOf(
+      NoModelAvailableError,
+    );
+  });
+});
+
+describe("what the handler keeps of a completion", () => {
+  test("every attempt is in the tally with its outcome", async () => {
+    const { handler, provider } = await handlerAnswering(UNAVAILABLE, HELLO);
+    await handler.complete(REQUEST);
+    const [model = ""] = provider.models;
+    expect(tally.figuresFor("openai", model)).toMatchObject({ calls: 2, failures: 1 });
+  });
+
+  test("its figures can be read back from the handler, per candidate", async () => {
+    const { handler, provider } = await handlerAnswering(HELLO);
+    await handler.complete(REQUEST);
+    expect(handler.figures()).toMatchObject([
+      { provider: "openai", model: provider.models[0], calls: 1, failures: 0 },
+    ]);
+  });
+
+  test("the log holds what was sent and what came back, and never the key", async () => {
+    const { handler } = await handlerAnswering(UNAVAILABLE, HELLO);
+    await handler.complete(REQUEST);
+    expect(logText()).toContain(REQUEST.instructions);
+    expect(logText()).toContain(REQUEST.input);
+    expect(logText()).toContain("overloaded");
+    expect(logText()).toContain("Hello Jane.");
+    expect(logText()).not.toContain(KEY);
+  });
+});
+
+describe("an attempt that gets no answer at all", () => {
+  async function completionAgainstAClosedServer() {
+    const { handler, provider, local } = await handlerAnswering(HELLO);
+    await local.close();
+    await failureOf(handler.complete(REQUEST));
+    return provider;
+  }
+
+  test("is in the tally as a failure", async () => {
+    const provider = await completionAgainstAClosedServer();
+    const [model = ""] = provider.models;
+    const attempts = PROVIDER_LIMITS.requestPolicy.maxAttempts;
+    expect(tally.figuresFor("openai", model)).toMatchObject({
+      calls: attempts,
+      failures: attempts,
+    });
+  });
+
+  test("raises a Failed alert", async () => {
+    await completionAgainstAClosedServer();
+    expect(alerts.delivered.map((alert) => alert.kind)).toContain(AlertKind.Failed);
+  });
+});
+
+describe("a listener that throws", () => {
+  test("costs neither the alert nor the tally", async () => {
+    const { handler, provider } = await handlerAnswering(UNAVAILABLE, HELLO);
+    const [model = ""] = provider.models;
+    await handler.complete(REQUEST, () => {
+      throw new Error("the screen is gone");
+    });
+    expect(alerts.delivered).toMatchObject([{ kind: AlertKind.Failed }]);
+    expect(tally.figuresFor("openai", model).calls).toBe(2);
+  });
+});
+
+describe("when the tally cannot be written", () => {
+  async function completionWithABlockedTally() {
+    const blocked = join(scratch, "a-file-not-a-folder");
+    writeFileSync(blocked, "");
+    tally = new ModelCallTally({ directory: blocked });
+    const { handler } = await handlerAnswering(UNAVAILABLE, HELLO);
+    const events: RequestEvent[] = [];
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const answer = await handler.complete(REQUEST, (event) => events.push(event));
+    vi.restoreAllMocks();
+    return { answer, events };
+  }
+
+  test("the alert for a failed attempt is still delivered", async () => {
+    await completionWithABlockedTally();
+    expect(alerts.delivered).toMatchObject([{ kind: AlertKind.Failed }]);
+  });
+
+  test("the caller still gets every event, and the answer", async () => {
+    const { answer, events } = await completionWithABlockedTally();
+    expect(answer.text).toBe("Hello Jane.");
+    expect(events.filter((event) => event.name === EventName.AttemptAnswered)).toHaveLength(2);
+  });
+});
+
+describe("alerts from a completion", () => {
+  test("a failed attempt raises a Failed alert naming the provider and model", async () => {
+    const { handler, provider } = await handlerAnswering(UNAVAILABLE, HELLO);
+    await handler.complete(REQUEST);
+    expect(alerts.delivered).toMatchObject([
+      { kind: AlertKind.Failed, source: "model", subject: `openai ${provider.models[0]}` },
+    ]);
+  });
+
+  test("an attempt over the provider's slow limit raises a Slow alert", async () => {
+    const { handler } = await handlerAnswering(replyAfter(250, HELLO));
+    await handler.complete(REQUEST);
+    expect(alerts.delivered).toMatchObject([{ kind: AlertKind.Slow }]);
+  });
+
+  test("a quick success raises nothing", async () => {
+    const { handler } = await handlerAnswering(HELLO);
+    await handler.complete(REQUEST);
+    expect(alerts.delivered).toEqual([]);
+  });
+});
+
+describe("the events of a completion", () => {
+  test("reach the caller in order: the failed attempt, the retry, then the tokens", async () => {
+    const { handler } = await handlerAnswering(UNAVAILABLE, HELLO);
+    const events: RequestEvent[] = [];
+    await handler.complete(REQUEST, (event) => events.push(event));
+    expect(events.map((event) => event.name)).toEqual([
+      EventName.RequestStarted,
+      EventName.AttemptStarted,
+      EventName.AttemptAnswered,
+      EventName.RetryScheduled,
+      EventName.AttemptStarted,
+      EventName.Token,
+      EventName.Token,
+      EventName.AttemptAnswered,
+      EventName.RequestSucceeded,
+    ]);
+    expect(events[2]).toMatchObject({ outcome: AttemptOutcomeKind.AnsweredUnavailable });
+  });
+});
+
+describe("an answer the service ends incomplete", () => {
+  const CUT_SHORT = replyWithEvents(
+    eventsEndingIn("response.incomplete", {
+      status: "incomplete",
+      incomplete_details: { reason: "max_output_tokens" },
+    }),
+  );
+
+  test("fails with a message that gives the service's reason", async () => {
+    const { handler } = await handlerAnswering(CUT_SHORT);
+    const failure = await failureOf(handler.complete(REQUEST));
+    expect(String(failure)).toContain("max_output_tokens");
+    expect(String(failure)).not.toContain("undefined");
+  });
+
+  test("raises an alert whose detail gives the reason", async () => {
+    const { handler } = await handlerAnswering(CUT_SHORT);
+    await failureOf(handler.complete(REQUEST));
+    expect(alerts.delivered[0]?.detail).toContain("max_output_tokens");
+  });
+});

@@ -91,8 +91,8 @@ coverage, and the build.
 
 ## Start-up, for the README
 
-To be moved into `README.md` when this plate is signed off, each step with what the reader should
-see. Commands are *(proposed)*.
+These steps are now in `README.md`, each with what the reader should see, and that page is the one
+to follow. The commands are *(proposed)*.
 
 **To develop**
 
@@ -157,7 +157,7 @@ Written first, with `vitest`.
 
 ## Open in this plan
 
-Nothing. The choices marked *(proposed)* follow from the decisions below and await sign-off.
+OPEN-18: `npm run dev` runs the tests once and stops; it does not watch. The choices marked *(proposed)* follow from the decisions below and await sign-off.
 
 ## Decided
 
@@ -175,8 +175,19 @@ Nothing. The choices marked *(proposed)* follow from the decisions below and awa
 
 ## Change log
 
-What changed in this plate or in the build of it, newest first. Nothing built yet.
+What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Built (`660890c`): the configuration module refuses a key that is not one line without
+  spaces, and an address that carries a name and password, without repeating either. It also gives
+  the log the values it must hide. The tests are in `tests/config/config.test.ts` and pass.
+- 2026-12-23: The README names the supported Node versions exactly: 24, or 26 or later, because the test
+  tool does not support 25 (`e41042d`). The decision and the project's settings are unchanged.
+- 2026-12-23: The start-up steps moved to `README.md`. `npm run dev` does not watch as this plate
+  describes (OPEN-18), so the README gives the two watch commands to run in its place.
+- 2026-12-23: Built (`010924e`): the project and its scripts, Node 24 in `.nvmrc` and `engines`, the
+  configuration module, and `npm start` compiling when `dist/` is missing or older than `src/`. The
+  tests in `tests/config/config.test.ts` and `tests/groundwork/scripts.test.ts` exist and pass. The
+  boot test from a fresh clone, and the workflow's first run on GitHub, remain.
 - 2026-12-23: Node requirement changed to 24 or later (OPEN-7).
 - 2026-12-23: From a consistency review: the key is checked only when a command needs it; `.env` is read by `dotenv` inside `src/config/`; a stale `dist/` is rebuilt; the live install keeps development packages so it can build; the script tests work in a temporary copy; an entry file added to the first step; unruled choices marked as proposed.
 - 2026-12-23: The requester's four limits added to the settings the configuration module reads.

@@ -176,6 +176,14 @@ describe("test-model's record in the database", () => {
     expect(rows[0]?.service).toMatch(/^openai /);
   });
 
+  test("goes through the hello graph: its call is stored under the graph's step", async () => {
+    const runKey = runKeyPrinted(await testModel([HELLO]));
+    const steps = await runQuery(databaseUrl, "select step from api_responses where run_key = $1", [
+      runKey,
+    ]);
+    expect(steps).toEqual([{ step: "hello" }]);
+  });
+
   test("records each attempt exactly as it was sent, and when it was sent and answered", async () => {
     const runKey = runKeyPrinted(await testModel([HELLO]));
     const [row] = await runQuery(

@@ -41,7 +41,10 @@ the database file everything under.
 messages and the chat model interface. Both are imported only inside `src/agent/`.
 
 **The agent** (`src/agent/`): `runHello(prompt, onEvent)` builds and runs the graph and
-returns the text with the provider, model and attempts. A real pipeline is a new graph
+returns the text with the provider, model and attempts. As built it is
+`runHello({ runKey, request }, { handler, recorder, onEvent })`: the command makes the run's key
+and the parts, and the agent records the run and stores each model call under the step that
+made it (`plans/09-database.md`). A real pipeline is a new graph
 beside it, not a change to this one.
 
 **The model call inside a step** goes through the agentic request handler, as every model
@@ -91,5 +94,14 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry, on the proposed packages, pinned:
+  `@langchain/langgraph` 1.8.2, `@langchain/core` 1.5.7, and `zod` 4.6.7, which LangGraph
+  requires beside it. `src/agent/handler-chat-model.ts` is the chat model of our own;
+  `src/agent/hello.ts` the stub graph; `test-model` re-hooked. Departures: `runHello` takes the
+  run's key and the recorder (above); the chat model refuses, before sending, a conversation
+  the handler's request cannot carry, since it takes only instructions and one input. The
+  invariant's lint rule is in `plans/07-agentic-request-handler.md`. Rollout step 2's check
+  against the real model was not run: no live model call is made by an agent; it was driven
+  against a local stand-in.
 - 2026-12-23: OPEN-11 resolved in the edge contracts.
 - 2026-12-23: Plate written.

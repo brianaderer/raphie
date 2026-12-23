@@ -79,7 +79,9 @@ to close, so no line reaches the log after the caller has moved on.
 ## Used by
 
 - [The command line](cli.md): `src/cli.ts` opens the database for a command that asks for it;
-  `src/cli/test-model.ts` records its run and every attempt with `RunRecorder`.
+  `src/cli/test-model.ts` makes the `RunRecorder` it hands to the agent.
+- [The agent](agent.md): `src/agent/hello.ts` records the run, and `src/agent/call-record.ts`
+  stores each attempt.
 - `tests/support/database-cluster.ts`: the tests' one Postgres, started before the tests run.
 
 ## Configuration and data

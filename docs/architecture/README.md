@@ -14,6 +14,7 @@ built. The command that writes an email is not.
 | `src/cli.ts`, `src/cli/` | [cli.md](cli.md) | The program a person runs, and its commands |
 | `src/config/` | [config.md](config.md) | Reads every setting, gives defaults and refuses bad values |
 | `src/requester/` | [requester.md](requester.md) | Makes one request with time limits, retries and a total budget |
+| `src/agent/` | [agent.md](agent.md) | Runs the model pipeline as a LangGraph graph; today a one-step stub |
 | `src/model/` | [model.md](model.md) | Asks a language model for text through the requester, and counts how each model does |
 | `src/events/` | [events.md](events.md) | The shared names and types of what happens to a request |
 | `src/logger/` | [logger.md](logger.md) | Writes the durable request log, and renders it for a person |
@@ -25,7 +26,8 @@ How a model request passes through them:
 
 ```mermaid
 flowchart LR
-  C[cli: test-model] --> H[model: handler]
+  C[cli: test-model] --> G[agent: hello graph] --> H[model: handler]
+  G --> D[(database)]
   H --> R[requester]
   R --> O[model: OpenAI provider] --> A[(OpenAI)]
   R -- events --> H

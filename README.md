@@ -34,8 +34,8 @@ npm ci
 `npm ci` installs the exact versions this project names. Among them is a real Postgres, for the
 tool's database (see [The database](#the-database)), so the first install downloads more than
 usual: about 133 MB on a Mac with Apple silicon, which unpacks to about 350 MB, or about 24 MB on
-Linux on x64. The other packages take about 675 MB more once installed, so have about 1 GB of disk
-space free. It prints a line such as `added 148 packages, and audited 149 packages in 4s`; the
+Linux on x64. With the other packages, the install takes about 675 MB on that Mac, so have about
+1 GB of disk space free. It prints a line such as `added 148 packages, and audited 149 packages in 4s`; the
 numbers can differ between machines. It then reports `4 moderate severity vulnerabilities`: they
 are in an old copy of `esbuild` inside `drizzle-kit`, the tool that writes database migrations
 while developing, and none is in what the program runs. Do not run the `npm audit fix --force` it

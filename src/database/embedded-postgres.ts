@@ -148,10 +148,13 @@ class EmbeddedServer {
     await this.outputRead;
   }
 
-  private async startedServer(): Promise<void | typeof OUT_OF_TIME> {
+  private async startedServer(): Promise<"ready" | typeof OUT_OF_TIME> {
     const server = await this.created();
     if (!this.isInitialised()) await server.initialise();
-    const ready = withinWait(server.start(), this.readyWithinMs());
+    const ready = withinWait(
+      server.start().then(() => "ready" as const),
+      this.readyWithinMs(),
+    );
     this.outputRead = whenOutputIsRead(server);
     return ready;
   }

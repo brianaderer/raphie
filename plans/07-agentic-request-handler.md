@@ -260,6 +260,14 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The invariant's check built, as proposed, in the commit that adds this entry: the
+  linter's `noRestrictedImports` rule in `biome.json` refuses, everywhere but
+  `src/model/providers/`, `openai` and the other packages that talk to a model service (the
+  Anthropic, Google, Mistral, Cohere and Ollama packages, and LangChain's chat models for them),
+  so `npm run check` fails at its first step. `tests/model/model-boundary.test.ts` proves the rule
+  bites: it lints probe files in a scratch copy with the project's settings, and fails if the rule
+  or its exception for the providers' folder is removed. The test is the proof of the lint rule,
+  not a second scan of the code.
 - 2026-12-23: Built, in the commit that adds this entry: `complete(request, listeners)` takes the
   event listener and a second one, told of the finished call (exactly what was sent, every
   attempt) before the completion answers or fails, so the database can store it whole

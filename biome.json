@@ -3,5 +3,47 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": { "includes": ["src/**", "tests/**/*.ts", "scripts/**", "*.json", "*.ts"] },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
-  "linter": { "enabled": true, "rules": { "recommended": true } }
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "recommended": true,
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": [
+                  "openai",
+                  "openai/**",
+                  "@anthropic-ai/**",
+                  "@google/genai",
+                  "@google/generative-ai",
+                  "@mistralai/**",
+                  "cohere-ai",
+                  "ollama",
+                  "@langchain/openai",
+                  "@langchain/anthropic",
+                  "@langchain/google-*",
+                  "@langchain/mistralai",
+                  "@langchain/cohere",
+                  "@langchain/ollama",
+                  "@langchain/groq",
+                  "@langchain/aws",
+                  "@langchain/community/chat_models/**"
+                ],
+                "message": "Every call to a language model goes through the request handler (plans/07-agentic-request-handler.md, Invariant). A package that talks to a model service may be imported only under src/model/providers/."
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/model/providers/**"],
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+    }
+  ]
 }

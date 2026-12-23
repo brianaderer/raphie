@@ -69,9 +69,15 @@ that failed, median time and slowest time. Nothing chooses a model by these figu
 cannot be read, such as one cut short when the program was stopped, is passed over. A tally that cannot
 be written says so once on standard error and does not stop the request.
 
+**The invariant.** Every call to a language model goes through the handler
+(`plans/07-agentic-request-handler.md`). The linter holds it: `biome.json` refuses an import of
+`openai`, or of any other package that talks to a model service, anywhere but
+`src/model/providers/`, tests included, so `npm run check` fails. `tests/model/model-boundary.test.ts`
+proves that rule bites.
+
 ## Uses
 
-- `openai`, only in `src/model/providers/openai.ts`.
+- `openai`, only in `src/model/providers/openai.ts`, held there by the linter.
 - [The requester](requester.md), [alerts](alerts.md), [events](events.md), and types from
   [configuration](config.md).
 

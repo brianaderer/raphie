@@ -344,6 +344,10 @@ interfaces, any one of them (the email writer, the checks, the helper client) co
 split out as a service of its own, if its load or its release schedule came to differ from the
 rest. A high-volume, distributed deployment would grow from this without starting again.
 
+The order is deliberate. One program is quick to change, test and release, which is what matters
+most while the product is still finding its shape. The boundaries between its modules keep the
+later move to microservices open, without paying the cost of running them now.
+
 ### Red team
 
 Not done in the time available. The first targets would be:

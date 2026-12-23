@@ -19,6 +19,11 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 05: the release branch is pushed to GitHub under its own name and its run watched before `main` moves; `main` is moved only on a green run, or when the pushed tree has no workflow. | 2026-12-23 |
+| — | Plate 05: the push chain gathers a branch only when the agent that worked on it has marked it ready with `.claude/hooks/mark-ready.sh`. | 2026-12-23 |
+| — | Plate 05: the refusal printed by the pre-push hook names the form of the push chain that reviews and records without pushing. | 2026-12-23 |
+| — | `AGENTS.md`, rule 12: a commit is recorded as reviewed by the push chain at the end of each round of its review, not only at the end of a finished chain. | 2026-12-23 |
+| — | Plate 05: in a second round the check against the brief is run again only when the fix commit changes something the checklist can depend on. | 2026-12-23 |
 | OPEN-24 | *(gap, not an owner call)* Plate 05: a branch whose worktree folder is gone is held, with the reason that git cannot read its worktree, and the other branches are still listed. Before 1c90ac4, `.claude/hooks/finished-branches.sh` offered such a branch as ready to push. | 2026-12-23 |
 | — | Plate 05: the push chain, typed by the owner, is one command from finished branches to a confirmed `main`: gather the finished branches, build and test, document and review once, push to `main`, watch the run on GitHub, confirm from a fresh clone. Typing it is the owner's word to push, for that run; started by an agent it reviews and records and never pushes. The existing skill is extended and no second one is made. | 2026-12-23 |
 | — | Plate 05: the agent that pushes watches the workflow's run on that commit and acts on a red mark. | 2026-12-23 |

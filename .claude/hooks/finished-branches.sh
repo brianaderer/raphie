@@ -77,10 +77,14 @@ reason_in_its_mark() {
   fi
 }
 
-# A marked branch that no worktree has checked out has nothing uncommitted to lose.
+# With no worktree on the branch, the mark alone decides. A worktree in the middle of a
+# rebase counts as having no branch checked out.
 reason_in_its_worktree() {
   local worktree changes
-  worktree=$(worktree_holding "$1")
+  if ! worktree=$(worktree_holding "$1"); then
+    echo "git cannot list the worktrees"
+    return
+  fi
   [ -n "$worktree" ] || return 0
   # Without its own .git, git would answer for whatever checkout encloses the folder.
   # The list is kept whole before it is judged: a reader that stops at the first line

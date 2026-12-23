@@ -611,7 +611,20 @@ mark_ready() { in_repo "$1" "$HOOKS/mark-ready.sh" "$2" >/dev/null; }
 
 finished_branches() { in_repo "$1" "$HOOKS/finished-branches.sh" "$(base_branch_of "$1")"; }
 
-line_for_branch() { finished_branches "$1" | awk -F'\t' -v branch="$2" '$2 == branch'; }
+# Tabs are shown as @, so that an expected line can be read.
+finished_branches_readable() { finished_branches "$1" | tr '\t' '@'; }
+
+line_for_branch() { finished_branches_readable "$1" | awk -F'@' -v branch="$2" '$2 == branch'; }
+
+# A folder to put first on the PATH: its git fails at one subcommand and is the real git otherwise.
+tools_where_git_fails_at() {
+  local failing_subcommand=$1 broken_tools
+  broken_tools=$(mktemp -d "$SCRATCH_ROOT/tools.XXXXXX")
+  printf '#!/bin/sh\ncase " $* " in *" %s "*) exit 128 ;; esac\nexec "%s" "$@"\n' \
+    "$failing_subcommand" "$(command -v git)" > "$broken_tools/git"
+  chmod +x "$broken_tools/git"
+  echo "$broken_tools"
+}
 
 test_mark_ready_records_the_tip_of_the_branch_it_is_given() {
   local repo
@@ -625,7 +638,7 @@ test_mark_ready_marks_the_current_branch_when_none_is_named() {
   repo=$(new_repo_with_a_base); worktree=$(add_branch_in_a_worktree "$repo" build/package)
   in_repo "$worktree" "$HOOKS/mark-ready.sh" >/dev/null
   expect_output "ready@build/package@1" "a branch marked from inside its own worktree is ready" \
-    eval "line_for_branch '$repo' build/package | tr '\t' '@'"
+    line_for_branch "$repo" build/package
 }
 
 test_mark_ready_reports_an_unknown_branch_as_an_error() {
@@ -638,14 +651,14 @@ test_finished_branches_calls_a_marked_clean_branch_ready() {
   local repo
   repo=$(new_repo_with_a_base); add_branch_marked_ready "$repo" build/package >/dev/null
   expect_output "ready@build/package@1" "a marked branch in a clean worktree is ready, with its count of new commits" \
-    eval "line_for_branch '$repo' build/package | tr '\t' '@'"
+    line_for_branch "$repo" build/package
 }
 
 test_finished_branches_holds_a_branch_no_agent_has_marked_ready() {
   local repo
   repo=$(new_repo_with_a_base); add_branch_in_a_worktree "$repo" build/package >/dev/null
   expect_stdout_holding "held@build/package@no agent has marked it ready" "a clean branch nobody marked is held" \
-    eval "line_for_branch '$repo' build/package | tr '\t' '@'"
+    line_for_branch "$repo" build/package
 }
 
 test_finished_branches_holds_a_branch_that_moved_after_it_was_marked() {
@@ -653,7 +666,7 @@ test_finished_branches_holds_a_branch_that_moved_after_it_was_marked() {
   repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
   commit_files "$worktree" "more work" src/later.py
   expect_stdout_holding "held@build/package@it has moved since it was marked ready" "a branch with a commit newer than its mark is held" \
-    eval "line_for_branch '$repo' build/package | tr '\t' '@'"
+    line_for_branch "$repo" build/package
 }
 
 test_finished_branches_offers_a_marked_branch_no_worktree_has_checked_out() {
@@ -663,7 +676,7 @@ test_finished_branches_offers_a_marked_branch_no_worktree_has_checked_out() {
   git -C "$repo" checkout -q -
   mark_ready "$repo" build/parked
   expect_output "ready@build/parked@1" "a marked branch needs no worktree to be ready" \
-    eval "line_for_branch '$repo' build/parked | tr '\t' '@'"
+    line_for_branch "$repo" build/parked
 }
 
 test_finished_branches_holds_a_branch_with_uncommitted_work() {
@@ -671,7 +684,7 @@ test_finished_branches_holds_a_branch_with_uncommitted_work() {
   repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
   echo "half done" > "$worktree/src/unfinished.py"
   expect_stdout_holding "held@build/package@uncommitted work" "a marked branch with uncommitted work is held" \
-    eval "line_for_branch '$repo' build/package | tr '\t' '@'"
+    line_for_branch "$repo" build/package
 }
 
 test_finished_branches_holds_a_branch_with_more_uncommitted_files_than_a_pipe_holds() {
@@ -679,7 +692,7 @@ test_finished_branches_holds_a_branch_with_more_uncommitted_files_than_a_pipe_ho
   repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
   for file_number in $(seq 1 "$files_beyond_one_pipe_buffer"); do : > "$worktree/src/unfinished-$file_number.py"; done
   expect_stdout_holding "held@build/package@uncommitted work" "a marked branch with two thousand uncommitted files is held" \
-    eval "line_for_branch '$repo' build/package | tr '\t' '@'"
+    line_for_branch "$repo" build/package
 }
 
 test_finished_branches_holds_a_branch_whose_worktree_folder_is_gone() {
@@ -687,7 +700,7 @@ test_finished_branches_holds_a_branch_whose_worktree_folder_is_gone() {
   repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
   rm -rf "$worktree"
   expect_stdout_holding "held@build/package@git cannot read its worktree" "a marked branch whose worktree folder was deleted is held" \
-    eval "line_for_branch '$repo' build/package | tr '\t' '@'"
+    line_for_branch "$repo" build/package
 }
 
 # The scratch worktrees sit inside this repository, in a folder it ignores. Without its own
@@ -697,7 +710,7 @@ test_finished_branches_holds_a_branch_whose_worktree_is_no_longer_a_checkout() {
   repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
   rm "$worktree/.git"; echo "half done" > "$worktree/src/unfinished.py"
   expect_stdout_holding "held@build/package@git cannot read its worktree" "a marked branch whose worktree lost its .git file is held" \
-    eval "line_for_branch '$repo' build/package | tr '\t' '@'"
+    line_for_branch "$repo" build/package
 }
 
 test_finished_branches_holds_a_branch_with_a_push_chain_open() {
@@ -705,7 +718,7 @@ test_finished_branches_holds_a_branch_with_a_push_chain_open() {
   repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
   in_repo "$worktree" "$HOOKS/chain-worktree.sh" create HEAD >/dev/null
   expect_stdout_holding "held@build/package@a push chain is open" "a marked branch with a push chain open on it is held" \
-    eval "line_for_branch '$repo' build/package | tr '\t' '@'"
+    line_for_branch "$repo" build/package
 }
 
 test_finished_branches_holds_a_branch_with_more_open_chains_than_a_pipe_holds() {
@@ -713,21 +726,21 @@ test_finished_branches_holds_a_branch_with_more_open_chains_than_a_pipe_holds() 
   repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
   for chain_number in $(seq 1 "$chains_beyond_one_pipe_buffer"); do mkdir -p "$worktree/.chain-worktrees/abandoned-chain-$chain_number"; done
   expect_stdout_holding "held@build/package@a push chain is open" "a marked branch with a thousand chain folders is held" \
-    eval "line_for_branch '$repo' build/package | tr '\t' '@'"
+    line_for_branch "$repo" build/package
 }
 
 test_finished_branches_never_offers_a_branch_named_local() {
   local repo
   repo=$(new_repo_with_a_base); add_branch_marked_ready "$repo" local/private-history >/dev/null
   expect_stdout_holding "held@local/private-history@its name starts with local/" "a marked, clean branch under local/ is held all the same" \
-    eval "line_for_branch '$repo' local/private-history | tr '\t' '@'"
+    line_for_branch "$repo" local/private-history
 }
 
 test_finished_branches_never_offers_a_release_branch_an_earlier_run_made() {
   local repo
   repo=$(new_repo_with_a_base); add_branch_marked_ready "$repo" release/2026-01-01-abc1234 >/dev/null
   expect_stdout_holding "held@release/2026-01-01-abc1234@it is a release branch" "a marked, clean release branch left by an earlier run is held" \
-    eval "line_for_branch '$repo' release/2026-01-01-abc1234 | tr '\t' '@'"
+    line_for_branch "$repo" release/2026-01-01-abc1234
 }
 
 test_finished_branches_names_a_branch_plainly_when_a_tag_shares_its_name() {
@@ -735,7 +748,7 @@ test_finished_branches_names_a_branch_plainly_when_a_tag_shares_its_name() {
   repo=$(new_repo_with_a_base); add_branch_marked_ready "$repo" shared-name >/dev/null
   git -C "$repo" tag shared-name "$(base_branch_of "$repo")"
   expect_output "ready@shared-name@1" "a tag of the same name does not change the branch's line" \
-    eval "finished_branches '$repo' 2>/dev/null | tr '\t' '@'"
+    finished_branches_readable "$repo"
 }
 
 test_finished_branches_reports_a_branch_it_cannot_count_as_an_error() {
@@ -746,14 +759,29 @@ test_finished_branches_reports_a_branch_it_cannot_count_as_an_error() {
 }
 
 test_finished_branches_reports_a_failed_listing_as_an_error() {
-  local repo broken_tools real_git
+  local repo broken_tools
   repo=$(new_repo_with_a_base); add_branch_marked_ready "$repo" build/package >/dev/null
-  real_git=$(command -v git)
-  broken_tools=$(mktemp -d "$SCRATCH_ROOT/tools.XXXXXX")
-  printf '#!/bin/sh\ncase " $* " in *" for-each-ref "*) exit 128 ;; esac\nexec "%s" "$@"\n' "$real_git" > "$broken_tools/git"
-  chmod +x "$broken_tools/git"
+  broken_tools=$(tools_where_git_fails_at for-each-ref)
   expect_exit 2 "a listing git cannot make is an error, not an empty list" \
     in_repo "$repo" env PATH="$broken_tools:$PATH" "$HOOKS/finished-branches.sh" "$(base_branch_of "$repo")"
+}
+
+test_finished_branches_holds_a_branch_when_git_cannot_list_the_worktrees() {
+  local repo worktree broken_tools
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
+  echo "half done" > "$worktree/src/unfinished.py"
+  broken_tools=$(tools_where_git_fails_at worktree)
+  expect_stdout_holding "held@build/package@git cannot list the worktrees" "a marked branch is held when its worktree cannot be looked up" \
+    eval "PATH='$broken_tools':\$PATH line_for_branch '$repo' build/package"
+}
+
+test_mark_ready_says_so_when_an_old_mark_is_in_the_way() {
+  local repo
+  repo=$(new_repo_with_a_base)
+  git -C "$repo" update-ref refs/chain/ready/topic HEAD
+  add_branch_in_a_worktree "$repo" topic/part >/dev/null
+  expect_exit 2 "a mark that cannot be written is an error with the script's own exit code" in_repo "$repo" "$HOOKS/mark-ready.sh" topic/part
+  expect_error_message "an old mark may be in the way" "and the message says what to look for" in_repo "$repo" "$HOOKS/mark-ready.sh" topic/part
 }
 
 test_finished_branches_leaves_out_the_base_and_a_branch_with_nothing_new() {

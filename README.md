@@ -201,6 +201,9 @@ code is built is described in `docs/architecture/README.md`.
 
 ## Primary objective
 
+This section states what the finished tool must do, taken from the brief. None of the email
+behaviour it describes is built yet; [Getting started](#getting-started) covers what runs today.
+
 Build a Node.js command-line tool that asks four questions, calls OpenAI's API, and prints an
 email that reads as if a person who understands the recipient's business wrote it.
 

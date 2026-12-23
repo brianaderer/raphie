@@ -3,7 +3,7 @@
 [← Index](00-index.md)
 
 Every question is written in full: its plate, what happens today with a real case, each option
-and its cost, and a recommendation (`AGENTS.md`, rules 1 and 5). The next ID is `OPEN-39`;
+and its cost, and a recommendation (`AGENTS.md`, rules 1 and 5). The next ID is `OPEN-42`;
 `OPEN-9` to `OPEN-29` are left for branches not yet merged.
 
 | ID | Question | Raised on |
@@ -16,6 +16,7 @@ and its cost, and a recommendation (`AGENTS.md`, rules 1 and 5). The next ID is 
 | OPEN-25 | Plate 11: what `test-model --resume <key>` does with a prompt. Today it still takes one, and asks for it when none is given, though the prompt is used only when no run has that key; then a new run starts under the key given. So `npm run cli -- test-model --resume 3f2c...` stops to ask for a prompt even when the run has finished and its saved answer is all that will be printed. **Option A: keep it.** One command both starts a run under a chosen key and resumes one. Its cost: the question is asked for nothing on every resume of a known run, and a mistyped key quietly starts a new run instead of saying no run has it. **Option B (recommended): with `--resume`, read no prompt; a key no run has is an error that says so.** Resuming then only ever resumes, and a mistyped key is caught. Its cost: starting a run under a key of one's own choosing would need a separate option, if it is ever wanted. | 2026-12-23 |
 | OPEN-26 | Plate 11 *(gap, not an owner call)*: when a checkpoint cannot be saved, the run should stop with an error naming the step (the plate's flow and its tests). Not built: such a failure ends the run with the database's own error, and the run is marked failed with it, but the error does not name the step. No test holds it yet. To build: catch the saver's failure in `src/agent/checkpointed-run.ts`, name the step from the last checkpoint that was saved, and test it against the real Postgres with a trigger that refuses writes to the `checkpoints` table. | 2026-12-23 |
 | OPEN-27 | Plates 09 and 11 *(gap, not an owner call)*: the program's own secrets are removed from every row the recorder writes, but not from the checkpointer's tables, which LangGraph writes itself. Seen on 2026-12-23 with a local server whose answer was `Your key is` and the test key: the key was in `checkpoint_blobs` and `checkpoint_writes` in clear, and in no other table. It needs the model to repeat the key, which the program sends only as a header and never in the prompt. Whoever can read the database would see it. To fix: give the Postgres saver a serializer that removes the program's secret values before it writes, and test it by reading every table, binary columns as text, after such an answer. | 2026-12-23 |
+| OPEN-41 | Plates 09 and 16 *(gap, not an owner call)*: nothing writes a row to the `emails` table. Plate 09 says the table holds one row per email the tool produced. Seen on 2026-12-23 in the three recorded end-to-end runs of the email command, each of which printed an email and exited 0: the run's row in `pipeline_runs` says it succeeded, and `emails` holds no row for it. No code under `src/` inserts into the table (searched `src/database/recorder.ts`, `src/agent/` and `src/cli/write-email.ts`). Whoever later reads the database for the emails the tool wrote finds none, and the end-to-end recordings pin an empty list. To fix: have the email graph's last step write the row through the recorder, with a test against the real Postgres; then record the three email cases again, since their stored run will then hold the row. | 2026-12-23 |
 
 ## Resolved
 
@@ -25,6 +26,9 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 |---|---|---|
 | — | Plate 15: smoke suite runs are kept in the repository, in a `performance` folder, each pinned to its commit, its date and its figures. | 2026-12-23 |
 | — | Plate 15: the smoke suite's cases that set the helper's answer, and a limit on a suite run's first pass, are left out for now and noted in `README.md` under "With more time". | 2026-12-23 |
+| — | Plate 16: the end-to-end module is a first version, the framework and the basic cases, and is expected to be improved on. | 2026-12-23 |
+| OPEN-39 | Plate 16: on every path of the end-to-end tests the program's own helper stand-in gives a fixed answer per case, and only the models are real. One case uses a helper that is always unavailable, since that is what every real user meets today. | 2026-12-23 |
+| OPEN-40 | Plates 07 and 16 *(gap, fixed)*: plate 07 now names the hot and record paths of the end-to-end tests as the one exception to a test never calling a live model, and says recording and replay are built by them. | 2026-12-23 |
 | — | Plates 10 and 12: a body that arrives with its own greeting or sign-off is a rejected draft, rejected by the guards where that is possible, and the model is asked again within the limit of drafts. | 2026-12-23 |
 | — | Plate 09: the `emails` table has no subject column; the email has no subject line, so it was never used. | 2026-12-23 |
 | — | Plate 15: each generated email is cut into its paragraphs and each paragraph is embedded on its own, and the brief's samples the same way, so scores are taken paragraph by paragraph as well as for the whole body. | 2026-12-23 |

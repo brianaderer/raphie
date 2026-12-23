@@ -348,9 +348,9 @@ in `docs/architecture/logger.md`.
 npm run check
 ```
 
-This runs everything a change must pass: the linter, the type check, the tests with coverage, and the
-build. It needs no network and no key. You should see a line such as
-`Test Files  61 passed (61)` with none failed, a coverage summary, and no error after the build. The linter also prints
+This runs everything a change must pass: the linter, the type check, the tests with coverage, the
+end-to-end tests from their recordings (below), and the build. It needs no network and no key. You should see a line such as
+`Test Files  67 passed (67)` with none failed, a coverage summary, then `Test Files  2 passed (2)` for the end-to-end tests, and no error after the build. The linter also prints
 `Found 1 info`, which is not a failure. The tests run the same whatever is in your `.env`.
 
 The tests run against a real Postgres. Before they start, one is brought up in a temporary folder
@@ -365,6 +365,39 @@ it, so the files can run side by side. It never touches the tool's own data in `
 | `npm run typecheck` | The type check once |
 | `npm run lint` | The linter once |
 | `npm run format` | Rewrites files to the project's style and fixes what the linter can |
+
+### End-to-end tests
+
+These run the program as a person runs it, as its own process, through the real graph, the real
+database and the real checkpointer. Only the model is either the real one or a recording of it.
+This is a first version: the framework and the basic cases, and it is expected to be improved on.
+The cases are the email command on the brief's two examples (the first direct with the helper's
+stand-in at high confidence, the second warm at low confidence), the first example again with the
+helper always unavailable, which is what every real user meets today, and the `test-model`
+command saying hello. A fuller version adds a case that resumes a run once the `resume` command
+exists, a check against the real helper, a case whose recording holds a rejected draft and its
+rewrite, and more cases than the basics. The plan is `plans/16-end-to-end-tests.md`.
+
+| Command | What it needs | What it does |
+|---|---|---|
+| `npm run test:e2e` | Nothing: no key, no network | Plays each case's recording, from `tests/e2e/recordings/`, to the program, and checks that it prints exactly what it printed when the case was recorded. This is the one CI runs. |
+| `npm run test:e2e:hot` | `OPENAI_API_KEY` in the environment, and the network | Runs each case against the real model and checks only what must hold whatever the model writes. It costs a model call per case. |
+| `npm run test:e2e:record` | The same as hot | A hot run that also writes each case's recording again, only when its checks hold. Add `-- -t "<case>"` for one case. Read the new file before you commit it. |
+
+The key is read from the environment, not from `.env`, so load it first in the same shell, for
+example `set -a && . ./.env && set +a && npm run test:e2e:hot`. Hot and record refuse to run when
+`CI` is set or the key is missing.
+
+The cold run should end with `Tests  4 passed (4)`. When the program sends something the recording
+does not hold, for example because a prompt's text changed, the case fails with a message that
+names the request, where it first differs from the recording, and the command to record it again:
+
+```
+The nearest recording, exchange 1 of tests/e2e/recordings/test-model-says-hello.json, first differs at body.instructions:
+  recorded: "Answer plainly and briefly."
+  sent:     "Answer plainly and kindly."
+  npm run test:e2e:record -- -t "test-model says hello"
+```
 
 `npm run dev` is meant to run both watchers in one terminal. At present it runs the tests once and
 then stops, so use the two watch commands above in two terminals.

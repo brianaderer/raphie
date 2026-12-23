@@ -31,8 +31,10 @@ talks to a model service) may be imported only under `src/model/providers/`, enf
 lint rule that fails `npm run check`; and a test fails if any file outside that folder
 imports one.
 
-**A test never calls a live model.** When a test needs what a real model said, that call is
-made once, on purpose, and recorded: the request as sent and the whole answer as it arrived,
+**A test never calls a live model**, with one exception: the hot and record paths of the
+end-to-end tests (`plans/16-end-to-end-tests.md`) call the real model on purpose, run by a person
+and refused in CI. No test that `npm test` or CI runs calls a live model. When a test needs what a
+real model said, that call is made once, on purpose, and recorded: the request as sent and the whole answer as it arrived,
 streamed events included. The test suite plays the recording back, so it runs offline, costs
 nothing and gives the same result every time. Two things follow:
 - the recordings can be made again, when a prompt or a model changes;
@@ -40,11 +42,15 @@ nothing and gives the same result every time. Two things follow:
   chosen number of times against a chosen set of models, to see how repeatable a model's
   answers are.
 
-How it is built *(proposed)*: recordings are files under `tests/recordings/`, one per call,
-keyed by the request; a provider that plays them stands where the OpenAI provider stands
-(the handler already takes its providers from outside); two commands, one to record again
-and one to replay against live models and print how the answers compare. A recording holds
-no secret: the same hiding the request log applies is applied before it is written.
+How it is built: the first of it is the end-to-end module of `plans/16-end-to-end-tests.md`.
+Recordings are files under `tests/e2e/recordings/`, one per case, holding every exchange of the
+case in order; a local server plays them at the provider's address setting, `OPENAI_BASE_URL`,
+so the real provider and handler run against them. Recording again is `npm run
+test:e2e:record`, and a recording that holds the value of a secret setting is not written.
+*(Proposed, not built: one command to replay recorded requests against live models a chosen
+number of times and print how the answers compare.)* This replaces the earlier proposal of
+files under `tests/recordings/`, one per call, played by a provider standing where the OpenAI
+provider stands.
 
 ## Flow
 
@@ -305,6 +311,10 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The text now names the hot and record paths of the end-to-end tests as the one
+  exception to a test never calling a live model, and says how recording and replay are built
+  by them (`plans/16-end-to-end-tests.md`), replacing the earlier proposal of a provider that
+  plays recordings. Built in the commit that adds this entry.
 - 2026-12-23: Built, in the commit that adds this entry: the embedding request
   (`plans/15-smoke-and-evals.md`, Rollout stage 1). The provider gains its embedding models as a
   list of their own, the embeddings operation and the reading of vectors; the handler gains

@@ -17,6 +17,10 @@ export enum EventName {
   AlertRaised = "alert raised",
   AlertNotDelivered = "alert not delivered",
   ListenerFailed = "event listener failed",
+  GuardsStreaming = "guards streaming",
+  GuardsChecking = "guards checking",
+  GuardsReject = "guards reject",
+  GuardsPass = "guards pass",
 }
 
 export enum AttemptOutcomeKind {
@@ -62,3 +66,31 @@ export type RequestEvent = OfOneRequest &
   );
 
 export type RequestEventListener = (event: RequestEvent) => void;
+
+/** One way a draft broke one of the brief's rules, as the guards report it (plans/12-guards.md). */
+export interface GuardsIssue {
+  /** The name of the condition that found it. */
+  condition: string;
+  /** The rule, in the brief's words. */
+  rule: string;
+  /** The part of the draft that broke the rule: the sentence or sentences, whole. */
+  excerpt: string;
+  /** What is wrong with that part, in one plain sentence. */
+  explanation: string;
+}
+
+interface OfOneDraft {
+  /** 1 for the first draft of a run, one more for each draft written after a rejection. */
+  draftNumber: number;
+}
+
+/** What the guards report about one draft, in order: streaming, checking, then reject or pass. */
+export type GuardsEvent = OfOneDraft &
+  (
+    | { name: EventName.GuardsStreaming }
+    | { name: EventName.GuardsChecking }
+    | { name: EventName.GuardsReject; issues: GuardsIssue[] }
+    | { name: EventName.GuardsPass }
+  );
+
+export type GuardsEventListener = (event: GuardsEvent) => void;

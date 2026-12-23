@@ -9,9 +9,10 @@ commit, where the person judging the work can see it.
 
 It is planned here before it is built.
 
-It is separate from the push chain of `AGENTS.md`, rule 12. The chain is a model reading the
-code before a push; this is a machine running the checks, with no model, on a clean computer
-that has never seen this laptop's files. Each catches what the other cannot.
+It is separate from the push chain of `AGENTS.md`, rule 12, which this plate also describes below.
+The chain is run by a model, which reads the code before a push; this is a machine running the
+checks, with no model, on a clean computer that has never seen this laptop's files. Each catches
+what the other cannot.
 
 ## Flow
 
@@ -155,7 +156,7 @@ Nothing.
 
 What changed in this plate or in the build of it, newest first.
 
-- 2026-12-23: The push chain extended to gather, build and test, push, watch and confirm; the section "From finished branches to a confirmed main" added. Built: `.claude/hooks/finished-branches.sh` with its tests in `tests/hooks/test_push_checks.sh`, and the rewritten `.claude/skills/push-chain/SKILL.md`.
+- 2026-12-23: The push chain extended to gather, build and test, push, watch and confirm; the section "From finished branches to a confirmed main" added. Built: `.claude/hooks/finished-branches.sh` with its tests in `tests/hooks/test_push_checks.sh`, and the rewritten `.claude/skills/push-chain/SKILL.md` (964c2db). The script's seven tests pass. The workflow on GitHub is not built yet, so there is no run to watch. One fault in the script is logged as OPEN-24.
 - 2026-12-23: Added that the agent which pushes watches the workflow's run and acts on a red mark (proposed).
 - 2026-12-23: From a consistency review: the local checks moved to git's own hook, the only gate left; `npm run check` and the workflow's steps made to agree with plate 04, build included; the workflow's place in the rollout made to agree with plate 04.
 - 2026-12-23: Local check before a push ruled in; the workflow gains the build step and runs the tests with `vitest`.

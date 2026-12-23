@@ -2,8 +2,9 @@
 # Offline tests for the scripts that hold a push back until its commits have been
 # through /push-chain: the checks in .claude/hooks/ that decide which commits need
 # the chain, the chain's worktree and landing step, the hook git runs before a
-# push (.githooks/pre-push), and the notice an agent session gets when that hook
-# is not turned on (.claude/hooks/push-gate-status.sh).
+# push (.githooks/pre-push), the notice an agent session gets when that hook is not
+# turned on (.claude/hooks/push-gate-status.sh), and the list of branches the chain
+# may gather (.claude/hooks/finished-branches.sh).
 # Every test builds its own throwaway git repositories, so one failure cannot
 # cause another. Every function named test_* is run.
 # Run: tests/hooks/test_push_checks.sh

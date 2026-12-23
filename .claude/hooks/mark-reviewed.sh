@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Record that the push chain has finished on a commit and everything before it.
-# Called once, by /push-chain, as its last step. Never run it by hand: it is what
-# lets a push through (AGENTS.md, rule 12).
+# Called by /push-chain when a round of its review ends, before anything is pushed.
+# Never run it by hand: it is what lets a push through (AGENTS.md, rule 12).
 # The record is a local ref, refs/chain/reviewed/<sha>, which git never pushes.
 set -euo pipefail
 sha=$(git rev-parse --verify --quiet "${1:-HEAD}^{commit}") || {

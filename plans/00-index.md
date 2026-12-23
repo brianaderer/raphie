@@ -10,4 +10,4 @@ start from [the template](TEMPLATE.md).
 | [02 — Command line (DRAFT)](02-command-line.md) | The program a person runs; for now two commands: one calls an endpoint and prints the response, one prints a log readably |
 | [03 — Request log (DRAFT)](03-request-log.md) | Durable log files with standard levels, holding every request, attempt and response |
 | [04 — Groundwork (DRAFT)](04-groundwork.md) | The project itself, built first: TypeScript on Node.js, how it is run, type-checked, tested and linted, and how the key is read |
-| [05 — Continuous integration (DRAFT)](05-continuous-integration.md) | The linter, the type check and the tests run on every push, with the result marked on the commit |
+| [05 — Continuous integration (DRAFT)](05-continuous-integration.md) | The linter, the type check and the tests run on every push, with the result marked on the commit; and the push chain, one command from finished branches to a confirmed `main` |

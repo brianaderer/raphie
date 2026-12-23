@@ -130,11 +130,11 @@ enforce them, are part of the repository:
 |---|---|
 | `AGENTS.md` | The rules every agent reads first, each with the reason it exists |
 | `plans/` | One plan per feature (a "plate"), an index, and the dated decision log |
-| `.claude/skills/` | Procedures an agent follows: finding a bug's cause, fixing it with proof, reviewing, documenting |
+| `.claude/skills/` | Procedures an agent follows: finding a bug's cause, fixing it with proof, reviewing, documenting, and taking finished branches to `main` |
 | `.claude/agents/` | Subagents with one narrow job each |
-| `.claude/hooks/`, `.githooks/` | Checks that run by themselves: on each reply to the owner, before each push, and, when an agent session starts, whether the check before a push is turned on |
+| `.claude/hooks/`, `.githooks/` | Checks that run by themselves: on each reply to the owner, before each push, and, when an agent session starts, whether the check before a push is turned on. Also the scripts the push chain uses |
 | `.claude/settings.json` | Tells Claude Code which of those checks to run, and when |
-| `tests/hooks/` | Tests for the checks that run before a push and on each reply |
+| `tests/hooks/` | Tests for the checks that run before a push and on each reply, and for the push chain's scripts |
 | `tests/skills/` | Tests for the script a new session uses to read what other sessions did |
 | `tests/run-all.sh` | Runs all of those tests with one command |
 | `docs/architecture/` | How the code is actually built, one document per module, starting at `docs/architecture/README.md` |
@@ -174,8 +174,19 @@ prints nothing and git pushes as usual.
 
 To see the refusal without sending anything, add `--dry-run` to the push. On a new branch git
 wants `git push -u origin <branch>`; a bare `git push` stops earlier, with git's own message about
-a missing upstream. Clearing a refusal means running the chain, which needs Claude Code installed
-and signed in. The one-push skip shown in the message is for the repository's owner only.
+a missing upstream. The one-push skip shown in the message is for the repository's owner only.
+
+Clearing a refusal means running the push chain, which needs Claude Code installed and signed in.
+How far it goes depends on how it is started:
+
+- **`/push-chain` typed by the owner goes all the way to GitHub.** It gathers the finished branches
+  into one release branch, builds and tests it, documents and reviews it, pushes it to `main`,
+  watches the run on GitHub and checks a fresh clone. No second `git push` is needed. It also
+  needs GitHub's `gh` tool, signed in, and the right to push to this repository. Do not type it
+  only to clear a refusal.
+- **`/push-chain <from>..<to>`**, for example `/push-chain origin/main..HEAD`, documents and reviews
+  those commits, records the result and pushes nothing. The same holds when an agent starts the
+  chain itself. Then push again.
 
 To run every test of these checks and scripts, from the root of the clone:
 
@@ -185,7 +196,7 @@ tests/run-all.sh
 
 It runs three test files, takes about half a minute, and needs no network. You should see:
 
-- one `ok` line for each check on what runs before a push, ending in `all tests passed`;
+- one `ok` line for each check on what runs before a push and on the push chain's scripts, ending in `all tests passed`;
 - then, for the check on each reply and again for the script that reads other sessions, a row of
   dots, a line starting `Ran` with the number of tests, and `OK`;
 - `every test suite passed` on the last line. If anything failed, the last line says how many test

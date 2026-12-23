@@ -3,11 +3,13 @@
 [← Index](00-index.md)
 
 Every question is written in full: its plate, what happens today with a real case, each option
-and its cost, and a recommendation (`AGENTS.md`, rules 1 and 5). The next ID is `OPEN-9`.
+and its cost, and a recommendation (`AGENTS.md`, rules 1 and 5). The next ID is `OPEN-25`;
+`OPEN-9` to `OPEN-23` are left for branches not yet merged.
 
 | ID | Question | Raised on |
 |---|---|---|
 | OPEN-1 | The helper endpoint: what to do about it failing on every request today. The brief says it answers 503 "a small percentage of the time". Measured 2026-12-23 at about 13:35 Eastern: 20 valid requests, all answered 503: 14 in under half a second and 6 in 5 to 15 seconds. Most bodies said the service's own model call failed, because the model it asks for was retired on 2026-11-30; a few said only "API service temporarily unavailable". So as it stands the tool would never receive hints, and the part of the brief that is judged hardest (tailoring from the hints, and treating low and high confidence differently) could not be shown working against the real endpoint. The owner is handling this with the challenge's author. Until it changes, the hint handling is tested against a local server answering in the brief's shape. | 2026-12-23 |
+| OPEN-24 | *(gap, not an owner call)* Plate 05: a branch whose worktree folder is gone is offered as ready to push. The plate says a branch is ready only when a worktree has it checked out with nothing uncommitted. `.claude/hooks/finished-branches.sh`, added in 964c2db, looks for uncommitted work by asking git inside the worktree's folder, and takes a failure of that question to mean there is none. A real case, reproduced 2026-12-23 in a throwaway repository: a branch with a half-finished file was held; its folder was then moved away without telling git, and the script printed the branch as `ready`, with git's error above it and exit 0. The owner would see a branch nobody is looking after gathered into a release and, if it passed the build and the review, pushed to `main`. One option is to hold such a branch with its own reason, "its worktree folder is missing", which costs a few lines and a test. The other is to stop the whole listing with an error, which is stricter but lets one stale folder block every push. Recommended: hold the branch and list the rest, because the other branches are unaffected. | 2026-12-23 |
 
 ## Resolved
 

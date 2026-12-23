@@ -302,69 +302,41 @@ Eastern on 2026-12-23.
 
 ### The prompt
 
-With more time I would keep refining the prompt. Where it stands is solid, but I have never
-written a really good prompt in a few hours, and a prompt goes on changing for as long as the
-project that uses it. So what I built is the machinery for refining it, and I ran that machinery
-a few times to show what it does:
+With more time I'd do more prompt refinement. I think where I've gotten to is solid, but I've
+never written a really good prompt in a few hours, and prompts keep evolving over the life of a
+project. So what I built is the infrastructure for refining one, and I iterated on it a few
+times to show what it can do. The prompt is split into named modules, every model call is
+recorded whole, and the brief's rules are checked in code on every draft. That means I can
+change one piece, see exactly what was sent, and know I didn't break a rule.
 
-- the prompt is assembled from named parts, each with one job, so one part can be changed and
-  compared without touching the rest;
-- every model call is recorded whole, what was sent and what came back, so any email can be
-  traced to the exact prompt that produced it;
-- the rules the brief sets for an email are checked by code on every draft, so a change to the
-  prompt cannot quietly break them;
-- a prompt is changed only after the whole prompt of a real call has been read, and that review
-  is written down beside the plan.
-
-It is built for steady, long-term improvement, not for one good afternoon.
-
-In a production setting I would use those named parts to run controlled comparisons: two
-versions of one part, sent to comparable recipients. The brief's emails have no subject line,
-so a subject line would be the first thing added and the first thing compared, then the body's
-parts. That needs a sending service and modules that record opens and replies against the run
-that wrote each email. The record kept per run is already keyed for that, so outcomes could be
-joined to prompts and the comparison would show which wording earns replies.
+In a fleshed-out environment I'd use that modularization to A/B test the emails. The brief's
+emails have no subject line, so I'd add one and test it first, then the body. I'd also write
+modules to track open and reply rates against the run that wrote each email. Then the existing
+machinery can dial in what works over time.
 
 ### Infrastructure
 
-What is here is a modular monolith: one program, with clear boundaries between its modules,
-running on one developer's machine. The database is started by the tool itself and is recorded
-as a stand-in. In a first real deployment I would:
+This is a dev-level build. It's a modular monolith: one program with clean boundaries between
+its modules, running on my machine with a database it starts itself. For a basic deploy I'd
+package it as one container image and run it as pods in a Kubernetes cluster, deployed with
+Argo CD. Secrets would come from AWS Secrets Manager or GitHub's secret store, and the built-in
+database would become a managed Postgres.
 
-- package the program as one container image and run it as pods in a Kubernetes cluster, with
-  more copies of the same image when volume calls for it;
-- deploy that image with Argo CD, so the cluster's state is whatever the repository says it is;
-- replace the built-in database with a managed Postgres;
-- keep secrets in AWS Secrets Manager or GitHub's secret store, delivered at deploy time, and
-  never in a file on a host.
-
-That is a small first step into cloud infrastructure. It is not a microservices deployment, and
-does not need to be one. Because the modules already talk to each other through narrow
-interfaces, any one of them (the email writer, the checks, the helper client) could later be
-split out as a service of its own, if its load or its release schedule came to differ from the
-rest. A high-volume, distributed deployment would grow from this without starting again.
-
-The order is deliberate. One program is quick to change, test and release, which is what matters
-most while the product is still finding its shape. The boundaries between its modules keep the
-later move to microservices open, without paying the cost of running them now.
+That isn't microservices, on purpose. One program is faster to change, test and ship while the
+product is still taking shape. The module boundaries mean any piece can be broken out into its
+own service later, when load or release pace calls for it. So we step into cloud infrastructure
+gently, and a high-volume distributed deploy stays open.
 
 ### Red team
 
-Not done in the time available. The first targets would be:
-
-- **The company description.** It is free text typed by a person and placed in the prompt, so
-  it is the obvious place to try to make the model ignore its instructions.
-- **The helper's answer.** It comes from a service the tool does not control and is also placed
-  in the prompt. A hostile or simply wrong answer should not be able to steer the email.
-- **The rules for an email's text.** Inputs chosen to push the model toward the banned forms,
-  to see how often the checks have to reject a draft and whether three drafts are enough.
-- **Inputs at the edges.** Very long or empty-looking descriptions, names with unusual
-  punctuation, other languages, a company outside the market Raphie sells to, and confidence
-  values on each side of the lines the tool draws.
-- **The logs and the record.** A search of both for anything that should not be there after a
-  hostile run: a key, or text the model was told to keep out.
-
-Each finding would become a test that fails first, like every other change here.
+I didn't get to this. First I'd go after the two places outside text reaches the prompt: the
+company description a person types, and the helper's answer. Both are places to try to talk the
+model out of its instructions. After that I'd feed it inputs built to push it toward the banned
+forms, and see how often the checks reject a draft. Edge cases come next: huge descriptions,
+odd punctuation in names, other languages, companies outside the market, and confidence values
+right at the lines. Last, I'd search the logs after a hostile run for anything that shouldn't
+be there, like a key. Every finding becomes a failing test first, same as any other change
+here.
 
 ## How agents work here
 

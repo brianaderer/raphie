@@ -86,6 +86,9 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The command line lists a run's checkpoints by its idempotency key and resumes
+  a run from a chosen checkpoint. When a run is done it shows the email, or lists the error,
+  and offers to write the email as a `.eml` file (`plans/13-email-file.md`).
 - 2026-12-23: The command line gets a third command, `test-model [prompt]`, which sends a prompt through the agentic request handler and prints the request's events and the model's text as they arrive.
 - 2026-12-23: A second command, `show-log [file]`, prints a log file in readable form through the log
   module's reader, today's file by default (OPEN-8). This replaces "one command".
@@ -95,6 +98,8 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Checkpoint listing, resume from a checkpoint, and the email's showing and
+  saving decided. Not built.
 What changed in this plate or in the build of it, newest first.
 
 - 2026-12-23: Built (`660890c`): `test-endpoint` refuses a URL that carries a name and password, and

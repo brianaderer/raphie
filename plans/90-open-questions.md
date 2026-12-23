@@ -19,6 +19,8 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 13: when a run is checkpointed as done, the command line shows the email or lists the error, and the person can have the email written as a `.eml` file into a git-ignored `emails/` folder. An email file module riding on the data layer reassembles the email as written from the database and writes it to disk. | 2026-12-23 |
+| — | Plates 11 and 02: resuming is from a checkpoint. The command line lists a run's checkpoints by its idempotency key and resumes from a chosen one. A checkpoint holds enough to rebuild the prompt and the call exactly and identically, so a resume asks for nothing. | 2026-12-23 |
 | OPEN-24 | *(gap, not an owner call)* Plate 05: a branch whose worktree folder is gone is held, with the reason that git cannot read its worktree, and the other branches are still listed. Before 1c90ac4, `.claude/hooks/finished-branches.sh` offered such a branch as ready to push. | 2026-12-23 |
 | — | Plate 05: the push chain, typed by the owner, is one command from finished branches to a confirmed `main`: gather the finished branches, build and test, document and review once, push to `main`, watch the run on GitHub, confirm from a fresh clone. Typing it is the owner's word to push, for that run; started by an agent it reviews and records and never pushes. The existing skill is extended and no second one is made. | 2026-12-23 |
 | — | Plate 05: the agent that pushes watches the workflow's run on that commit and acts on a red mark. | 2026-12-23 |

@@ -102,6 +102,9 @@ Written first, against a real Postgres:
 - `tests/cli/test-model.test.ts`: the key is printed; `--resume` with it prints the saved
   answer and the model's service receives no second request.
 
+- `tests/checkpointer/rebuild.test.ts`: from any checkpoint of a run, the prompt and the call
+  that followed it are rebuilt and equal, byte for byte, what was first sent; a run resumed
+  from that checkpoint sends that same call.
 - `tests/checkpointer/timeline.test.ts`: every checkpoint and every stored call and response
   of a run carries a UTC time to the millisecond; read back in order by the run's key, they
   give each step's duration, and the durations add up to the run's.
@@ -119,6 +122,10 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: Resuming is from a checkpoint. The command line lists a run's checkpoints by
+  its idempotency key, and a run is resumed from a chosen checkpoint. A checkpoint holds
+  enough to rebuild the prompt and the call that followed it exactly and identically, so a
+  resume asks the person for nothing.
 - 2026-12-23: Everything is recorded and keyed to the run's key: every call, every response,
   every checkpoint, whole. Every record carries its time as UTC to the millisecond, so an
   evaluation can rebuild turn times exactly and a run can be paused, resumed and evaluated at
@@ -129,6 +136,9 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Resuming from a chosen checkpoint decided; the commands are in
+  `plans/13-email-file.md` and `plans/02-command-line.md`. Not built: what exists resumes a
+  run by its key alone.
 - 2026-12-23: The complete record and the UTC millisecond time on every record written into
   the data model and the tests. Not built.
 - 2026-12-23: Plate written.

@@ -18,3 +18,4 @@ start from [the template](TEMPLATE.md).
 | [10 — Agent (DRAFT)](10-agent.md) | The model pipeline as a LangGraph graph; for now one hello-world step, which the command line's `test-model` runs |
 | [11 — Checkpointer (DRAFT)](11-checkpointer.md) | Each run saved after every step under its idempotency key, for resuming and for evals; where the guards hook in |
 | [12 — Guards (DRAFT, stub)](12-guards.md) | Checks between the pipeline's steps; only where they attach is recorded so far |
+| [13 — Email file (DRAFT)](13-email-file.md) | A finished run's email shown at the command line and written as a `.eml` file, reassembled from the database by the run's key |

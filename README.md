@@ -302,30 +302,25 @@ Eastern on 2026-12-23.
 
 ### The prompt
 
-With more time I'd do more prompt refinement. I think where I've gotten to is solid, but I've
-never written a really good prompt in a few hours, and prompts keep evolving over the life of a
-project. So what I built is the infrastructure for refining one, and I iterated on it a few
-times to show what it can do. The prompt is split into named modules, every model call is
-recorded whole, and the brief's rules are checked in code on every draft. That means I can
-change one piece, see exactly what was sent, and know I didn't break a rule.
+With more time I would do more prompt refinement. I think that where I have gotten to is solid,
+and I have tests to back it up - but I've never written a really good prompt in a few hours, and
+prompts continue to evolve over the lifecycle of a project. So what I have built is a durable
+refinement infrastructure which I have iterated a few times to show what it can do. It's
+designed to create a system to support long term, continual iterative improvement and
+stability.
 
-In a fleshed-out environment I'd use that modularization to A/B test the emails. The brief's
-emails have no subject line, so I'd add one and test it first, then the body. I'd also write
-modules to track open and reply rates against the run that wrote each email. Then the existing
-machinery can dial in what works over time.
+In a fleshed out environment I would leverage the prompt modularization I have written to A/B
+test bodies and subject lines (the brief's emails have no subject line yet, so I would add
+one), and write modules to track open and engagement rates, allowing us to further leverage the
+existing machinery to dial in our accuracy over time.
 
 ### Infrastructure
 
-This is a dev-level build. It's a modular monolith: one program with clean boundaries between
-its modules, running on my machine with a database it starts itself. For a basic deploy I'd
-package it as one container image and run it as pods in a Kubernetes cluster, deployed with
-Argo CD. Secrets would come from AWS Secrets Manager or GitHub's secret store, and the built-in
-database would become a managed Postgres.
-
-That isn't microservices, on purpose. One program is faster to change, test and ship while the
-product is still taking shape. The module boundaries mean any piece can be broken out into its
-own service later, when load or release pace calls for it. So we step into cloud infrastructure
-gently, and a high-volume distributed deploy stays open.
+This is a dev level stub, built as a modular monolith. In a basic deploy, I would hoist it to
+pods in a Kubernetes cluster as a single container image, using Argo CD to deploy, AWS or
+GitHub secrets management, etc. This sets us up for a high volume distributed deploy if
+necessary, and enables us to step into a cloud infrastructure gently. It also sets us up to
+break the modules into microservices later, but keeps iteration speed early.
 
 ### Red team
 

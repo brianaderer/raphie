@@ -121,6 +121,15 @@ export async function emailHistory(runKey: string, parts: EmailParts): Promise<C
   return historyOf(emailGraph(runKey, parts), runKey);
 }
 
+/** The inputs a run was started with, from its latest checkpoint; none when nothing is saved under the key. */
+export async function inputsSavedUnder(
+  runKey: string,
+  parts: EmailParts,
+): Promise<EmailInputs | undefined> {
+  const latest = (await emailHistory(runKey, parts)).at(-1);
+  return latest?.values.inputs as EmailInputs | undefined;
+}
+
 function emailGraph(runKey: string, parts: EmailParts) {
   const steps = { runKey, ...parts, guards: parts.guards ?? new Guards(EMAIL_CONDITIONS) };
   return new StateGraph(EmailGraphState)

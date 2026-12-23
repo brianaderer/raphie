@@ -23,6 +23,18 @@ export const INPUTS: EmailInputs = {
   tone: Tone.Direct,
 };
 
+/** The four inputs as the write-email command's options, so it runs without asking. */
+export const INPUT_OPTIONS = [
+  "--recipient",
+  INPUTS.recipientName,
+  "--company",
+  INPUTS.companyName,
+  "--description",
+  INPUTS.companyDescription,
+  "--tone",
+  INPUTS.tone,
+];
+
 export const HIGH_CONFIDENCE_HINTS = {
   vertical: "igaming",
   companyType: "operator",

@@ -183,6 +183,8 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | `HELPER_FIRST_BACKOFF_MS` | `500` | The first wait between attempts, which then doubles |
 | `HELPER_CONFIDENCE_HIGH` | `0.7` | A helper's answer at or above this confidence is given to the model as facts (see "How the tool handles confidence") |
 | `HELPER_CONFIDENCE_LOW` | `0.4` | At or above this, and below the line above, only the broad kind of company is given; below it, no hint is given. It may not be above `HELPER_CONFIDENCE_HIGH`. |
+| `HELPER_SLOW_ALERT_MS` | `5000` | An attempt on the helper that takes longer than this prints an alert |
+| `GUARDS_MAX_DRAFTS` | `3` | The most drafts of one email the model is asked for: the first, and a rewrite after each rejection. When the last is rejected, no email is output |
 | `LOG_DIRECTORY` | `logs` | The folder for the logs |
 | `LOG_LEVEL` | `debug` | The least level written: `trace`, `debug`, `info`, `warn`, `error` or `fatal` |
 | `OPENAI_ATTEMPT_TIMEOUT_MS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_TOTAL_BUDGET_MS`, `OPENAI_FIRST_BACKOFF_MS` | the matching `HELPER_` limit | The same four limits, for requests to OpenAI |

@@ -291,3 +291,33 @@ describe("the lines between the helper's three confidence treatments", () => {
     expect(read).toThrow(/HELPER_CONFIDENCE_LOW.*HELPER_CONFIDENCE_HIGH/);
   });
 });
+
+describe("the most drafts of one email", () => {
+  test("is 3 when nothing is set", () => {
+    expect(readSettings(NOTHING_SET).maxDrafts).toBe(3);
+  });
+
+  test("is set by GUARDS_MAX_DRAFTS", () => {
+    expect(readSettings({ GUARDS_MAX_DRAFTS: "2" }).maxDrafts).toBe(2);
+  });
+
+  test.each(["0", "-1", "two", "1.5"])("GUARDS_MAX_DRAFTS set to %j is refused, naming it", (value) => {
+    const read = () => readSettings({ GUARDS_MAX_DRAFTS: value });
+    expect(read).toThrow(InvalidSettingError);
+    expect(read).toThrow(/^GUARDS_MAX_DRAFTS/);
+  });
+});
+
+describe("the helper's slow limit", () => {
+  test("is 5000 ms when nothing is set", () => {
+    expect(readSettings(NOTHING_SET).helperSlowAlertMs).toBe(5_000);
+  });
+
+  test("is set by HELPER_SLOW_ALERT_MS", () => {
+    expect(readSettings({ HELPER_SLOW_ALERT_MS: "8000" }).helperSlowAlertMs).toBe(8_000);
+  });
+
+  test("a value that is not a whole number above zero is refused, naming the variable", () => {
+    expect(() => readSettings({ HELPER_SLOW_ALERT_MS: "soon" })).toThrow(/^HELPER_SLOW_ALERT_MS/);
+  });
+});

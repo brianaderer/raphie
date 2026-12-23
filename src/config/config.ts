@@ -71,6 +71,10 @@ export interface Settings {
   /** The go-to-market helper endpoint the tool calls. */
   helperUrl: string;
   helperConfidenceLines: ConfidenceLines;
+  /** A helper attempt that takes longer than this raises an alert (plans/08-alerts.md). */
+  helperSlowAlertMs: number;
+  /** The most drafts of one email the model is asked for, the first and its rewrites (plans/12-guards.md). */
+  maxDrafts: number;
 }
 
 export type Environment = Record<string, string | undefined>;
@@ -113,6 +117,13 @@ const DEFAULT_EMBEDDED_DATABASE: EmbeddedDatabaseSettings = {
 const DEFAULT_CONFIDENCE_LINES: ConfidenceLines = { high: 0.7, low: 0.4 };
 const CONFIDENCE_HIGH_VARIABLE = "HELPER_CONFIDENCE_HIGH";
 const CONFIDENCE_LOW_VARIABLE = "HELPER_CONFIDENCE_LOW";
+// Proposed: the same limit as a model request's; the brief says only that the helper can take
+// "several seconds", and it was measured answering in 5 to 15 (plans/01-requester.md).
+const DEFAULT_HELPER_SLOW_ALERT_MS = 5_000;
+const HELPER_SLOW_ALERT_VARIABLE = "HELPER_SLOW_ALERT_MS";
+// The first draft and two rewrites (plans/12-guards.md, OPEN-30).
+const DEFAULT_MAX_DRAFTS = 3;
+const MAX_DRAFTS_VARIABLE = "GUARDS_MAX_DRAFTS";
 const DECIMAL_NUMBER = /^\d+(\.\d+)?$/;
 const REAL_HELPER_URL =
   "https://code-challenge-basic-463015353641.us-central1.run.app/company-analysis";
@@ -165,6 +176,12 @@ export function readSettings(environment: Environment): Settings {
     database: readDatabaseSettings(environment),
     helperUrl: readUrl(environment, HELPER_URL_VARIABLE) ?? REAL_HELPER_URL,
     helperConfidenceLines: readConfidenceLines(environment),
+    helperSlowAlertMs: readWholeNumber(
+      environment,
+      HELPER_SLOW_ALERT_VARIABLE,
+      DEFAULT_HELPER_SLOW_ALERT_MS,
+    ),
+    maxDrafts: readWholeNumber(environment, MAX_DRAFTS_VARIABLE, DEFAULT_MAX_DRAFTS),
   };
 }
 

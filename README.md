@@ -300,6 +300,19 @@ Eastern on 2026-12-23.
 
 ## With more time
 
+### The helper endpoint
+
+The helper endpoint is failing. It returns 503 on every valid request, because the model it
+calls was retired on 2026-11-30. I reported it with my logs and root cause analysis
+(`docs/helper-endpoint-outage.md`), and was asked to continue and note it here. So the endpoint
+I built against is a reverse engineered stub. I worked out its behavior from the brief and from
+how the real one responds, and built a local stand-in that does the same: it calls a model for
+the hints, returns a 503 some of the time, and varies its response time. Its hints and its
+confidence are made up for testing. The tool still calls the real endpoint by default, and the
+stand-in answers when it is started with `--helper-stub modelled`. With more time, and a working
+endpoint, I would test against the real thing and tune the confidence handling to what it
+actually returns.
+
 ### The prompt
 
 With more time I would do more prompt refinement. I think that where I have gotten to is solid,

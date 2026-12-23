@@ -445,6 +445,19 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The closing paragraph refined after a review of the whole prompt, in the commit
+  that adds this entry *(wording proposed)*. `src/agent/prompts/email-form.md` now says the
+  closing is one sentence, a question asking whether the reader would be open to a short call,
+  which points back to what the email has said and names neither Raphie nor the company again;
+  `src/agent/prompts/tone-warm.md` now asks for the call "in a question that carries no
+  pressure", in place of "so it is as easy to decline as to accept", which the model had been
+  answering with a statement and a line letting the reader off. Cause, measured: the brief's
+  own two closings score 0.578 against each other, and a closing that named Raphie and the
+  company scored 0.476 against the first sample's where one that named neither scored 0.825.
+  Five live passes on each of the brief's two examples before and after: the median
+  similarity of the closing to the sample's went from 0.483 to 0.549 and from 0.532 to 0.632,
+  and the warm example's passes that ended on a question from 1 of 5 to 5 of 5
+  (`performance/`).
 - 2026-12-23: The salutation check moved from the graph into the guards, as the owner ruled that
   the guards should reject such a draft where they can: the condition
   `src/guards/conditions/no-salutation-in-body.ts`, run with the brief's six; the guards now hand

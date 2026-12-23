@@ -14,7 +14,7 @@ export interface CheckpointedGraph<State> {
   getStateHistory(config: RunnableConfig): AsyncIterable<Snapshot>;
 }
 
-interface Snapshot {
+export interface Snapshot {
   values: unknown;
   next: readonly string[];
   createdAt?: string;
@@ -52,56 +52,46 @@ export const THE_INPUT = "input";
 
 export interface CheckpointedRun {
   runKey: string;
+  /** The name of the graph, kept in the run's record so a resume opens the run with it. */
+  graph: string;
   /** What the run was asked, as the run's record keeps it. */
   request: unknown;
   /** The state a new run starts from. */
   firstState: Record<string, unknown>;
 }
 
+/** A new run, from its first state. A key a run already has raises RunKeyTakenError, and runs nothing. */
 export async function runCheckpointed<State>(
   graph: CheckpointedGraph<State>,
   run: CheckpointedRun,
   recorder: RunRecorder,
 ): Promise<State> {
-  const config = threadOf(run.runKey);
-  const saved = await graph.getState(config);
-  if (hasFinished(saved)) return saved.values as State;
-  await recorder.startRun(run.runKey, run.request);
-  try {
-    const input = hasStarted(saved) ? null : run.firstState;
-    const state = await graph.invoke(input, { ...config, durability: SAVED_BEFORE_THE_NEXT_STEP });
-    await recorder.finishRun(run.runKey);
-    return state;
-  } catch (error) {
-    await recorder.failRun(run.runKey, String(error));
-    throw error;
-  }
+  const { runKey, graph: graphName, request } = run;
+  await recorder.startRun({ runKey, graph: graphName, input: request });
+  return invokedAndRecorded(graph, { input: run.firstState, at: threadOf(runKey) }, recorder);
 }
 
-/**
- * Runs the graph again from one of the run's checkpoints, under the run's key, asking for
- * nothing: the checkpoint holds the state the steps after it need. The steps after it run again
- * and their checkpoints are added beside the ones already there, which are kept. A checkpoint
- * with nothing left to run answers with the state it holds and runs nothing.
- */
-export async function resumeCheckpointed<State>(
+/** Where an invocation begins: the input it is given, and the thread or checkpoint it runs from. */
+export interface Invocation {
+  /** A new run's first state; nothing for a run continued from a checkpoint. */
+  input: Record<string, unknown> | null;
+  at: RunnableConfig;
+}
+
+/** Invokes the graph, every step waiting for its checkpoint, and marks the run's row as it ends. */
+export async function invokedAndRecorded<State>(
   graph: CheckpointedGraph<State>,
-  from: RunCheckpoint,
+  invocation: Invocation,
   recorder: RunRecorder,
 ): Promise<State> {
-  const run = await recorder.runOf(from.runKey);
-  const saved = await savedSnapshotAt(graph, from);
-  if (hasFinished(saved)) return saved.values as State;
-  await recorder.startRun(from.runKey, run.input);
+  const runKey = String(invocation.at.configurable?.thread_id);
   try {
-    const state = await graph.invoke(null, {
-      ...checkpointOf(from),
-      durability: SAVED_BEFORE_THE_NEXT_STEP,
-    });
-    await recorder.finishRun(from.runKey);
+    const config = { ...invocation.at, durability: SAVED_BEFORE_THE_NEXT_STEP } as const;
+    const state = await graph.invoke(invocation.input, config);
+    await recorder.finishRun(runKey);
     return state;
   } catch (error) {
-    await recorder.failRun(from.runKey, String(error));
+    await recorder.failRun(runKey, String(error));
     throw error;
   }
 }
@@ -187,11 +177,11 @@ export class NothingLeftToRunError extends Error {
   }
 }
 
-function threadOf(runKey: string): RunnableConfig {
+export function threadOf(runKey: string): RunnableConfig {
   return { configurable: { thread_id: runKey } };
 }
 
-function checkpointOf(from: RunCheckpoint): RunnableConfig {
+export function checkpointOf(from: RunCheckpoint): RunnableConfig {
   return { configurable: { thread_id: from.runKey, checkpoint_id: from.checkpointId } };
 }
 
@@ -199,19 +189,11 @@ function idOf(config: RunnableConfig | undefined): string {
   return String(config?.configurable?.checkpoint_id ?? "");
 }
 
-async function savedSnapshotAt<State>(
-  graph: CheckpointedGraph<State>,
-  from: RunCheckpoint,
-): Promise<Snapshot> {
-  const saved = await graph.getState(checkpointOf(from));
-  if (!hasStarted(saved)) throw new CheckpointNotFoundError(from);
-  return saved;
-}
-
-function hasStarted(snapshot: Snapshot): boolean {
+/** Whether LangGraph saved anything at the config: it stamps every checkpoint it saves. */
+export function isSaved(snapshot: Snapshot): boolean {
   return snapshot.createdAt !== undefined;
 }
 
-function hasFinished(snapshot: Snapshot): boolean {
-  return hasStarted(snapshot) && snapshot.next.length === 0;
+export function hasFinished(snapshot: Snapshot): boolean {
+  return isSaved(snapshot) && snapshot.next.length === 0;
 }

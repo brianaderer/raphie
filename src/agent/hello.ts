@@ -2,6 +2,7 @@ import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import type { RunRecorder } from "../database/recorder.ts";
 import type { RequestEventListener } from "../events/events.ts";
+import type { ModelChoice } from "../model/chooser.ts";
 import type { DescribedCall, ModelRequestHandler } from "../model/handler.ts";
 import type { ModelRequest } from "../model/provider.ts";
 import { storeModelCall } from "./call-record.ts";
@@ -10,13 +11,13 @@ import {
   historyOf,
   lastStateOf,
   type RunCheckpoint,
-  resumeCheckpointed,
   runCheckpointed,
   savedChannelsAt,
   stepAheadOf,
 } from "./checkpointed-run.ts";
 import type { Checkpointer } from "./checkpointer.ts";
 import { HandlerChatModel } from "./handler-chat-model.ts";
+import { type RunToResume, resumeRun } from "./resume.ts";
 
 /**
  * The stub graph (plans/10-agent.md): one step that asks the model, through the request handler,
@@ -62,9 +63,13 @@ export interface HelloAnswer {
 
 /** The name the step's calls are stored under. */
 export const HELLO_STEP = "hello";
+/** The graph's name, as a run's record keeps it. */
+export const HELLO_GRAPH = "hello";
 
 const HelloStateShape = Annotation.Root({
   request: Annotation<HelloRun["request"]>(),
+  /** The model the run first used, chosen as it starts, so a resume asks the same one. */
+  model: Annotation<ModelChoice>(),
   answer: Annotation<HelloAnswer>(),
   verdicts: Annotation<Record<string, unknown>>({
     reducer: (earlier, added) => ({ ...earlier, ...added }),
@@ -75,22 +80,20 @@ const HelloStateShape = Annotation.Root({
 export type HelloState = typeof HelloStateShape.State;
 
 /**
- * Runs the graph under the run's key: a new run from the start; a run that stopped part-way from
- * its last checkpoint; a finished run not at all, answering with what it saved.
+ * A new run of the graph under its key, on the model the handler chooses as it starts. A key a
+ * run already has raises RunKeyTakenError; a run is continued only by a resume.
  */
 export async function runHello(run: HelloRun, parts: HelloParts): Promise<HelloAnswer> {
   const graph = helloGraph(run.runKey, parts);
-  const firstState = { request: run.request };
-  const state = await runCheckpointed(graph, { ...run, firstState }, parts.recorder);
+  const firstState = { request: run.request, model: parts.handler.chosenModel() };
+  const checkpointed = { ...run, graph: HELLO_GRAPH, firstState };
+  const state = await runCheckpointed(graph, checkpointed, parts.recorder);
   return state.answer;
 }
 
-/**
- * Runs the graph again from one of the run's checkpoints, asking for nothing: what the steps
- * after it need is in the checkpoint. A checkpoint after the last step answers with what it saved.
- */
-export async function resumeHello(from: RunCheckpoint, parts: HelloParts): Promise<HelloAnswer> {
-  const state = await resumeCheckpointed(helloGraph(from.runKey, parts), from, parts.recorder);
+/** A hello run continued through the one resume, `resumeRun` (src/agent/resume.ts). */
+export async function resumeHello(from: RunToResume, parts: HelloParts): Promise<HelloAnswer> {
+  const state = await resumeRun(helloGraph(from.runKey, parts), from, parts.recorder);
   return state.answer;
 }
 
@@ -104,20 +107,26 @@ export async function rebuiltHelloCall(
   from: RunCheckpoint,
   parts: Pick<HelloParts, "checkpointer" | "handler">,
 ): Promise<RebuiltCall> {
-  const request = { kind: HELLO_STEP, ...(await promptAt(from, parts.checkpointer)) };
-  return { request, ...parts.handler.callFor(request) };
+  const saved = await savedStateAt(from, parts.checkpointer);
+  const request = { kind: HELLO_STEP, ...saved.request };
+  return { request, ...parts.handler.keptTo(saved.model).callFor(request) };
 }
 
-/** The request the run was given: in the state from LangGraph's first step on, its input before. */
-async function promptAt(
+/**
+ * The request the run was given and the model it first used: in the state from LangGraph's
+ * first step on, in its input before.
+ */
+async function savedStateAt(
   from: RunCheckpoint,
   checkpointer: Checkpointer,
-): Promise<HelloRun["request"]> {
+): Promise<Pick<HelloState, "request" | "model">> {
   const saved = await savedChannelsAt(checkpointer, from);
+  const inTheState = saved as Partial<HelloState>;
   const asGiven = saved[START] as Partial<HelloState> | undefined;
-  const request = (saved.request as HelloRun["request"] | undefined) ?? asGiven?.request;
-  if (request === undefined) throw new NoSavedPromptError(from);
-  return request;
+  const request = inTheState.request ?? asGiven?.request;
+  const model = inTheState.model ?? asGiven?.model;
+  if (request === undefined || model === undefined) throw new NoSavedPromptError(from);
+  return { request, model };
 }
 
 /** The checkpoint holds no prompt, which only a checkpoint not written by this graph could be. */
@@ -153,7 +162,8 @@ export class NoSavedAnswerError extends Error {
   }
 }
 
-function helloGraph(runKey: string, parts: HelloParts) {
+/** The graph, compiled with the checkpointer, its step calling the model through the handler. */
+export function helloGraph(runKey: string, parts: HelloParts) {
   return compiledHello(modelStep(runKey, parts), parts);
 }
 
@@ -186,15 +196,16 @@ function compiledHello(
 }
 
 function modelStep(runKey: string, parts: HelloParts) {
-  const chatModel = new HandlerChatModel({
-    handler: parts.handler,
-    requestKind: HELLO_STEP,
-    listeners: {
-      onEvent: parts.onEvent,
-      onCallFinished: (call) => storeModelCall(parts.recorder, { runKey, step: HELLO_STEP }, call),
-    },
-  });
-  return async ({ request }: HelloState) => {
+  return async ({ request, model: firstUsed }: HelloState) => {
+    const chatModel = new HandlerChatModel({
+      handler: parts.handler.keptTo(firstUsed),
+      requestKind: HELLO_STEP,
+      listeners: {
+        onEvent: parts.onEvent,
+        onCallFinished: (call) =>
+          storeModelCall(parts.recorder, { runKey, step: HELLO_STEP }, call),
+      },
+    });
     const message = await chatModel.invoke([
       new SystemMessage(request.instructions),
       new HumanMessage(request.input),

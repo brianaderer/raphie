@@ -1,29 +1,55 @@
-import { resumeHello } from "../agent/hello.ts";
-import { type Command, parsedArguments, UsageError } from "./command.ts";
+import { EMAIL_GRAPH, resumeEmail } from "../agent/email-graph.ts";
+import { HELLO_GRAPH, resumeHello } from "../agent/hello.ts";
+import type { RunToResume } from "../agent/resume.ts";
+import { UnknownGraphError } from "../agent/saved-runs.ts";
+import type { Database } from "../database/database.ts";
+import { RunRecorder } from "../database/recorder.ts";
+import { type Command, type CommandContext, parsedArguments, UsageError } from "./command.ts";
+import { EmailRunPrinter } from "./email-run.ts";
 import { HelloRunPrinter } from "./hello-run.ts";
 
 /**
- * Resumes a run from one of its checkpoints (plans/11-checkpointer.md). It asks the person for
- * nothing: the checkpoint holds the prompt and everything the steps after it need, so the call
- * that followed it is sent again exactly as it was first sent.
+ * The one command that resumes a run (plans/11-checkpointer.md), whichever graph ran it: from
+ * the checkpoint named, or from the run's last. It asks the person for nothing: the checkpoint
+ * holds the prompt, the model the run first used and everything the steps after it need, so the
+ * call that followed it is sent again exactly as it was first sent. Every resume goes through
+ * `resumeRun` (src/agent/resume.ts); no other command resumes.
  */
 export const resume: Command = {
   name: "resume",
-  usage: "resume <run key> --from <checkpoint id>",
-  summary: "Run a recorded run again from one of its checkpoints (see list-checkpoints).",
+  usage: "resume <run key> [--from <checkpoint id>]",
+  summary:
+    "Continue a recorded run from its last checkpoint, or from the one named (see list-checkpoints).",
   async run(commandArguments, context) {
-    const from = checkpointGiven(commandArguments);
-    return new HelloRunPrinter(context).run(from.runKey, (parts) => resumeHello(from, parts));
+    const from = runToResumeGiven(commandArguments);
+    return context.withDatabase(async (database) => {
+      const { graph } = await new RunRecorder(database, []).runOf(from.runKey);
+      const resumeWithItsGraph = RESUME_OF_EACH_GRAPH[graph];
+      if (resumeWithItsGraph === undefined) throw new UnknownGraphError({ ...from, graph });
+      return resumeWithItsGraph(context, database, from);
+    });
   },
 };
 
-function checkpointGiven(commandArguments: string[]) {
+type GraphResume = (
+  context: CommandContext,
+  database: Database,
+  from: RunToResume,
+) => Promise<number>;
+
+const RESUME_OF_EACH_GRAPH: Record<string, GraphResume> = {
+  [HELLO_GRAPH]: (context, database, from) =>
+    new HelloRunPrinter(context).runIn(database, from.runKey, (parts) => resumeHello(from, parts)),
+  [EMAIL_GRAPH]: (context, database, from) =>
+    new EmailRunPrinter(context).runIn(database, from.runKey, (parts) => resumeEmail(from, parts)),
+};
+
+function runToResumeGiven(commandArguments: string[]): RunToResume {
   const { values, positionals } = parsedArguments(commandArguments, {
     from: { type: "string" },
   });
   const [runKey, ...more] = positionals;
   if (runKey === undefined || more.length > 0)
     throw new UsageError(`Write one run key: ${resume.usage}`);
-  if (values.from === undefined) throw new UsageError(`Say which checkpoint: ${resume.usage}`);
-  return { runKey, checkpointId: values.from };
+  return values.from === undefined ? { runKey } : { runKey, checkpointId: values.from };
 }

@@ -172,6 +172,7 @@ describe("show-email <run key>", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("has not finished");
     expect(result.stderr).toContain(`list-checkpoints ${runKey}`);
+    expect(result.stderr).toContain(`resume ${runKey}\n`);
     expect(result.stderr).toContain(`resume ${runKey} --from`);
   });
 

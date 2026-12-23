@@ -14,6 +14,8 @@ export type PromptState = "unfinished" | "succeeded" | "failed";
 /** One prompt the tool was given, under the key of the run that took it. */
 export interface RecordedPrompt {
   runKey: string;
+  /** The name of the graph that ran it. */
+  graph: string;
   /** When the run started: UTC, to the millisecond. */
   askedAt: Date;
   state: PromptState;
@@ -98,6 +100,7 @@ async function lastEmailOf(database: Database, runKey: string): Promise<WrittenE
 function promptOf(run: typeof pipelineRuns.$inferSelect): RecordedPrompt {
   return {
     runKey: run.runKey,
+    graph: run.graph,
     askedAt: run.startedAt,
     state: STATE_OF_STATUS[run.status],
     input: run.input,

@@ -39,12 +39,12 @@ afterEach(async () => {
   await database.close();
 });
 
-async function runStartedAt(startedAt: string, input: unknown = PROMPT): Promise<string> {
+async function runStartedAt(startedAt: string, graph = "hello"): Promise<string> {
   const runKey = randomUUID();
   await runQuery(
     url,
-    "insert into pipeline_runs (run_key, status, input, started_at) values ($1, 'started', $2, $3)",
-    [runKey, JSON.stringify(input), startedAt],
+    "insert into pipeline_runs (run_key, graph, status, input, started_at) values ($1, $2, 'started', $3, $4)",
+    [runKey, graph, JSON.stringify(PROMPT), startedAt],
   );
   return runKey;
 }
@@ -79,11 +79,17 @@ describe("the recorded prompts", () => {
     expect(keys).toEqual([newest, between, oldest]);
   });
 
-  test("each carry what the run was asked, when, to the millisecond, and its state", async () => {
-    const runKey = await runStartedAt("2026-12-23T10:00:00.007Z");
+  test("each carry what the run was asked, the graph that ran it, when, to the millisecond, and its state", async () => {
+    const runKey = await runStartedAt("2026-12-23T10:00:00.007Z", "email");
     await recorder.failRun(runKey, "the model was unavailable");
     expect(await recordedPrompts(database)).toEqual([
-      { runKey, askedAt: new Date("2026-12-23T10:00:00.007Z"), state: "failed", input: PROMPT },
+      {
+        runKey,
+        graph: "email",
+        askedAt: new Date("2026-12-23T10:00:00.007Z"),
+        state: "failed",
+        input: PROMPT,
+      },
     ]);
   });
 

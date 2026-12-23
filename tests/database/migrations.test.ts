@@ -77,6 +77,16 @@ describe("the migrations", () => {
     ]);
   });
 
+  test("give each run the name of the graph that runs it, the hello graph's for the runs before", async () => {
+    await applyMigrations(database);
+    const [graph] = await runQuery(
+      url,
+      `select is_nullable, column_default from information_schema.columns
+       where table_name = 'pipeline_runs' and column_name = 'graph'`,
+    );
+    expect(graph).toEqual({ is_nullable: "NO", column_default: "'hello'::text" });
+  });
+
   test("applied twice, change nothing the second time", async () => {
     await applyMigrations(database);
     const appliedOnce = await appliedMigrations();

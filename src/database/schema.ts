@@ -26,6 +26,11 @@ const momentInUtc = (name: string) => timestamp(name, { withTimezone: true, prec
 /** One row per run of the model pipeline, keyed by the run's idempotency key. */
 export const pipelineRuns = pgTable("pipeline_runs", {
   runKey: text("run_key").primaryKey(),
+  /**
+   * The name of the graph that runs it, so a resume and a reader open the run with its own
+   * graph. Every run recorded before this column was the hello graph's: no command ran another.
+   */
+  graph: text("graph").notNull().default("hello"),
   status: runStatus("status").notNull(),
   input: jsonb("input").notNull(),
   /** When the run started, and when it last ended: UTC, to the millisecond, from the program's clock. */

@@ -1,5 +1,5 @@
 import { savedCheckpointsIn } from "../agent/checkpointer.ts";
-import { helloAnswerOf, helloStoppedAt } from "../agent/hello.ts";
+import { savedRun } from "../agent/saved-runs.ts";
 import type { Database } from "../database/database.ts";
 import {
   type RecordedPrompt,
@@ -15,8 +15,9 @@ import { type Command, EXIT_FAILED, EXIT_OK, parsedArguments, UsageError } from 
  * The email viewer (plans/13-email-viewer.md): the recorded prompts, newest first, and what the
  * chosen one produced. It only reads: it calls no model, writes no file and changes no row.
  *
- * No command writes an email yet, so the runs there are come from test-model's hello graph.
- * For a run that succeeded and wrote no email, the answer its graph saved is shown instead.
+ * No graph writes a row to the emails table yet. For a run that succeeded and wrote none, what
+ * its graph saved is shown instead, read with that graph: the hello graph's answer, or the email
+ * graph's email.
  */
 
 const NOTHING_RECORDED = "Nothing has been recorded yet: no prompt has been given to the tool.";
@@ -112,7 +113,7 @@ function printEmail(email: WrittenEmail): number {
 }
 
 async function printSavedAnswer(result: RunResult, database: Database): Promise<number> {
-  const answer = await helloAnswerOf(result.prompt.runKey, readingOf(database));
+  const answer = await savedRunOf(result.prompt, database).result();
   console.log(`Prompt: ${promptTextOf(result.prompt.input)}`);
   process.stdout.write(`\n${answer}`);
   return EXIT_OK;
@@ -124,7 +125,7 @@ async function printFailure(
   database: Database,
 ): Promise<number> {
   const { runKey } = result.prompt;
-  const step = await helloStoppedAt(runKey, readingOf(database));
+  const step = await savedRunOf(result.prompt, database).stoppedAt();
   console.log(`Prompt: ${promptTextOf(result.prompt.input)}`);
   console.error(`The run ${runKey} failed at the step ${step}: ${failure}`);
   return EXIT_FAILED;
@@ -133,13 +134,14 @@ async function printFailure(
 function printUnfinished(runKey: string): number {
   console.error(
     `The run ${runKey} has not finished. List its checkpoints with: npm run cli -- list-checkpoints ${runKey}\n` +
-      `and resume it from one with: npm run cli -- resume ${runKey} --from <checkpoint id>`,
+      `and resume it from its last checkpoint with: npm run cli -- resume ${runKey}\n` +
+      `or from one of them with: npm run cli -- resume ${runKey} --from <checkpoint id>`,
   );
   return EXIT_FAILED;
 }
 
-function readingOf(database: Database) {
-  return { checkpointer: savedCheckpointsIn(database) };
+function savedRunOf(prompt: RecordedPrompt, database: Database) {
+  return savedRun(prompt, savedCheckpointsIn(database));
 }
 
 function listedPromptOf(prompt: RecordedPrompt): string {

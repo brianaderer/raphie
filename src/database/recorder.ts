@@ -14,6 +14,7 @@ import { apiResponses, pipelineRuns } from "./schema.ts";
 
 export interface RunRecord {
   runKey: string;
+  graph: string;
   status: "started" | "succeeded" | "failed";
   input: unknown;
   startedAt: Date;
@@ -42,6 +43,21 @@ export interface StoredResponse {
   answeredAt: Date;
 }
 
+/** A new run, as it is first recorded: its key, the graph that runs it, and what it was asked. */
+export interface RunStart {
+  runKey: string;
+  graph: string;
+  input: unknown;
+}
+
+/** A new run was given a key that a run already has; a run is continued only by a resume. */
+export class RunKeyTakenError extends Error {
+  constructor(runKey: string) {
+    super(`A pipeline run is already recorded under the key ${runKey}.`);
+    this.name = "RunKeyTakenError";
+  }
+}
+
 export class RunNotFoundError extends Error {
   constructor(runKey: string) {
     super(`No pipeline run is recorded under the key ${runKey}.`);
@@ -60,6 +76,7 @@ export class UnknownRunError extends Error {
 }
 
 const FOREIGN_KEY_VIOLATION = "23503";
+const UNIQUE_VIOLATION = "23505";
 
 /**
  * Nothing is stored with a secret in it, by the same two guards as the log: a field named as a
@@ -72,20 +89,28 @@ export class RunRecorder {
     private readonly secretValues: readonly string[],
   ) {}
 
-  /** A new run is recorded as started. A run already recorded is started again, for a resume. */
-  async startRun(runKey: string, input: unknown): Promise<void> {
-    await this.database.orm
-      .insert(pipelineRuns)
-      .values({
+  /** A new run is recorded as started. A key a run already has raises RunKeyTakenError. */
+  async startRun({ runKey, graph, input }: RunStart): Promise<void> {
+    try {
+      await this.database.orm.insert(pipelineRuns).values({
         runKey,
+        graph,
         status: "started",
         input: this.withoutSecrets(input),
         startedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: pipelineRuns.runKey,
-        set: { status: "started", finishedAt: null, failure: null },
       });
+    } catch (error) {
+      if (codeOf(error) === UNIQUE_VIOLATION) throw new RunKeyTakenError(runKey);
+      throw error;
+    }
+  }
+
+  /** A run being resumed is marked started again; what it was asked and when it began are kept. */
+  async restartRun(runKey: string): Promise<void> {
+    await this.database.orm
+      .update(pipelineRuns)
+      .set({ status: "started", finishedAt: null, failure: null })
+      .where(eq(pipelineRuns.runKey, runKey));
   }
 
   async finishRun(runKey: string): Promise<void> {

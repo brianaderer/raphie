@@ -1,0 +1,1 @@
+ALTER TABLE "pipeline_runs" ADD COLUMN "graph" text DEFAULT 'hello' NOT NULL;

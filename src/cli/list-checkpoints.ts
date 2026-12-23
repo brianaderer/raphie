@@ -1,13 +1,13 @@
 import type { Checkpointed } from "../agent/checkpointed-run.ts";
 import { savedCheckpointsIn } from "../agent/checkpointer.ts";
-import { helloHistory } from "../agent/hello.ts";
+import { savedRun } from "../agent/saved-runs.ts";
 import { RunRecorder } from "../database/recorder.ts";
 import { type Command, EXIT_OK, parsedArguments, UsageError } from "./command.ts";
 
 /**
  * A run's checkpoints, by its key, oldest first (plans/11-checkpointer.md): each one's id, the
- * step whose result it holds, and when it was made, in UTC to the millisecond. A run is resumed
- * from one with `resume`. It only reads.
+ * step whose result it holds, and when it was made, in UTC to the millisecond, read with the
+ * graph that ran it. A run is resumed from one with `resume`. It only reads.
  */
 export const listCheckpoints: Command = {
   name: "list-checkpoints",
@@ -16,8 +16,8 @@ export const listCheckpoints: Command = {
   async run(commandArguments, context) {
     const runKey = runKeyGiven(commandArguments);
     const checkpoints = await context.withDatabase(async (database) => {
-      await new RunRecorder(database, []).runOf(runKey);
-      return helloHistory(runKey, { checkpointer: savedCheckpointsIn(database) });
+      const run = await new RunRecorder(database, []).runOf(runKey);
+      return savedRun(run, savedCheckpointsIn(database)).history();
     });
     console.log(`Run: ${runKey}`);
     for (const checkpoint of checkpoints) console.log(lineOf(checkpoint, widestStep(checkpoints)));

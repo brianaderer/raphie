@@ -1,14 +1,26 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { checkpointerFor } from "../../src/agent/checkpointer.ts";
+import { writeEmail } from "../../src/agent/email-graph.ts";
+import { Database } from "../../src/database/database.ts";
+import { applyMigrations } from "../../src/database/migrations.ts";
 import { createTestDatabase, runQuery } from "../support/database.ts";
-import { LocalServer, replyWithEvents } from "../support/local-server.ts";
+import {
+  HIGH_CONFIDENCE_HINTS,
+  modelWriting,
+  newRun,
+  PASSING_BODY,
+  partsAgainst,
+} from "../support/email-graph.ts";
+import { LocalServer, replyWith, replyWithEvents } from "../support/local-server.ts";
 import { eventsOfAnAnswer } from "../support/openai-stream.ts";
 import { type CliResult, runCli } from "../support/run-cli.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
 
 /**
  * Listing a run's checkpoints by its key, and resuming it from one (plans/11-checkpointer.md),
- * run as a person runs them, against a local stand-in for the model.
+ * run as a person runs them, against local stand-ins for the model and the helper. The one
+ * `resume` command resumes a run of either graph.
  */
 
 const KEY = "test-key-that-must-not-be-shown";
@@ -19,15 +31,18 @@ const CHECKPOINT_LINE =
 let databaseUrl: string;
 let logFolder: string;
 let model: LocalServer;
+let helper: LocalServer;
 
 beforeEach(async () => {
   databaseUrl = await createTestDatabase();
   logFolder = createScratchFolder("resume");
   model = await LocalServer.answering(HELLO);
+  helper = await LocalServer.answering(replyWith(200, HIGH_CONFIDENCE_HINTS));
 });
 
 afterEach(async () => {
   await model.close();
+  await helper.close();
   removeScratchFolder(logFolder);
 });
 
@@ -38,6 +53,7 @@ function cli(commandLine: string[], typedInput = ""): Promise<CliResult> {
     OPENAI_BASE_URL: model.url,
     OPENAI_FIRST_BACKOFF_MS: "5",
     DATABASE_URL: databaseUrl,
+    HELPER_URL: helper.url,
   };
   return runCli(commandLine, { environment, typedInput });
 }
@@ -96,7 +112,25 @@ describe("list-checkpoints <run key>", () => {
   });
 });
 
-describe("resume <run key> --from <checkpoint id>", () => {
+/**
+ * An email run, started in this process as no command starts one yet, against the stand-ins the
+ * command line then resumes against.
+ */
+async function aFinishedEmailRun(emailModel: LocalServer): Promise<string> {
+  const database = await Database.connect(databaseUrl);
+  try {
+    await applyMigrations(database);
+    const checkpointer = await checkpointerFor(database);
+    const rig = { database, checkpointer, logFolder, model: emailModel, helper };
+    const run = newRun();
+    await writeEmail(run, partsAgainst(rig).parts);
+    return run.runKey;
+  } finally {
+    await database.close();
+  }
+}
+
+describe("resume <run key> [--from <checkpoint id>]", () => {
   test("from an early checkpoint, sends the identical call again and prints the answer", async () => {
     const runKey = await aFinishedRun();
     const [input] = checkpointsListed(await cli(["list-checkpoints", runKey]));
@@ -141,6 +175,32 @@ describe("resume <run key> --from <checkpoint id>", () => {
     expect(model.received).toHaveLength(1);
   });
 
+  test("of a key no run has, with no checkpoint named, exits 2 naming it and creates no run", async () => {
+    await aFinishedRun();
+    const unknown = randomUUID();
+    const result = await cli(["resume", unknown]);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain(unknown);
+    const runs = await runQuery(databaseUrl, "select 1 from pipeline_runs where run_key = $1", [
+      unknown,
+    ]);
+    expect(runs).toHaveLength(0);
+  });
+
+  test("of a key no run has, prints no run line, no log path and no tally before the error", async () => {
+    await aFinishedRun();
+    for (const named of [[], ["--from", randomUUID()]]) {
+      const result = await cli(["resume", randomUUID(), ...named]);
+      expect(result.stdout).toBe("");
+    }
+  });
+
+  test("from a checkpoint id the run does not have, prints nothing before the error", async () => {
+    const runKey = await aFinishedRun();
+    const result = await cli(["resume", runKey, "--from", randomUUID()]);
+    expect(result.stdout).toBe("");
+  });
+
   test("from a checkpoint id the run does not have, exits 2 naming it and sends nothing", async () => {
     const runKey = await aFinishedRun();
     const unknown = randomUUID();
@@ -150,11 +210,84 @@ describe("resume <run key> --from <checkpoint id>", () => {
     expect(model.received).toHaveLength(1);
   });
 
-  test("without --from, exits 2 and sends nothing", async () => {
+  test("without --from, continues from the run's last checkpoint: a finished run prints its saved answer and sends nothing", async () => {
     const runKey = await aFinishedRun();
     const result = await cli(["resume", runKey]);
-    expect(result.exitCode).toBe(2);
-    expect(result.stderr).toContain("--from");
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(`Run: ${runKey}`);
+    expect(result.stdout).toContain("Hello Jane.");
     expect(model.received).toHaveLength(1);
+  });
+
+  test("with --from and no checkpoint id, exits 2 and sends nothing", async () => {
+    const runKey = await aFinishedRun();
+    const result = await cli(["resume", runKey, "--from"]);
+    expect(result.exitCode).toBe(2);
+    expect(model.received).toHaveLength(1);
+  });
+});
+
+describe("an email run, through the same commands", () => {
+  let emailModel: LocalServer;
+
+  beforeEach(async () => {
+    emailModel = await LocalServer.answering(modelWriting(PASSING_BODY));
+  });
+
+  afterEach(async () => {
+    await emailModel.close();
+  });
+
+  function emailCli(commandLine: string[]): Promise<CliResult> {
+    const environment = {
+      LOG_DIRECTORY: logFolder,
+      OPENAI_API_KEY: KEY,
+      OPENAI_BASE_URL: emailModel.url,
+      OPENAI_FIRST_BACKOFF_MS: "5",
+      DATABASE_URL: databaseUrl,
+      HELPER_URL: helper.url,
+    };
+    return runCli(commandLine, { environment });
+  }
+
+  test("list-checkpoints lists the email graph's steps", async () => {
+    const runKey = await aFinishedEmailRun(emailModel);
+    const result = await emailCli(["list-checkpoints", runKey]);
+    expect(result.exitCode).toBe(0);
+    expect(checkpointsListed(result).map((checkpoint) => checkpoint.step)).toEqual([
+      "input",
+      "__start__",
+      "hints",
+      "prompt",
+      "write",
+      "guards",
+    ]);
+  });
+
+  test("resumed with no checkpoint named, prints its saved email and calls neither the model nor the helper", async () => {
+    const runKey = await aFinishedEmailRun(emailModel);
+    const result = await emailCli(["resume", runKey]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(`Run: ${runKey}`);
+    expect(result.stdout).toContain(PASSING_BODY);
+    expect(emailModel.received).toHaveLength(1);
+    expect(helper.received).toHaveLength(1);
+  });
+
+  test("resumed from its first checkpoint, sends the model the identical call again", async () => {
+    const runKey = await aFinishedEmailRun(emailModel);
+    const [first] = checkpointsListed(await emailCli(["list-checkpoints", runKey]));
+    const result = await emailCli(["resume", runKey, "--from", first?.id ?? ""]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(PASSING_BODY);
+    expect(emailModel.received).toHaveLength(2);
+    expect(emailModel.received[1]?.body).toBe(emailModel.received[0]?.body);
+  });
+
+  test("show-email shows the email the run saved", async () => {
+    const runKey = await aFinishedEmailRun(emailModel);
+    const result = await emailCli(["show-email", runKey]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(PASSING_BODY);
   });
 });

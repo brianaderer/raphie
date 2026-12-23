@@ -616,6 +616,9 @@ finished_branches_readable() { finished_branches "$1" | tr '\t' '@'; }
 
 line_for_branch() { finished_branches_readable "$1" | awk -F'@' -v branch="$2" '$2 == branch'; }
 
+# Runs a command, a shell function included, with <folder> first on the PATH.
+with_tools_first() { (PATH="$1:$PATH"; shift; "$@"); }
+
 # A folder to put first on the PATH: its git fails at one subcommand and is the real git otherwise.
 tools_where_git_fails_at() {
   local failing_subcommand=$1 broken_tools
@@ -645,6 +648,65 @@ test_mark_ready_reports_an_unknown_branch_as_an_error() {
   local repo
   repo=$(new_repo_with_a_base)
   expect_exit 2 "marking a branch that does not exist is an error" in_repo "$repo" "$HOOKS/mark-ready.sh" no-such-branch
+}
+
+test_mark_ready_shows_gits_own_reason_when_the_mark_cannot_be_written() {
+  local repo
+  repo=$(new_repo_with_a_base); add_branch_in_a_worktree "$repo" build/package >/dev/null
+  mkdir -p "$repo/.git/refs/chain/ready/build"; : > "$repo/.git/refs/chain/ready/build/package.lock"
+  expect_error_message ".lock" "a mark blocked by a lock file names the lock, as git does" in_repo "$repo" "$HOOKS/mark-ready.sh" build/package
+}
+
+# A branch in a worktree of its own whose project's `npm run check` does what the given
+# shell command does, with its packages "installed". Prints the worktree.
+add_branch_whose_project_check_runs() {
+  local repo=$1 branch=$2 check_command=$3 worktree
+  worktree=$(mktemp -d "$SCRATCH_ROOT/worktree.XXXXXX")
+  git -C "$repo" worktree add -q -b "$branch" "$worktree" HEAD
+  printf '{"name":"x","version":"0.0.0","scripts":{"check":"%s"}}\n' "$check_command" > "$worktree/package.json"
+  echo "node_modules/" >> "$worktree/.gitignore"
+  git -C "$worktree" add package.json .gitignore; git -C "$worktree" commit -q -m "a project on $branch"
+  mkdir "$worktree/node_modules"
+  echo "$worktree"
+}
+
+test_mark_ready_marks_a_branch_whose_project_check_passes() {
+  local repo
+  repo=$(new_repo_with_a_base); add_branch_whose_project_check_runs "$repo" build/package "true" >/dev/null
+  expect_exit 0 "a branch whose npm run check passes is marked" in_repo "$repo" "$HOOKS/mark-ready.sh" build/package
+  expect_output "ready@build/package@1" "and it is then listed as ready" line_for_branch "$repo" build/package
+}
+
+test_mark_ready_refuses_a_branch_whose_project_check_fails() {
+  local repo
+  repo=$(new_repo_with_a_base); add_branch_whose_project_check_runs "$repo" build/package "echo the linter found a problem && false" >/dev/null
+  expect_exit 1 "a branch whose npm run check fails is not marked" in_repo "$repo" "$HOOKS/mark-ready.sh" build/package
+  expect_error_message "npm run check failed" "and the refusal says what failed" in_repo "$repo" "$HOOKS/mark-ready.sh" build/package
+  expect_stdout_holding "held@build/package@no agent has marked it ready" "and the branch stays held" line_for_branch "$repo" build/package
+}
+
+test_mark_ready_refuses_a_project_whose_packages_are_not_installed() {
+  local repo worktree
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_whose_project_check_runs "$repo" build/package "true")
+  rmdir "$worktree/node_modules"
+  expect_exit 1 "a project that cannot be checked is not marked" in_repo "$repo" "$HOOKS/mark-ready.sh" build/package
+  expect_error_message "npm install" "and the refusal says to install" in_repo "$repo" "$HOOKS/mark-ready.sh" build/package
+}
+
+test_mark_ready_refuses_a_project_with_uncommitted_work() {
+  local repo worktree
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_whose_project_check_runs "$repo" build/package "true")
+  echo "half done" > "$worktree/src/unfinished.py"
+  expect_exit 1 "a project with uncommitted work is not marked" in_repo "$repo" "$HOOKS/mark-ready.sh" build/package
+  expect_error_message "uncommitted work" "and the refusal says the check would not be of the commit" in_repo "$repo" "$HOOKS/mark-ready.sh" build/package
+}
+
+test_mark_ready_refuses_a_project_no_worktree_has_checked_out() {
+  local repo worktree
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_whose_project_check_runs "$repo" build/package "true")
+  git -C "$repo" worktree remove --force "$worktree"
+  expect_exit 1 "a project that is checked out nowhere cannot be checked, so is not marked" in_repo "$repo" "$HOOKS/mark-ready.sh" build/package
+  expect_error_message "not checked out" "and the refusal says where to check it out" in_repo "$repo" "$HOOKS/mark-ready.sh" build/package
 }
 
 test_finished_branches_calls_a_marked_clean_branch_ready() {
@@ -772,7 +834,7 @@ test_finished_branches_holds_a_branch_when_git_cannot_list_the_worktrees() {
   echo "half done" > "$worktree/src/unfinished.py"
   broken_tools=$(tools_where_git_fails_at worktree)
   expect_stdout_holding "held@build/package@git cannot list the worktrees" "a marked branch is held when its worktree cannot be looked up" \
-    eval "PATH='$broken_tools':\$PATH line_for_branch '$repo' build/package"
+    with_tools_first "$broken_tools" line_for_branch "$repo" build/package
 }
 
 test_mark_ready_says_so_when_an_old_mark_is_in_the_way() {

@@ -335,7 +335,10 @@ No change is finished until its documentation is. It is written with the code, n
      at the fix; and when a round ends clean, for the tip, which is what lets the push through.
    - A branch is gathered into a release only when the agent that worked on it has marked it
      ready with `.claude/hooks/mark-ready.sh` (ruled 2026-12-23). An agent marks its own branch,
-     when the work is committed and its checks pass, and never another agent's.
+     when the work is committed and its checks pass, and never another agent's. The script
+     runs the project's `npm run check` in the branch's worktree and refuses the mark when it
+     fails or cannot be run (ruled 2026-12-23, after a marked branch failed its own linter in
+     the release that gathered it).
    `tests/hooks/test_push_checks.sh` must pass after any change to `.claude/hooks/` or
    `.githooks/`.
 

@@ -15,6 +15,7 @@
 # count the branches, so an error is never read as "nothing".
 set -euo pipefail
 
+hooks_dir=$(cd "$(dirname "$0")" && pwd)
 error_exit_code=2
 never_leaves_this_machine='local/*'
 made_by_an_earlier_run='release/*'
@@ -77,11 +78,10 @@ reason_in_its_mark() {
   fi
 }
 
-# With no worktree on the branch, the mark alone decides. A worktree in the middle of a
-# rebase counts as having no branch checked out.
+# With no worktree on the branch, the mark alone decides.
 reason_in_its_worktree() {
   local worktree changes
-  if ! worktree=$(worktree_holding "$1"); then
+  if ! worktree=$("$hooks_dir/worktree-of-branch.sh" "$1"); then
     echo "git cannot list the worktrees"
     return
   fi
@@ -96,12 +96,6 @@ reason_in_its_worktree() {
   elif has_a_push_chain_open "$worktree"; then
     echo "a push chain is open in $worktree"
   fi
-}
-
-worktree_holding() {
-  git worktree list --porcelain | awk -v ref="refs/heads/$1" '
-    $1 == "worktree" { path = substr($0, 10) }
-    $1 == "branch" && $2 == ref { print path }'
 }
 
 # chain-worktree.sh keeps each open chain in a folder of its own under .chain-worktrees/.

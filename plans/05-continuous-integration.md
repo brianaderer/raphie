@@ -140,6 +140,12 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: A branch that holds the project is marked ready only when `npm run check` passes
+  on it. `.claude/hooks/mark-ready.sh` runs the check in the worktree that has the branch
+  checked out and refuses the mark when it fails or cannot be run. A release run had stopped
+  at its build stage because a marked branch failed its own linter.
+- 2026-12-23: The formatter leaves Markdown under `src/` alone. Those files are prompts, text a
+  model reads, and a tool does not reflow them (`AGENTS.md`, rule 9).
 - 2026-12-23: The release branch is pushed to GitHub under its own name and its run watched
   before `main` moves; `main` is moved only on a green run, or when the pushed tree has no
   workflow to run. This replaces pushing straight to `main` and watching afterwards, which

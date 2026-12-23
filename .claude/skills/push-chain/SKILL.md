@@ -43,7 +43,10 @@ of commits, or `held`, with the reason. Give the owner every line as printed.
   (`.claude/hooks/mark-ready.sh`), at the commit it now stands on. Nothing is guessed: a branch
   nobody marked is held, however finished it looks, and so is one that has moved since its mark.
 - The chain never marks a branch on another agent's behalf. An agent marks its own branch when
-  its work is committed and its own checks pass, and says so in its report.
+  its work is committed and its own checks pass, and says so in its report. The script runs
+  `npm run check` in the branch's worktree itself, and refuses the mark when the check fails,
+  when anything there is uncommitted, when the packages are not installed, or when no worktree
+  has the branch checked out.
 - With no argument, gather every `ready` branch.
 - With branch names as arguments, gather only those, and only the ones printed as `ready`. Name
   each one asked for that is `held`, with its reason.

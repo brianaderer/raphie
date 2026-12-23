@@ -20,6 +20,8 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 05: a branch that holds the project is marked ready only when `npm run check` passes on it; `.claude/hooks/mark-ready.sh` runs the check and refuses the mark otherwise. | 2026-12-23 |
+| — | Plate 05: the formatter leaves Markdown under `src/` alone, because those files are prompts a model reads. | 2026-12-23 |
 | — | Plate 14: the helper mock exists only to test against, so its hints are made up. The model gives a plausible answer for every field whether or not it knows the company, and never `unknown`, and the mock draws the confidence at random, evenly between 0 and 1. The real model call stays. This replaces the design in which the model answered `unknown` for a company it did not recognize and reported its own confidence, under which every invented name landed on low confidence. | 2026-12-23 |
 | — | Plate 10: Raphie's field is sports betting, and the brief's two example emails are written from inside it. The model that writes the email is given that field's working knowledge, of the kind the examples show (what a sportsbook's or a supplier's support is asked about, and when), as a statement of the domain and not as the example emails themselves. Plate 10 is to be brought into line with this. | 2026-12-23 |
 | OPEN-38 | Plate 14: the mock sends real model calls, and a flag given when the program starts controls whether the mock answers. Without the flag the tool calls the real endpoint. | 2026-12-23 |

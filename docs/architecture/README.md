@@ -21,6 +21,7 @@ built. The command that writes an email is not.
 | `src/events/` | [events.md](events.md) | The shared names and types of what happens to a request |
 | `src/logger/` | [logger.md](logger.md) | Writes the durable request log, and renders it for a person |
 | `src/alerts/` | [alerts.md](alerts.md) | Tells a person at once that a call failed or was slow |
+| `src/helper/` | [helper.md](helper.md) | Asks the go-to-market helper for its hints about a company, through the requester |
 | `src/helper-stub/` | [helper-stub.md](helper-stub.md) | Answers in place of the go-to-market helper, on this machine |
 | `src/database/` | [database.md](database.md) | Brings up Postgres, keeps its tables up to date, and records each pipeline run and its responses |
 

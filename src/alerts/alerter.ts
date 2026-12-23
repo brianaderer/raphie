@@ -1,4 +1,4 @@
-import { EventName } from "../events/events.ts";
+import { type AttemptSummary, EventName } from "../events/events.ts";
 import type { Logger } from "../logger/logger.ts";
 
 /** Tells a person at once that a call needs their attention (plans/08-alerts.md). */
@@ -76,4 +76,11 @@ function kindWorthAnAlert(call: ReportedCall, slowLimitMs: number): AlertKind | 
 function withoutFailedFlag(call: ReportedCall): Omit<ReportedCall, "failed"> {
   const { failed: _failed, ...rest } = call;
   return rest;
+}
+
+/** The detail line of an alert for one attempt: its number, its outcome, its status and why. */
+export function alertDetailOf(attempt: AttemptSummary): string {
+  const status = attempt.status === undefined ? "" : ` (${attempt.status})`;
+  const reason = attempt.error === undefined ? "" : `: ${attempt.error}`;
+  return `attempt ${attempt.attempt}: ${attempt.outcome}${status}${reason}`;
 }

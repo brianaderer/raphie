@@ -1,7 +1,6 @@
-import type { Alerter } from "../alerts/alerter.ts";
+import { type Alerter, alertDetailOf } from "../alerts/alerter.ts";
 import {
   AttemptOutcomeKind,
-  type AttemptSummary,
   EventName,
   type RequestEvent,
   type RequestEventListener,
@@ -178,7 +177,7 @@ export class ModelRequestHandler {
         subject: nameOf(candidate),
         durationMs: event.durationMs,
         failed: event.outcome !== AttemptOutcomeKind.Answered,
-        detail: detailOf(event),
+        detail: alertDetailOf(event),
       },
       provider.limits.slowAlertMs,
     );
@@ -230,10 +229,4 @@ function attemptsOf(failure: unknown): AttemptRecord[] {
 
 function nameOf(candidate: ModelCandidate): string {
   return `${candidate.provider.name} ${candidate.model}`;
-}
-
-function detailOf(attempt: AttemptSummary): string {
-  const status = attempt.status === undefined ? "" : ` (${attempt.status})`;
-  const reason = attempt.error === undefined ? "" : `: ${attempt.error}`;
-  return `attempt ${attempt.attempt}: ${attempt.outcome}${status}${reason}`;
 }

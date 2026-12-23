@@ -1,4 +1,7 @@
+import type { CompanyHints } from "../helper/helper-client.ts";
 import type { HintTreatment } from "./confidence.ts";
+
+export type { CompanyHints };
 
 /**
  * The email graph's state (plans/10-agent.md, Data model): what is carried from step to step and
@@ -17,17 +20,6 @@ export interface EmailInputs {
   companyName: string;
   companyDescription: string;
   tone: Tone;
-}
-
-/** The helper's answer, in its own codes. A field it did not return is left out. */
-export interface CompanyHints {
-  vertical?: string;
-  companyType?: string;
-  operatingRegions?: string[];
-  supportMotion?: string;
-  isCryptoRelated?: boolean;
-  kycAmlIntensity?: string;
-  confidence?: number;
 }
 
 /**

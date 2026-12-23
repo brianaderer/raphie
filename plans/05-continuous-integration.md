@@ -79,10 +79,11 @@ flowchart TD
 **Which branches are gathered.** `.claude/hooks/finished-branches.sh` lists every local branch
 holding commits `main` does not have. A branch is ready when a worktree has it checked out with
 nothing uncommitted and no push chain open in it. It is held when it has uncommitted work, when
-a push chain is open on it, when no worktree has it checked out, when its name starts with
-`local/` (such a branch never leaves the machine), or when it is a release branch an earlier
-run made. The script cannot see a running agent, so the skill also leaves out a branch another
-session is still committing to.
+a push chain is open on it, when no worktree has it checked out, when git cannot read its
+worktree (its folder was deleted, for instance), when its name starts with `local/`
+(such a branch never leaves the machine), or when it is a release branch an earlier run made.
+The script cannot see a running agent, so the skill also leaves out a branch another session is
+still committing to.
 
 **What makes a repeat safe.** Gathering merges into a new branch and changes no gathered branch.
 A commit recorded as reviewed is not reviewed again. A push that fails leaves `main` as it was.
@@ -156,6 +157,7 @@ Nothing.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Four defects in the push chain's branch list fixed in `.claude/hooks/finished-branches.sh` (1c90ac4): a branch is now held when git cannot read its worktree, which closes OPEN-24, and when its worktree has a very long list of uncommitted files, which was read as clean; a failure to list or count branches ends in exit 2; and the rule that holds release branches has a test. The list of reasons above gained the unreadable worktree. The skill's confirm stage now boot-tests the pushed commit by its hash. The script's eleven tests pass. The workflow on GitHub, `npm run check` and its place in the push hook are still not built.
 - 2026-12-23: The push chain extended to gather, build and test, push, watch and confirm; the section "From finished branches to a confirmed main" added. Built: `.claude/hooks/finished-branches.sh` with its tests in `tests/hooks/test_push_checks.sh`, and the rewritten `.claude/skills/push-chain/SKILL.md` (964c2db). The script's seven tests pass. The workflow on GitHub is not built yet, so there is no run to watch. One fault in the script is logged as OPEN-24.
 - 2026-12-23: Added that the agent which pushes watches the workflow's run and acts on a red mark (proposed).
 - 2026-12-23: From a consistency review: the local checks moved to git's own hook, the only gate left; `npm run check` and the workflow's steps made to agree with plate 04, build included; the workflow's place in the rollout made to agree with plate 04.

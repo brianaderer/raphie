@@ -15,7 +15,7 @@ the part that does not need a model:
 - it tells an agent session, as it starts, when that hook is not turned on or cannot run;
 - it gives the chain a separate checkout to work in, and moves the chain's documentation commit
   back onto the branch without disturbing anything else in progress;
-- it records that the chain finished, which is what lets the push through.
+- it records which commits the chain has examined, which is what lets the push through.
 
 None of these scripts starts a model or pushes anything. When the owner types `/push-chain`, the
 agent following the skill does the merging, the building, the push to `main` and the watching on
@@ -32,7 +32,7 @@ uses `HEAD` when none is given, unless noted.
 | `.claude/hooks/changed-files.sh` | `changed-files.sh [<commit>]` | Prints the paths the commit changed, one per line; a renamed file gives both its old path and its new one. Exit 2 if the commit does not exist; git's own exit code if git fails. |
 | `.claude/hooks/has-source-changes.sh` | `has-source-changes.sh [<commit>]` | Exit 0 if the commit changes source code or tests, exit 1 if not. On error, exit 2, or git's own exit code if git fails. Prints nothing on success. |
 | `.claude/hooks/is-skippable-commit.sh` | `is-skippable-commit.sh [<commit>]` | Exit 0 if the commit needs no documentation and no review, exit 1 if it does. On error, exit 2, or git's own exit code if git fails. Prints nothing on success. |
-| `.claude/hooks/finished-branches.sh` | `finished-branches.sh [<base>]` | Takes a branch to compare with, `main` when none is given. Prints one line, separated by tabs, per local branch that holds commits the base does not: `ready`, the branch and its number of new commits; or `held`, the branch and why it is left out. Prints nothing when no branch is ahead. Exit 2 if the base does not exist; git's own exit code if git cannot count a branch's new commits. Merges and changes nothing. |
+| `.claude/hooks/finished-branches.sh` | `finished-branches.sh [<base>]` | Takes a branch to compare with, `main` when none is given. Prints one line, separated by tabs, per local branch that holds commits the base does not: `ready`, the branch and its number of new commits; or `held`, the branch and why it is left out. Prints nothing when no branch is ahead. Exit 2, with a message, if the base does not exist or if git cannot list the branches or count a branch's new commits; lines printed before the failure are then not the whole list. Merges and changes nothing. |
 | `.claude/hooks/unreviewed-commits.sh` | `unreviewed-commits.sh <from>..<to>` or `unreviewed-commits.sh <tip> --not --remotes` | Prints the short hashes of the commits that still need the chain, oldest first. Prints nothing when the push may go. Exit 2 on error or with no arguments. |
 | `.claude/hooks/mark-reviewed.sh` | `mark-reviewed.sh [<commit>]` | Records the commit as reviewed and prints its short hash. Exit 2 if the commit does not exist. |
 | `.claude/hooks/chain-worktree.sh` | `chain-worktree.sh create <commit>` | Makes a new checkout at that commit and prints its path. |
@@ -55,15 +55,17 @@ that applies, and a branch with no reason is `ready`:
 1. its name starts with `local/`: such a branch never leaves the machine;
 2. its name starts with `release/`: an earlier run of the chain made it;
 3. no worktree has it checked out, so nobody is plainly looking after it;
-4. its worktree has uncommitted work, files git does not track included;
-5. its worktree has a folder under `.chain-worktrees/`, so a push chain is open there. A folder
+4. git cannot read its worktree, for instance because the folder was deleted without
+   `git worktree remove`, after which git still lists it. The reason names the folder;
+5. its worktree has uncommitted work, files git does not track included;
+6. its worktree has a folder under `.chain-worktrees/`, so a push chain is open there. A folder
    left behind by a chain that stopped halfway holds the branch too, until it is removed.
 
 The script sees files, not agents: a branch some session is still committing to can be `ready`,
-so the skill also has the agent check what other sessions are doing. It has one known fault. If a
-branch's worktree folder was deleted without `git worktree remove`, git still lists the worktree,
-the look for uncommitted work fails, and the branch is printed as `ready` with git's
-`cannot change to` message above it (OPEN-24 in `plans/90-open-questions.md`).
+so the skill also has the agent check what other sessions are doing.
+
+A worktree git cannot read holds only its own branch, and the rest are still listed. A branch
+whose commits git cannot count stops the whole listing with exit 2.
 
 **Which commits are skipped.** `is-skippable-commit.sh` is the one place that answers "does this
 commit need documenting and reviewing?". A commit is skipped when its message carries a
@@ -178,9 +180,9 @@ them when it ends, along with `.test-tmp/` itself when nothing else is in it. It
 network. Each test function builds the repositories it needs, so one failure does not cause
 another, and every function named `test_*` is run without being listed. It covers each script
 above, including the real `git push` being refused by `.githooks/pre-push`, and the notice given
-when that hook is off, missing or not executable, or the setting points elsewhere. Of the reasons
-for holding a branch, the one for `release/` has no test. `AGENTS.md`,
-rule 12, requires it to pass after any change to `.claude/hooks/` or `.githooks/`.
+when that hook is off, missing or not executable, or the setting points elsewhere. Every
+reason for holding a branch has a test. `AGENTS.md`, rule 12, requires the file to pass after any
+change to `.claude/hooks/` or `.githooks/`.
 `tests/run-all.sh` runs it together with the tests of the other modules.
 
 ## Uses

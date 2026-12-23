@@ -1,0 +1,202 @@
+# 01 — Requester (DRAFT)
+
+[← Index](00-index.md) · [02 Command line](02-command-line.md) · [03 Request log](03-request-log.md) · [04 Groundwork](04-groundwork.md) · [Open questions](90-open-questions.md)
+
+## Goal
+
+One module through which the tool makes an HTTP request to a service that can be slow or fail,
+and gets back either a response or a clear failure, within a bounded time.
+
+It retries asynchronously with backoff, stops at a failure budget, and abandons any attempt that
+has had no answer in 20 seconds.
+
+Its first caller is the go-to-market helper described in `README.md`, which the brief says "can
+occasionally take several seconds" and "may return 503". The caller must always get an answer it
+can act on: the email is still written when the helper fails.
+
+The call to OpenAI does not go through this module: the brief requires the `openai` package,
+which makes its own requests. How those are bounded and logged belongs to that feature's plate.
+
+**Terms used here.** A *request* is one thing a caller asks for. An *attempt* is one HTTP
+exchange made for it; a request has one or more attempts. The *failure budget* is the limit on
+how much failure one request may absorb before the requester gives up: at most 3
+attempts and at most 60 seconds in all (decided).
+
+## Flow
+
+```mermaid
+flowchart TD
+  A[caller asks for a request] --> B[give the request an id and a fixed idempotency key]
+  B --> C[attempt: send, with a 20 second limit]
+  C --> D{what came back}
+  D -- "2xx" --> OK[return the response]
+  D -- "4xx other than 408 and 429" --> F[fail: the request itself is wrong, a repeat cannot help]
+  D -- "503, other 5xx, 408, 429" --> R{budget left?}
+  D -- "no answer in 20 seconds" --> R
+  D -- "connection failed" --> R
+  R -- "yes: fewer than 3 attempts made, and the wait fits in the 60 seconds" --> W[wait about 0.5 s, then 1 s, or as long as Retry-After asks] --> C
+  R -- "no: 3 attempts made, or the wait would pass 60 seconds" --> F2[fail: budget spent, carrying every attempt's outcome]
+  C -. "each attempt, each outcome" .-> L[(request log, plate 03)]
+  OK -. "final result" .-> L
+  F -. "final result" .-> L
+  F2 -. "final result" .-> L
+```
+
+A failure is raised as an error that says which kind it is (rejected, or budget spent) and
+carries the outcome of each attempt. The requester never returns an empty value to mean failure
+(`AGENTS.md`, rule 11). The caller decides what a failure means for it.
+
+## Data model
+
+Nothing is stored by this module. In memory, for the life of one request:
+
+| Thing | Holds |
+|---|---|
+| Request | its id (a UUID), its idempotency key (a UUID, the same for every attempt), method, URL, headers, body, and the policy it runs under |
+| Policy | the per-attempt time limit (20000 ms), and the failure budget: 3 attempts, 60000 ms in all, a first wait of about 500 ms that doubles (all decided) |
+| Attempt | its number, when it started, how long it took, and its outcome: a status with headers and body, a timeout, or a connection error |
+
+The defaults sit at the top of `src/config/`, the one place settings are read (plate 04). The
+requester receives its policy as an argument and reads no settings itself.
+
+**The limits are settings, not constants** (decided). Each has a default and can be changed for
+one run or for a machine by an environment variable, in `.env` or on the command line, without
+touching code *(names proposed)*:
+
+| Variable | Default | What it limits |
+|---|---|---|
+| `HELPER_ATTEMPT_TIMEOUT_MS` | `20000` | how long one attempt may wait for an answer |
+| `HELPER_MAX_ATTEMPTS` | `3` | how many attempts one request may make |
+| `HELPER_TOTAL_BUDGET_MS` | `60000` | how long one request may take in all |
+| `HELPER_FIRST_BACKOFF_MS` | `500` | the first wait between attempts, which then doubles |
+
+They are read once, by the configuration module of plate 04, which refuses a value that is not a
+whole number above zero and names the variable. The policy in force is written to the log with
+every request (plate 03), so a record always shows which limits produced it.
+
+**What was measured, and why the defaults are what they are.** On 2026-12-23, 6 of 20 valid
+requests to the helper took between 5 and 15 seconds to answer, the slowest 14.8 seconds; the
+other 14 answered in under half a second. Every one was a 503, so nothing is known yet about how
+long a successful answer takes. A limit of 7 seconds per attempt, the first value chosen, would
+have abandoned 5 of those 6 slow answers before they arrived. At 20 seconds every answer seen so
+far arrives, with room to spare, and the total of 60 seconds leaves room for three such attempts.
+
+**How the two limits meet.** Three attempts at 20 seconds each, with waits of about 0.5 and 1
+second between them, would take 61.5 seconds, just over the 60 allowed. So the total-time limit
+is the one that ends the worst case: an attempt never runs past the 60 second mark, which leaves
+a third attempt about 18.5 seconds when the first two both ran to their full 20. A wait that
+would itself pass the mark is not started; the request fails then. Whichever limit is reached
+first ends the request. The log says which limit ended an attempt: its own, or the total.
+
+## Edge contracts
+
+**Callers to the requester** *(proposed)*. `createRequester({ logger, policy })` in
+`src/requester/` returns one function, `sendRequest(request)`, so the logger and the limits are
+handed in and the requester builds neither. It returns the response (status, headers, parsed body) or raises. The HTTP
+library is wrapped behind this interface, so no other module imports it.
+
+**The requester to the remote service.** HTTPS, JSON body, `Content-Type: application/json`. No
+authentication for the helper. Every attempt carries two extra headers:
+
+- `Idempotency-Key`: the request's key, identical on every attempt of that request.
+- `X-Request-Id`: the request's id, so the service's records and ours can be matched.
+
+**What makes a repeat safe.** Measured 2026-12-23 against the helper:
+
+- VERIFIED: the helper returns our `X-Request-Id` value in its response headers, so it reads the
+  header and attempts can be matched to its side.
+- VERIFIED: it accepts a request carrying `Idempotency-Key` without complaint, and returns
+  nothing that acknowledges the key.
+- INFERRED: it does not act on the key. A client cannot make a server idempotent; only the
+  server can remember a key and replay its first answer. Whether it does could only be shown by
+  two successful answers to one key, and the helper has not answered successfully today (OPEN-1).
+- INFERRED from the brief: the call looks up hints and changes nothing, so repeating it is safe
+  in any case. The cost of a repeat is time, and possibly a different answer for the same name.
+
+So the key is sent because it costs nothing and is the standard way to mark attempts as one
+request; safety of a repeat rests on the call being a read. A method that changes something on
+the far side would need the service to honour the key before this module retried it.
+
+**Errors.** Retried: no answer within the limit, a failed connection, 408, 429, and any 5xx.
+Not retried: any other 4xx. When a 429 or 503 carries `Retry-After`, the wait is that long if it
+fits in the remaining budget, and the request fails at once if it does not *(proposed)*.
+
+**Packages** *(proposed)*. `cockatiel` (4.0.0) for the failure handling, round Node's `fetch` for
+the exchange. `cockatiel` supplies three layers: an outer time limit (the budget), a retry, and a
+time limit on each attempt, and it raises an event on each retry. What it does not do, checked by
+running it, is ours to write and test:
+
+- Its `maxAttempts` counts retries, not attempts, so it is set to `HELPER_MAX_ATTEMPTS` minus 1.
+- It starts a wait even when the wait would pass the total, so our code checks the time left
+  before each wait and fails at once when the wait does not fit.
+- Its default random spread is wide enough that a second wait can be shorter than the first.
+  The spread is set to 25% either side of 0.5 s and of 1 s, so the two never overlap.
+- It has no event for an attempt starting, and reports success separately. The function that
+  performs one attempt logs its own start and its own outcome; the retry event logs the wait.
+
+**A 2xx whose body is not JSON** is a failed attempt and is retried, like a 5xx *(proposed)*:
+the service answered, but not with something the caller can use.
+
+## Tests
+
+Written first, with `vitest` (decided, plate 04), against a real HTTP server started
+by the test on a local port (`node:http`), so real sockets and real timeouts are exercised
+(`AGENTS.md`, rule 3). File: `tests/requester/requester.test.ts`. Time limits are passed in as
+policy, so the tests use milliseconds, not seconds.
+
+- a 200 on the first attempt returns the response after exactly one attempt;
+- a 503 followed by a 200 returns the response after two attempts;
+- a server that answers later than the limit counts as a failed attempt and is retried;
+- a 400 fails at once, after one attempt;
+- 503 on every attempt fails when the attempts run out, and the error carries each outcome;
+- a request fails when the total time runs out, even with attempts left;
+- an attempt in progress when the total time runs out is cut short at that moment, not at its
+  own limit;
+- no fourth attempt is ever made;
+- the policy handed in is the policy the request runs under (reading and refusing the
+  environment variables is tested in `tests/config/config.test.ts`, plate 04);
+- every attempt of one request carries the same `Idempotency-Key`, and two requests differ;
+- the second wait is always longer than the first (the spreads cannot overlap);
+- a wait that would pass the total is not started, and the request fails at that moment;
+- a 2xx whose body is not JSON is retried;
+- a refused connection is retried, then fails as budget spent;
+- every attempt and the final result reach the log (with plate 03's logger writing to a
+  temporary folder).
+
+## Rollout
+
+1. The module and its tests, against the local server only.
+2. The `test-endpoint` command of plate 02 pointed at the real helper. The check: the printed
+   result and the log agree with what `curl` shows for the same request.
+
+## Open in this plan
+
+- OPEN-1 (project-wide): the helper fails on every request today, so the success path can only
+  be tested against the local server.
+
+## Decided
+
+- 2026-12-23: The default limit on one attempt is 20000 ms and the default total is 60000 ms. This
+  replaces 7 seconds and 20 seconds: the helper was measured answering as late as 14.8 seconds,
+  which the first limit would have cut off. The attempts stay at 3.
+- 2026-12-23: The per-attempt limit, the number of attempts, the total time and the first wait are each an
+  environment variable with a default.
+- 2026-12-23: Packages are chosen on fit for the job, not on size (plate 04).
+- 2026-12-23: *(superseded for the total, see above)* The failure budget is per request: at most 3
+  attempts and at most 20 seconds in all, waiting about 0.5 s then 1 s, with random spread.
+- 2026-12-23: Written in TypeScript (plate 04).
+- 2026-12-23: *(superseded, see above)* An attempt with no answer in 7 seconds is abandoned and
+  counted as failed.
+- 2026-12-23: Retries are asynchronous, wait with backoff, and stop at a budget.
+- 2026-12-23: The plate is settled before any code is written.
+
+## Change log
+
+What changed in this plate or in the build of it, newest first. Nothing built yet.
+
+- 2026-12-23: Defaults raised to 20 seconds per attempt and 60 seconds in all, in the goal, flow, policy, settings table and the arithmetic. From a consistency review: the package paragraph corrected to what `cockatiel` really does (checked by running it) and what remains ours; the defaults given one home in `src/config/`; the requester now receives its logger and policy; a non-JSON 2xx and a wait that does not fit are stated and tested.
+- 2026-12-23: The four limits made settable by environment variable, with defaults; added what was measured of the helper's slow answers and what it implies for the defaults.
+- 2026-12-23: Package changed from `p-retry` to `cockatiel` chosen on merit: it models the per-attempt limit, the retries and the total budget as three layers. Tests are written with `vitest`.
+- 2026-12-23: Language set to TypeScript; test files renamed to `.ts`.
+- 2026-12-23: Failure budget set to the ruled numbers (3 attempts, 20 seconds) in the terms, the flow, the policy and the tests; added how the two limits meet, since three full attempts do not fit in 20 seconds.
+- 2026-12-23: Plate written.

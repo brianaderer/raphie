@@ -1,0 +1,193 @@
+# Push checks
+
+[← Architecture index](README.md)
+
+## Purpose
+
+`AGENTS.md`, rule 12, says code is documented and reviewed once before it is pushed. The work of
+documenting and reviewing is done by an agent following the `push-chain` skill. This module is
+the part that does not need a model:
+
+- it decides which commits still need that work;
+- it refuses a push that holds any of them, whoever makes it, in a clone where git's own hook is
+  turned on;
+- it tells an agent session, as it starts, when that hook is not turned on or cannot run;
+- it gives the chain a separate checkout to work in, and moves the chain's documentation commit
+  back onto the branch without disturbing anything else in progress;
+- it records that the chain finished, which is what lets the push through.
+
+None of these scripts starts a model or pushes anything.
+
+## Public interface
+
+All paths are from the repository root. Every script takes a commit as an optional argument and
+uses `HEAD` when none is given, unless noted.
+
+| Script | Call | Result |
+|---|---|---|
+| `.claude/hooks/changed-files.sh` | `changed-files.sh [<commit>]` | Prints the paths the commit changed, one per line; a renamed file gives both its old path and its new one. Exit 2 if the commit does not exist; git's own exit code if git fails. |
+| `.claude/hooks/has-source-changes.sh` | `has-source-changes.sh [<commit>]` | Exit 0 if the commit changes source code or tests, exit 1 if not. On error, exit 2, or git's own exit code if git fails. Prints nothing on success. |
+| `.claude/hooks/is-skippable-commit.sh` | `is-skippable-commit.sh [<commit>]` | Exit 0 if the commit needs no documentation and no review, exit 1 if it does. On error, exit 2, or git's own exit code if git fails. Prints nothing on success. |
+| `.claude/hooks/unreviewed-commits.sh` | `unreviewed-commits.sh <from>..<to>` or `unreviewed-commits.sh <tip> --not --remotes` | Prints the short hashes of the commits that still need the chain, oldest first. Prints nothing when the push may go. Exit 2 on error or with no arguments. |
+| `.claude/hooks/mark-reviewed.sh` | `mark-reviewed.sh [<commit>]` | Records the commit as reviewed and prints its short hash. Exit 2 if the commit does not exist. |
+| `.claude/hooks/chain-worktree.sh` | `chain-worktree.sh create <commit>` | Makes a new checkout at that commit and prints its path. |
+| | `chain-worktree.sh land <base> <docs>` | Puts the documentation commit `<docs>`, which was made on top of `<base>`, onto the current branch and prints the new commit's short hash. Exit 3 if it could not, in which case the commit is kept on a branch (see below). Exit 4 if `<docs>` changes no files; nothing is landed. |
+| | `chain-worktree.sh remove <path>` | Deletes the checkout. |
+| | any other call, or one with an argument missing | Prints a usage line and exits 2. |
+| `.githooks/pre-push` | Run by git before a push, once the clone is set up for it. | Exit 1 with the list of commits when the push holds unreviewed commits; exit 1 with a message when a tag being pushed does not name a commit; exit 2 with the checker's message when the check itself fails; exit 0 otherwise. Any of these failures makes git abandon the push. |
+| `.claude/hooks/push-gate-status.sh` | Run by Claude Code when an agent session starts. Takes no arguments. | Prints what is wrong, and what to do about it, when `.githooks/pre-push` is not turned on in this clone, is missing from this checkout or is not executable; prints nothing when none of these is so. Always exits 0, so it never stops a session from starting. |
+| `tests/hooks/test_push_checks.sh` | `tests/hooks/test_push_checks.sh` | Runs the tests for all of the above. Prints one `ok` or `FAIL` line per check, then `all tests passed` (exit 0) or a count of failures (exit 1). |
+
+An error always has its own exit code, so that a caller cannot read "the commit does not exist"
+as "no" or as "nothing to review".
+
+## How it works
+
+**Which commits are skipped.** `is-skippable-commit.sh` is the one place that answers "does this
+commit need documenting and reviewing?". A commit is skipped when its message carries a
+`Docs-Sync:` trailer, or when every file it changes is under `docs/` or `plans/` or has a name
+ending in `.md`. The trailer is checked first, so a documentation commit is skipped even if it
+corrected a comment in a source file. This is what stops the chain from documenting its own
+documentation commit and going round forever. It also means the trailer makes any commit
+skippable, code included, which is why `AGENTS.md`, rule 12, says the trailer is never added by
+hand. A commit that does not exist is reported by name and ends in exit 2. So does a failure of
+the search that sorts documentation from other files: only a search that ran and found nothing
+else counts as "only documentation".
+
+**Which commits get a code review.** `has-source-changes.sh` is a narrower question, used to
+decide whether a commit is worth a clean-code review. It says yes when a changed file ends in one
+of `.py .ts .tsx .js .jsx .mjs .cjs .go .rs .java .kt .rb .sql .sh`, or sits in a `.githooks/`
+folder (git hook scripts have no extension). A commit that changes only a JSON file, for example,
+needs the chain but gets no code review.
+
+**What a commit changed.** Both checks get their list of files from `changed-files.sh`. For an
+ordinary commit, including the first commit of a repository, it lists the files that commit
+changed. A renamed file is listed under both its old path and its new one, so moving code into
+`docs/` still counts as changing code. For a merge, which is a commit that has a second parent
+(`is_merge_commit`), it lists two things together, each path once:
+
+- what differs from the first parent, which is what the merged branch brought in;
+- what differs from the merge git would have made by itself, which is what the person merging
+  changed by hand. This catches a merge that threw the other branch's work away: such a merge is
+  identical to its first parent, so the first comparison alone would list nothing and the merge
+  would pass as documentation.
+
+The second comparison uses `git show --remerge-diff`, which first appeared in git 2.36. With an
+older git the script fails on any merge, so a push that needs a merge checked is refused with
+git's error; it is not let through. Git cannot make this comparison for a merge of more than two
+branches at once, and prints a warning in place of paths. The warning is read as one more path
+that is not documentation, so such a merge always needs the chain, unless it carries the trailer.
+
+**What is still unreviewed.** `unreviewed-commits.sh` hands its arguments to `git rev-list`, after
+first excluding every commit recorded as reviewed. Excluding a commit in `git rev-list` also
+excludes everything before it, so recording the newest commit of a range covers the whole range.
+Each commit left is put to `is-skippable-commit.sh`, and those that are not skippable are printed.
+When git cannot list the commits, git's own message is shown, followed by one line from the
+script, and it exits 2.
+
+**The record.** `mark-reviewed.sh` writes a git reference named
+`refs/chain/reviewed/<full commit hash>` that points at the commit. It lives only in the local
+clone: git does not send references under `refs/chain/` on an ordinary push, so each clone keeps
+its own record. Nothing checks who runs the script. The rule that only the push chain runs it, as
+its last step, is in `AGENTS.md`, rule 12, and is kept by agents following that rule.
+
+**Refusing a push.** `.githooks/pre-push` is an ordinary git hook, and the only thing that holds a
+push back. Git runs it on every push made from a clone where it is turned on, whether a person or
+an agent typed the command, and gives it one line per branch or tag being pushed: its local name,
+the local commit and the commit the remote has now. So the hook never has to work out whether a
+command is a push, or which commits it carries. For each line `unreviewed_commits_for_ref` lists
+the commits that still need the chain:
+
+- a branch being deleted has none;
+- a tag that names a file or a folder instead of a commit is refused at once, with a message naming
+  the tag and exit 1 (`refuse_what_names_no_commit`). No commit can be listed for it, so without
+  this it would look as if there were nothing to review;
+- for a branch the remote already has, the commits between the remote's commit and the local one;
+- for a new branch, or when the remote's commit is not in this clone because it was never
+  fetched, everything on the local commit that no branch of that remote has.
+
+If anything is listed across all branches and tags, `refuse_push` prints the commits and how to
+proceed, and exits 1, which makes git abandon the push. If the checker itself fails, the hook ends
+with the checker's message and exit 2, which also abandons the push. The check is skipped only
+when `SKIP_PUSH_CHAIN` is exactly `1`; any other value is ignored.
+
+**Saying when the gate is off.** Git runs the hook only in a clone where it has been turned on, and
+only when the hook file is there and can be run. A fresh clone starts with it off.
+`.claude/settings.json` therefore tells Claude Code to run `push-gate-status.sh` whenever an agent
+session starts. The script checks three things in order and reports the first that is wrong:
+
+1. git's `core.hooksPath` setting is `.githooks`. If it is unset or anything else, the notice gives
+   the command that turns the hook on and says that only the owner runs it. The text of the
+   setting is compared, so the same folder written as a full path also gets the notice.
+2. `.githooks/pre-push` exists in this checkout. A branch started before the hook was added does
+   not have it, even in a clone where the setting is right.
+3. That file is executable. If not, the notice gives the `chmod` command that fixes it.
+
+Each notice says that a push would not be checked and that the owner must be told before anything
+is pushed. When all three hold, nothing is printed. The notice stops nothing: until the fault is
+put right, a push from there is not checked, in an agent session or out of one.
+
+**The chain's own checkout.** The chain must see only the commits being pushed, while other work
+may be half done in the main checkout. `chain-worktree.sh create` makes a git worktree at the
+given commit, with no branch, under `.chain-worktrees/<short hash>-<process id>`. The script
+moves to the root of the checkout it was started in before it does anything, so every git call in
+it works from there.
+
+**Landing the documentation commit.** The documentation commit is made in that checkout, on top
+of the newest commit being pushed. Meanwhile the branch may have moved on and files may be staged
+in the checkout the chain was started from (called the main checkout below).
+`chain-worktree.sh land` therefore does not merge. It:
+
+1. lists the files the documentation commit changed, and exits 4 if there are none;
+2. if any of them has an uncommitted change in the main checkout, keeps the documentation commit
+   on a branch named `docs-sync/<short hash of base>`, prints `parked: <branch>` and exits 3;
+3. otherwise applies the documentation commit's changes to those files in the main checkout and
+   commits only those files, with the original message, so the `Docs-Sync:` trailer is kept.
+
+Files staged for other work stay staged and are not part of the new commit.
+
+**The tests.** `tests/hooks/test_push_checks.sh` builds throwaway git repositories under
+`.test-tmp/` in the repository, with a bare repository standing in for the remote, and removes
+them when it ends, along with `.test-tmp/` itself when nothing else is in it. It needs no
+network. Each test function builds the repositories it needs, so one failure does not cause
+another, and every function named `test_*` is run without being listed. It covers each script
+above, including the real `git push` being refused by `.githooks/pre-push`, and the notice given
+when that hook is off, missing or not executable, or the setting points elsewhere. `AGENTS.md`,
+rule 12, requires it to pass after any change to `.claude/hooks/` or `.githooks/`.
+`tests/run-all.sh` runs it together with the tests of the other modules.
+
+## Uses
+
+- `git` 2.36 or newer, for everything. The version is set by `--remerge-diff`, which
+  `changed-files.sh` uses on merges.
+- `bash`. The scripts run under the bash 3.2 that macOS ships.
+- Inside the module: `has-source-changes.sh` and `is-skippable-commit.sh` call `changed-files.sh`;
+  `unreviewed-commits.sh` calls `is-skippable-commit.sh` and reads what `mark-reviewed.sh` wrote;
+  `.githooks/pre-push` calls `unreviewed-commits.sh`. `push-gate-status.sh` calls none of them.
+
+## Used by
+
+| Script | Called by |
+|---|---|
+| `.githooks/pre-push` | git, before every push, in a clone where `git config core.hooksPath .githooks` has been run |
+| `.claude/hooks/push-gate-status.sh` | Claude Code, when a session starts, as set in `.claude/settings.json` |
+| `.claude/hooks/unreviewed-commits.sh` | `.githooks/pre-push`; the `push-chain` skill, to work out its range |
+| `.claude/hooks/chain-worktree.sh` | The `push-chain` skill, to open the checkout, land the documentation commit and close the checkout |
+| `.claude/hooks/mark-reviewed.sh` | The `push-chain` skill, as its last step |
+| `.claude/hooks/has-source-changes.sh` | The `push-chain` and `uncle-bob` skills, to pick the commits worth a code review |
+| `.claude/hooks/is-skippable-commit.sh` | `unreviewed-commits.sh`; the `document-commit` and `uncle-bob` skills, to leave out documentation commits; the `document-commit` subagent, to confirm its own commit carries the trailer |
+| `.claude/hooks/changed-files.sh` | `has-source-changes.sh` and `is-skippable-commit.sh` only |
+| `tests/hooks/test_push_checks.sh` | `tests/run-all.sh` |
+
+## Configuration and data
+
+| What | Where | Meaning |
+|---|---|---|
+| Push hook switch | `git config core.hooksPath .githooks`, once per clone | Turns on `.githooks/pre-push`. Without it, no push from that clone is checked, an agent's included. The hook file must also be present and executable in the checkout. |
+| Session notice wiring | `.claude/settings.json`, under `hooks.SessionStart` | Runs `push-gate-status.sh` when an agent session starts. |
+| `SKIP_PUSH_CHAIN` | Set to `1` directly in front of one push: `SKIP_PUSH_CHAIN=1 git push` | The owner's skip for one push. Only the value `1` skips. Only the owner uses it (`AGENTS.md`, rule 12). |
+| `Docs-Sync:` trailer | The message of a documentation commit | Marks the commit as the chain's own output. |
+| `refs/chain/reviewed/<hash>` | The local clone's git references | One per finished chain. Never pushed. |
+| `docs-sync/<short hash>` | A local branch | A documentation commit that could not be landed, kept for the owner to merge. |
+| `.chain-worktrees/` | Repository root, ignored by git | The chain's checkouts, and a temporary file while a commit is landed. |
+| `.test-tmp/` | Repository root, ignored by git | The tests' throwaway repositories. Removed when the tests end. |

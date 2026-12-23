@@ -1,0 +1,6 @@
+# Internal terms that must not appear in a reply to the owner (AGENTS.md, rule 1, item 4).
+# Read by .claude/hooks/reply_check.py. One term per line, matched as a whole word, any case.
+# Optionally: term = what to say in its place.
+# Text inside code spans and code blocks is not checked.
+#
+# Add a term when the owner has to ask what it means.

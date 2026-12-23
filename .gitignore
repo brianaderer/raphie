@@ -42,6 +42,15 @@ venv/
 *.log
 tmp/
 
+# Agent work areas: push-chain worktrees, boot tests, test scratch
+.chain-worktrees/
+.boot-test/
+.test-tmp/
+
 # Git worktrees
 .worktrees/
 wt-*/
+
+# The tool's own request logs (plans/03-request-log.md)
+logs/
+.claude/worktrees/

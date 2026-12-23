@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Git pre-push hook: refuses a push that holds commits which have not been through
+# /push-chain (documented once, reviewed once; AGENTS.md, rule 12). It only checks.
+# It starts no model and makes no commit.
+# Enable once per clone:  git config core.hooksPath .githooks
+# Skip once (the owner):  SKIP_PUSH_CHAIN=1 git push ...
+set -euo pipefail
+[ "${SKIP_PUSH_CHAIN:-}" = 1 ] && exit 0
+
+remote_name=$1
+checker="$(git rev-parse --show-toplevel)/.claude/hooks/unreviewed-commits.sh"
+no_such_ref_sha='^0+$'   # git writes all zeros for a ref that does not exist
+refused_exit_code=1      # git: any exit but 0 abandons the push
+
+commits_new_to_the_remote() {
+  "$checker" "$1" --not --remotes="$remote_name"
+}
+
+is_in_this_clone() {
+  git cat-file -e "$1^{commit}" 2>/dev/null
+}
+
+unreviewed_commits_for_ref() {
+  local local_ref=$1 local_sha=$2 remote_sha=$3
+  if [[ "$local_sha" =~ $no_such_ref_sha ]]; then
+    return 0   # the branch is being deleted: nothing is pushed
+  elif ! is_in_this_clone "$local_sha"; then
+    refuse_what_names_no_commit "$local_ref"
+  elif [[ "$remote_sha" =~ $no_such_ref_sha ]] || ! is_in_this_clone "$remote_sha"; then
+    # A new branch, or the remote's commit was never fetched: a range cannot be named.
+    commits_new_to_the_remote "$local_sha"
+  else
+    "$checker" "$remote_sha..$local_sha"
+  fi
+}
+
+# A tag can name a file or a folder directly. No commit can be listed for it, so
+# nothing about it could have been reviewed.
+refuse_what_names_no_commit() {
+  echo "pre-push: $1 does not name a commit, so it cannot have been reviewed. Not pushed." >&2
+  exit "$refused_exit_code"
+}
+
+refuse_push() {
+  {
+    echo "pre-push: these commits have not been through the push chain:"
+    sed 's/^/  /' <<<"$1"
+    echo "Run /push-chain in an agent session (or: claude -p \"/push-chain\"), then push again."
+    echo "To push without it, once: SKIP_PUSH_CHAIN=1 git push ..."
+  } >&2
+  exit "$refused_exit_code"
+}
+
+unreviewed=""
+while read -r local_ref local_sha _remote_ref remote_sha; do
+  found=$(unreviewed_commits_for_ref "$local_ref" "$local_sha" "$remote_sha")
+  unreviewed+="$found"$'\n'
+done
+
+unreviewed=$(sort -u <<<"$unreviewed" | sed '/^$/d')
+[ -z "$unreviewed" ] || refuse_push "$unreviewed"

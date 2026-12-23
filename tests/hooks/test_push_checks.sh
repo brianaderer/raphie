@@ -576,6 +576,36 @@ test_finished_branches_never_offers_a_branch_named_local() {
     line_for_branch "$repo" local/private-history
 }
 
+test_finished_branches_holds_a_branch_with_more_uncommitted_files_than_a_pipe_holds() {
+  local repo worktree file_number
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_in_a_worktree "$repo" build/package)
+  for file_number in $(seq 1 2000); do : > "$worktree/src/unfinished-$file_number.py"; done
+  expect_stdout_holding "held	build/package	uncommitted work" "a branch with two thousand uncommitted files is held" \
+    line_for_branch "$repo" build/package
+}
+
+test_finished_branches_holds_a_branch_whose_worktree_folder_is_gone() {
+  local repo worktree
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_in_a_worktree "$repo" build/package)
+  rm -rf "$worktree"
+  expect_stdout_holding "held	build/package	git cannot read its worktree" "a branch whose worktree folder was deleted is held" \
+    line_for_branch "$repo" build/package
+}
+
+test_finished_branches_never_offers_a_release_branch_an_earlier_run_made() {
+  local repo
+  repo=$(new_repo_with_a_base); add_branch_in_a_worktree "$repo" release/2026-01-01-abc1234 >/dev/null
+  expect_stdout_holding "held	release/2026-01-01-abc1234	it is a release branch" "a clean release branch left by an earlier run is held" \
+    line_for_branch "$repo" release/2026-01-01-abc1234
+}
+
+test_finished_branches_reports_a_branch_it_cannot_count_as_an_error() {
+  local repo commit_that_does_not_exist=1111111111111111111111111111111111111111
+  repo=$(new_repo_with_a_base)
+  echo "$commit_that_does_not_exist" > "$repo/.git/refs/heads/broken"
+  expect_exit 2 "a branch naming a commit that does not exist is an error" finished_branches "$repo"
+}
+
 test_finished_branches_leaves_out_the_base_and_a_branch_with_nothing_new() {
   local repo
   repo=$(new_repo_with_a_base)

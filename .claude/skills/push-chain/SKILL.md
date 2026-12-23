@@ -226,7 +226,8 @@ gh run list --commit "$sha" --json databaseId,workflowName,status,conclusion,url
 git ls-remote origin refs/heads/main     # must print $sha
 ```
 
-Then run `/test-boot main github`: a fresh clone from GitHub, the README followed as written,
+Then run `/test-boot $sha github`, naming the pushed commit and not `main`, since the local
+`main` may have been left behind: a fresh clone from GitHub, the README followed as written,
 the project used.
 
 When both hold, remove the release worktree and delete the release branch, which `main` now

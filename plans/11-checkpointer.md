@@ -142,6 +142,11 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The checkpoint tables are not searched for the program's secrets (OPEN-27). This
+  is a known limit, accepted: the model is never given the key and so has nothing to repeat; the
+  only ways a secret reaches a checkpoint are a person typing it into a prompt or a faulty
+  service echoing it. The saver's serializer is left as LangGraph made it, so a checkpoint stays
+  exactly what was sent.
 - 2026-12-23: `test-model --resume <key>` is removed (OPEN-25). A resume reads no prompt and
   never starts a new run: a run key or a checkpoint id that no run has is an error that names
   it, with exit code 2.
@@ -159,6 +164,10 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: OPEN-27 resolved as a known limit, in the commit that adds this entry: the
+  checkpoint tables are not searched for the program's secrets, and the saver's serializer is
+  not changed. The limit is stated in `docs/architecture/agent.md` and
+  `docs/architecture/database.md`. Nothing built.
 - 2026-12-23: Built, in the commit that adds this entry: `list-checkpoints <run key>` and
   `resume <run key> --from <checkpoint id>`, on the proposed names (`src/cli/list-checkpoints.ts`,
   `src/cli/resume.ts`); `resumeHello` and `rebuiltHelloCall` in `src/agent/hello.ts`, over

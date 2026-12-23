@@ -62,6 +62,13 @@ the first checkpoint is not yet in the state: LangGraph keeps the input under it
 (`START`), and `rebuiltHelloCall` reads it there. The state holds the request and the answer, never the
 model's key.
 
+**Known limit: secrets in checkpoints.** The checkpoint tables are not searched for the program's
+secrets, unlike the request log and the recorder's rows (OPEN-27, resolved as a known limit in
+`plans/90-open-questions.md`). The saver's serializer is LangGraph's own, unchanged, so a checkpoint
+stays exactly what was sent and a resume can rebuild its call from it. The model is never given
+the key, so it has nothing to repeat; a secret reaches a checkpoint only if a person types it into
+a prompt or a faulty service echoes it.
+
 **The timeline** (`src/agent/timeline.ts`) puts the run's start, its checkpoints and its end in
 order. The span up to the first checkpoint is `starting`; each later span is named for the step
 whose result the checkpoint at its end holds; the last, up to the run's end, is `finishing`.

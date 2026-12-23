@@ -78,8 +78,10 @@ Secrets are kept out of the recorder's rows by the same two guards as the reques
 program's own secret values (the OpenAI key, `DATABASE_URL` and its password) is removed wherever it
 appears in a run's input, its failure text, and each request and response. So a key that a service
 repeats in an error text is stored as `[hidden, <n> characters]`. The checkpointer's tables are not
-covered: LangGraph writes them itself, and a model's answer that repeats the key is saved there in
-clear (OPEN-27 in `plans/90-open-questions.md`).
+covered, a known limit accepted by the owner (OPEN-27, resolved, in `plans/90-open-questions.md`):
+LangGraph writes them itself, and its serializer is left as it is, so a checkpoint stays exactly
+what was sent. A secret reaches them only if a person types it into a prompt or a faulty service
+echoes it, since the model is never given the key.
 
 **Closing.** `pg`'s pool says it has ended before its connections have closed. `close()` waits
 for each one, because a server stopped straight after would cut off a connection still closing.

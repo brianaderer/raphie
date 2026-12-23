@@ -363,6 +363,14 @@ Structure:
 The brief's two worked examples, an operator and a payments supplier, show the tailoring
 expected. They are in `docs/challenge-brief.md`.
 
+**The alignment score is a stub, and is not built yet.** Each finished email is to come back with
+two numbers from an embedding model: how much nearer it is to the tone asked for than to the
+other tone, and how closely it matches what the model was told about the company. They are
+reported only: no email is ever rejected on them, and the six rules above are the only things
+that reject a draft. An embedding mostly measures what a text is about, not how it sounds, so
+treat the tone number as a rough signal. The plan is in `plans/12-guards.md` and
+`plans/15-smoke-and-evals.md`.
+
 ### How it will be judged
 
 - Clean, well-organized code.

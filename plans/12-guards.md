@@ -1,6 +1,6 @@
 # 12 — Guards (DRAFT)
 
-[← Index](00-index.md) · [01 Requester](01-requester.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [10 Agent](10-agent.md) · [11 Checkpointer](11-checkpointer.md) · [Open questions](90-open-questions.md)
+[← Index](00-index.md) · [01 Requester](01-requester.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [10 Agent](10-agent.md) · [11 Checkpointer](11-checkpointer.md) · [15 Smoke and evaluation suite](15-smoke-and-evals.md) · [Open questions](90-open-questions.md)
 
 ## Goal
 
@@ -18,6 +18,13 @@ A draft that passes every condition is rendered. For a draft that fails any, the
 report the failures and do nothing more. What is done about a failure is the agentic system's
 to handle, step by step, and is scoped separately (`plans/10-agent.md`).
 
+Beside the conditions, the guards hold one check of another kind: the **alignment score**, a
+quick embedding check of the finished email for alignment of tone and of content. It asks an
+embedding model for vectors and reports two numbers with the email. It never rejects a draft:
+the six conditions remain plain code and the only things that do. It is a stub
+(`README.md` says so), and its definitions are shared with the smoke suite
+(`plans/15-smoke-and-evals.md`).
+
 ## Flow
 
 ```mermaid
@@ -30,6 +37,9 @@ flowchart TD
   R --> V{any condition failed?}
   V -- no --> P[guards: status pass]
   P --> T[the text is rendered]
+  T --> AL[alignment score: the body and the company text the model was given are embedded, through the handler]
+  AL -- "the embedding call fails" --> AX[the email stands as rendered and stored; no score, and the reason, are returned with it]
+  AL --> AS[tone alignment and input-output correlation are returned with the email and stored under the run key; nothing is rejected on them]
   V -- yes --> J[guards: status reject, carrying every issue]
   J --> H[the failures are reported to the agentic system; the guards' part ends here]
   H -.-> N[handled by the agentic system, to be scoped: the failure is checkpointed, and the draft goes back to the model with its issues, three drafts in all at most]
@@ -82,12 +92,30 @@ their first words count for the rule against two consecutive sentences starting 
 The punctuation ends a sentence only when a space, a new line or the end of the draft
 follows it, so "3.5" is not split. An empty line is not a sentence.
 
+**The alignment score** *(the arithmetic is proposed; definitions in
+`plans/15-smoke-and-evals.md`, The scores)*: two numbers, each with the name of the embedding
+model that produced them, or no numbers and the reason the embedding call failed.
+
+- **tone alignment**: the cosine similarity of the body to the text of the tone asked for, minus
+  its similarity to the text of the other tone. The tone texts are the two fixed texts of the
+  prompt's `tone` segment (`plans/10-agent.md`). Positive means nearer the tone asked for.
+- **input-output correlation**: the cosine similarity of the body to the text of the prompt's
+  `company_info` segment, as the model was given it. Higher means the email is about the company
+  it was told about.
+
+The **body** is what the model wrote, without the greeting and sign-off the program adds; the
+sign-off differs by tone and would otherwise be measured. An embedding mostly says what a text is
+about, so tone alignment is a weak signal; neither number is read against a fixed bar.
+
 ## Edge contracts
 
 **The package** (`src/guards/`) *(file layout proposed)*: one file per condition under
 `src/guards/conditions/`, each exporting one condition, and the wrapper beside them. A
 condition is plain code: it imports no model package and makes no request. Adding a rule is
-adding a file and listing it; the wrapper does not change.
+adding a file and listing it; the wrapper does not change. The alignment score is not a
+condition and is not listed with them *(proposed: `src/guards/alignment/`)*; it reaches the
+embedding model only through the agentic request handler, as every model call does
+(`plans/07-agentic-request-handler.md`), so it too imports no model package.
 
 **Input**: the stream of events of one model request, as the agentic request handler passes
 it on (`plans/07-agentic-request-handler.md`): the request's status, then the model's text as
@@ -126,7 +154,30 @@ conditions run on the whole email, so the count of exclamation marks and the rul
 consecutive sentences starting alike cover the text a person will see.)*
 
 **What the guards hand back**: the verdicts, and on a rejection every issue. The guards
-report; they do not checkpoint, do not ask the model for anything and do not count drafts.
+report; they do not checkpoint and do not count drafts. The conditions ask no model for
+anything. The alignment score asks the embedding model for vectors, once per run, and nothing
+else.
+
+**The alignment score** *(proposed, as the simplest stub that meets the decisions)*:
+
+- it runs once per run, after the draft that passed every condition is rendered; never on a
+  rejected draft;
+- one embedding request, through the handler, with two inputs: the body and the `company_info`
+  text. The tone texts' vectors are computed once and kept, keyed by the embedding model and a
+  hash of the text, and computed again when either changes (`plans/15-smoke-and-evals.md`);
+- the embedding model is the tool's one embedding model, set by `OPENAI_EMBEDDING_MODEL`
+  (OPEN-37);
+- the two numbers are returned with the email, shown on a line after it, and stored under the
+  run key; the embedding call is stored whole, like every call (`plans/09-database.md`,
+  `plans/11-checkpointer.md`);
+- nothing is rejected on them, whatever their value;
+- when the embedding call fails after the requester's retries, the email is still returned and
+  stored, with no numbers and the reason; the run succeeds;
+- cost: one request per run, about 350 input tokens, at $0.02 per million tokens for the
+  recommended model, under a thousandth of a cent; time: one round trip, not measured, after the
+  email is shown, so the person does not wait for the email.
+- two events are added *(names proposed)*: alignment scored, carrying both numbers and the
+  model; alignment unavailable, carrying the reason.
 
 **What the agentic system does with a rejection** is scoped as the next step and will be
 recorded in `plans/10-agent.md` and `plans/11-checkpointer.md`. Already decided, and carried
@@ -184,6 +235,19 @@ Written first. The conditions and the wrapper need no service and no database.
 - a condition that raises fails the run with that condition's name, and no pass is emitted;
 - a condition that answers late is waited for.
 
+`tests/guards/alignment.test.ts`, offline, against a local server speaking the embeddings
+wire format:
+
+- for a passing email, one embedding request is made, through the handler, holding the body
+  and the `company_info` text, and not the greeting or the sign-off;
+- tone alignment is the similarity to the chosen tone's vector minus the other's, and input-output
+  correlation the similarity to the `company_info` vector, both returned with the email;
+- a rejected draft makes no embedding request;
+- an embedding service that fails on every attempt leaves the email returned and stored, with no
+  numbers and the reason, and the run succeeded;
+- a very low score rejects nothing: the email is returned;
+- the embedding call is in the request log, the tally and before the alerter.
+
 The tests of what follows a rejection (the checkpoint, the addendum, the limit of three
 drafts, that only a passing draft is rendered) belong to the agentic system and are written
 when that step is scoped.
@@ -196,13 +260,30 @@ when that step is scoped.
    to "built".
 3. The guards attached to a step of the graph, and the handling of a rejection. After the
    agentic system's handling is scoped.
+4. The alignment score, as a stub. After the handler can make an embedding call
+   (`plans/15-smoke-and-evals.md`, Rollout 1) and OPEN-37 is ruled.
 
 ## Open in this plan
 
-Nothing is logged as open. The items marked *(proposed)* await sign-off.
+- OPEN-37: which embedding model the tool uses, for the alignment score and the smoke suite.
+
+The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The tool needs an embedding model, and the same one serves the alignment score
+  and the smoke suite (`plans/15-smoke-and-evals.md`).
+- 2026-12-23: The alignment score is a stub, and `README.md` says so.
+- 2026-12-23: One way to measure alignment, open to better: alignment with the tone asked for,
+  and correlation between what went into the prompt and what came out. Kept simple.
+- 2026-12-23: The guards gain a quick embedding check of each finished email for alignment of
+  tone and of content. Its score is returned with the finished email and does not gate: no
+  email is rejected on it for now. This replaces the earlier statement that no guard asks a
+  model, for this one check only. The six conditions stay plain code, ask no model, and are
+  the only things that reject a draft.
+- 2026-12-23 *(superseded by the entry above, for the alignment score only)*: A guard does not
+  ask a model: a condition is code. (Recorded first in the change log entry that replaced the
+  stub, below.)
 - 2026-12-23: The known prefixes are Mr., Mrs., Ms., Dr., Prof., Sr., Jr. and St., matched
   whatever their capitals. Sentence punctuation ends a sentence only when a space, a new line
   or the end of the draft follows it. An empty line is not a sentence.
@@ -237,6 +318,9 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The alignment score added to the goal, the flow, the data model, the edge
+  contracts, the tests and the rollout, as a stub that rejects nothing; the statement that no
+  guard asks a model is superseded for it alone. Not built. OPEN-37 logged.
 - 2026-12-23: Brought onto the build line. This plate's questions are renumbered so they do
   not collide with other branches: OPEN-21 became OPEN-30 and OPEN-22 became OPEN-31.
 - 2026-12-23: Noted that the greeting and the sign-off come from the program, and proposed
@@ -254,6 +338,6 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   check on completion of the stream, and the return of a rejected draft to the agent. The
   three points the stub listed as not designed are now settled or logged: which guards exist
   (the brief's six), what a failure leads to (back to the model; the limit is OPEN-30), and
-  whether a guard asks a model (it does not: a condition is code). Nothing of this plate is
-  built.
+  whether a guard asks a model (it does not: a condition is code; *superseded for the
+  alignment score, see Decided*). Nothing of this plate is built.
 - 2026-12-23: Stub written.

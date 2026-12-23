@@ -1,0 +1,455 @@
+# 15 — Smoke and evaluation suite (DRAFT)
+
+[← Index](00-index.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [09 Database](09-database.md) · [10 Agent](10-agent.md) · [11 Checkpointer](11-checkpointer.md) · [12 Guards](12-guards.md) · [Open questions](90-open-questions.md)
+
+## Goal
+
+A suite that runs the real email pipeline against live models, a set number of times over a set
+of cases, and pins what comes out against known behaviour. It is how the project learns whether
+a change to a prompt, a model or a setting has changed the emails, which `npm test` cannot show,
+because `npm test` never calls a live model (`plans/07-agentic-request-handler.md`).
+
+Each run of a case produces one email, or a failure. The suite runs every check the project has
+on it, the six guards first, and computes scores from embeddings: a vector of numbers that a
+model returns for a text, such that texts about related things have vectors pointing in nearly
+the same direction. Two texts are compared by the cosine of the angle between their vectors,
+their **cosine similarity**: 1 is the same direction, 0 is unrelated.
+
+**Pinned against known behaviour**, in measurable terms *(the measures and the band are
+proposed)*:
+
+- for each case, a **baseline** is kept: from one accepted suite run, the share of runs whose
+  first draft passed the guards, the share that produced an email within the draft limit, and
+  for each score its median and its spread (the gap between the lowest and highest quarter of
+  runs, the interquartile range);
+- a later suite run **holds** for a case when its share of emails produced is no lower than the
+  baseline's, its share passing at the first draft is no more than one run in five below the
+  baseline's, and each score's median lies inside the baseline's median plus or minus 1.5 times
+  its spread;
+- anything outside that is **drift**, reported with the case, the measure, the baseline and the
+  new value. Drift is a report for a person, never a failure of `npm test` or of continuous
+  integration;
+- a baseline is replaced only by a person accepting a suite run as the new one, with the reason.
+
+Until a first baseline is accepted, the suite reports figures and judges nothing: no absolute
+number for any score is known to mean "good".
+
+The suite also serves the checklist rows a person must judge (`docs/challenge-criteria.md`, C11,
+C31, C32): every email it produces is written to a file a person can read beside the brief.
+
+## Flow
+
+```mermaid
+flowchart TD
+  S[a person runs the smoke command with cases, runs per case and a spending limit] --> V{settings complete: key, embedding model, limit?}
+  V -- no --> X0[stop before any call: name what is missing, exit 2]
+  V --> RV[reference vectors: the two sample emails and the two tone texts, read from the kept store]
+  RV -- "missing or stale" --> RE[embed them once, through the handler, and keep them]
+  RE -- "the embedding call fails" --> X1[stop before any case runs: no score could be computed; exit 1]
+  RE --> L
+  RV -- kept and current --> L[for each case, for each run]
+  L --> B{spending so far plus one run's worst case over the limit?}
+  B -- yes --> X2[stop starting runs; finished runs are kept and reported; the report says the limit stopped it; exit 1]
+  B -- no --> P[the email pipeline runs on the case, under a run key of its own, through the handler]
+  P -- "the model fails after the requester's retries" --> F1[the run is recorded as failed, with its attempts; the suite goes on]
+  P -- "every draft rejected by the guards" --> F2[the run is recorded as producing no email, with each draft's issues; the suite goes on]
+  P -- an email --> K[every other known check is run on the email]
+  K --> E[the email, the case's input text and the sample are embedded, through the handler]
+  E -- "the embedding call fails" --> F3[the run keeps its email and its checks, and has no scores, with the reason]
+  E --> SC[scores computed and stored under the run key]
+  F1 --> L
+  F2 --> L
+  F3 --> L
+  SC --> L
+  L -- every run done --> A[aggregate per case: shares, medians, spreads]
+  A --> C{a baseline exists for the case?}
+  C -- no --> R0[report the figures; nothing is judged]
+  C -- yes --> D{every measure inside its band?}
+  D -- yes --> R1[the case holds]
+  D -- "a score below or above its band, or a share fell" --> R2[drift: the case, the measure, the baseline and the new value]
+  R0 --> O[report and every email written to the results folder; exit 0 unless a stop above]
+  R1 --> O
+  R2 --> O
+```
+
+## Data model
+
+*(All proposed, unless listed under Decided.)*
+
+**A case**: a name; the four inputs the brief asks a person for (recipient, company, description,
+tone); the helper's answer to play for it (its hints and its confidence), or that the helper
+fails; which sample email it is compared with, if any; and, for the rewrite case only, a recorded
+rejected first draft to start from. Cases are files under `evals/cases/`, one per case, read by
+the suite and never sent to the model whole: only the four inputs and the hints reach the
+pipeline, by the same path a person's answers do.
+
+**The helper's answer in a case** is played through the helper's stand-in
+(`plans/06-helper-stub.md`) with that answer, so the case is the same every run and does not
+depend on the real helper, which answered only errors on 2026-12-23
+(`docs/helper-endpoint-outage.md`). A flag lets a person use the real helper instead.
+
+**A suite run**: its own key; when it started; the cases, the runs per case, the spending limit,
+the models (writing and embedding) and the commit of the code; what it spent; how it ended.
+
+**A run** is one ordinary pipeline run (`plans/09-database.md`, `pipeline_runs`) under its own run
+key, carrying the suite run's key and the case's name. Everything the record already keeps is
+kept: every model call whole, every checkpoint (`plans/11-checkpointer.md`). Nothing about a run
+is held only by the suite.
+
+**A result per run**: the email, or the failure; the number of drafts; each draft's guard
+verdicts and issues; the result of every other check (below); every score, each with the
+embedding model that produced it and the reference it was compared with; the tokens and the time
+spent.
+
+**The aggregate per case**, over its runs: the share that produced an email; the share whose
+first draft passed the guards; for each guard, how often it rejected; for each other check, the
+share that passed; for each score, the median, the lowest, the highest and the interquartile
+range; and the median time and spend per run.
+
+**"n runs over x cases"**: x is the number of cases chosen, and n the number of times each is
+run, so a suite run is n × x pipeline runs, each writing between one and three drafts
+(`plans/12-guards.md`). Defaults: every case (eleven, below) and n = 5, so 55 runs. Both are
+options of the command; n is also a setting, `SMOKE_RUNS_PER_CASE`. Five is the least that gives
+a median and a spread worth reading; it is judgement, to be revisited once a first suite run
+shows how much a score varies.
+
+**Reference vectors**: the vectors of the two sample emails and of the two tone texts, computed
+once and kept, keyed by the embedding model's name and a hash of the exact text embedded. A kept
+vector is stale when either changes: the embedding model setting names another model, or the
+text (a sample email, or a tone text in `src/agent/prompts/`) is edited. A stale or missing
+vector is computed again, through the handler, before any case runs. Where they are kept is
+`plans/09-database.md`'s to decide; proposed: a table of their own, `reference_vectors`, so the
+call that made each one is recorded like every other.
+
+**Baselines**: one file per case under `evals/baselines/`, committed, holding the aggregate of the
+accepted suite run, its key, the commit and models it ran on, and the reason it was accepted.
+
+## The cases
+
+Decided: the brief's two examples are cases, and their emails are the samples
+(`docs/challenge-brief.md`, Examples).
+
+The samples are samples of tailoring and voice, not passing cases for the guards. Counted the way
+the guards count, the first example has a sentence of 32 words and the second has sentences of
+33 and 32 (`docs/challenge-criteria.md`, the note above C21), so both break the rule against a
+sentence over 30 words. No test or case expects them to pass the guards, and no case checks
+that an email resembles them in length or structure. The generated email for each is held to
+all six rules like any other.
+
+The sample emails are never shown to the model that writes the email, in any prompt
+(`AGENTS.md`, rule 9). They are sent only to the embedding model, as text to be turned into a
+vector, and the vector is used only by the suite's and the guards' arithmetic.
+
+Proposed beyond the two, each with why it exists:
+
+| Case | Inputs | Helper's answer | Compared with | Why |
+|---|---|---|---|---|
+| `brief-operator` (decided) | Jane Doe, Riverline Sportsbook, the brief's description, direct | operator, US, high volume, high KYC, confidence 0.85 *(the hints are read from the example's heading; the brief gives none)* | sample 1 | C32: the brief's first example |
+| `brief-payments` (decided) | Jane Doe, ApexPay Gaming, the brief's description, warm | payments supplier, crypto-related, mixed motion, confidence 0.55 *(proposed: the middle treatment, since the example speaks "from the outside")* | sample 2 | C32: the brief's second example |
+| `operator-warm` | as `brief-operator`, warm | as `brief-operator` | sample 1 | with `brief-operator`, the same input in both tones: C11 |
+| `payments-direct` | as `brief-payments`, direct | as `brief-payments` | sample 2 | the other tone pair: C11 |
+| `confidence-high` | Alex Gould, Big Bet Sports, the brief's CLI example description, direct | the brief's sample hints, confidence 0.85 | none | the top treatment of "How the tool handles confidence" (`README.md`) |
+| `confidence-middle` | as above | the same hints, confidence 0.55 | none | the middle treatment: only the broad kind of company, as likely |
+| `confidence-low` | as above | the same hints, confidence 0.15 | none | the bottom treatment: C16, 0.15 against 0.85 |
+| `confidence-missing` | as above | the same hints, no confidence field | none | a missing confidence takes the bottom treatment |
+| `helper-fails` | as above | 503 on every attempt | none | C15: an email is still written |
+| `not-an-operator` | an invented affiliate: a site that reviews sportsbooks and sends them players | affiliate, confidence 0.85 | none | C19: the kind of company steers the email; the brief names affiliates |
+| `rewrite` | as `brief-operator` | as `brief-operator` | sample 1 | the path after a rejection: the run is resumed from a checkpoint holding a recorded first draft that breaks two rules, so the live call is the rewrite |
+
+The three confidence cases and the missing one share every input but the confidence, so any
+difference between them is the treatment's. `confidence-high` against `confidence-low` is the
+pair C16 asks to be seen to differ.
+
+## The scores
+
+Every score is a cosine similarity, or a difference of two, computed by plain code from vectors
+the embedding model returned. What is embedded of a generated email is its **body**: the text the
+model wrote, without the greeting and the sign-off the program adds (`plans/10-agent.md`). The
+sign-off differs by tone ("Best," or "Warm regards,"), so leaving it in would make the tone
+score measure the program's own words.
+
+The documentation's own description is the limit of what any of them means: OpenAI's guide says
+embeddings "measure the relatedness of text strings" and that a similarity score does not tell
+"the probability that a result is relevant"; it says nothing of tone or style. Read as: a score
+says what an email is about, much more than how it sounds.
+
+**Similarity to the sample** *(decided: decision B)*. The body against the body of the case's
+sample email. Higher means the email is about the same things as the brief's example: the same
+support problems, the same offer. It cannot say whether the email is as good, whether it obeys
+the rules (the samples do not), or whether it sounds like the sample. Only for cases that name a
+sample.
+
+**Tone alignment** *(decided in outline: decision H; the arithmetic is proposed)*. The body
+against the text of the tone asked for, minus the body against the text of the other tone. The
+two tone texts are the `tone` segment's two fixed texts (`plans/10-agent.md`), the same words the
+model was given, so nothing new is written to measure tone. Positive means the email is nearer the
+tone it was asked for than the other one; taking the difference cancels most of what the two tone
+texts share. It cannot show that the email sounds direct or warm to a person: the tone texts
+describe a way of writing, and an embedding mostly answers what a text is about. It is a weak
+signal until a baseline shows its spread, and a person's reading (C11) stays the check.
+
+**Correlation between input and output** *(decided in outline: decision H; the arithmetic is
+proposed)*. The body against the text of the `company_info` segment the model was given: what
+the person typed and the hints as the confidence treatment passed them on. Higher means the email
+is about the company it was told about. It cannot tell a hint used well from a hint repeated, and
+it cannot catch an invented fact: an email that claims the company handles crypto when it was not
+told so can still score high.
+
+**Suggestions for accuracy**, each *(proposed)*, with its cost:
+
+1. **Both samples, and the difference.** For the two brief cases, the body against its own sample
+   minus the body against the other sample. All Raphie emails are about support automation, so
+   raw similarity to any one is high; the difference says whether this email is nearer the right
+   example. Cost: one more cosine per run, no extra call (the vectors are kept).
+2. **The two tones of one input against each other.** For each tone pair of cases, the median
+   similarity between the direct email and the warm email of the same input. Near 1 means the
+   tone changed little in what was said. Cost: arithmetic only, over vectors already made.
+3. **A rubric scored by a model, beside the embeddings.** A second model reads each email and
+   answers, one question at a time, whether each content requirement is met (C8, C9, C10) and
+   which tone it reads as, with a reason. This is the only way here to judge what an embedding
+   cannot. Cost: one more model call per email (55 per default suite run, at the writing
+   model's price), a prompt that must meet `AGENTS.md`, rule 9 (it states each requirement as a
+   concept and shows no sample answer), and its own variance, so its answers are aggregated like
+   any score. It goes through the handler like every call.
+4. **A baseline from repeated runs.** Each score read against its own median and spread for that
+   case, never against a fixed number (the Goal above). Cost: one accepted suite run per case
+   before anything is judged, and a new one whenever the writing or embedding model changes.
+5. **Embed sentences as well as the whole body.** The highest similarity of any sentence of the
+   body to the input text, beside the whole-body score, so a single sentence about the company
+   in an otherwise generic email is seen. Cost: one embedding input per sentence, about 8 more
+   per run, still one request.
+
+## Known checks the suite runs
+
+On every draft: the six guards (`plans/12-guards.md`), counted as they count, with every issue.
+
+On every email produced, the content the brief requires (`docs/challenge-criteria.md`, C6 to C10).
+None of these checks is built, and none is a guard; whether any becomes one is the owner's to
+decide later. Here they are checks the suite reports:
+
+| Row | What is checked | How |
+|---|---|---|
+| C6 | the recipient's name | code: the greeting holds the first name. True by construction today, since the program writes the greeting; the check proves it stays so |
+| C7 | the company's name | code: the body holds the company's name, or its first word as the short form a person would use ("Riverline") *(the short-form rule is proposed)* |
+| C8 | commentary on why the company's space suits automation | needs a model to judge (suggestion 3); input-output correlation is a weak stand-in |
+| C9 | a clear value proposition | needs a model to judge (suggestion 3) |
+| C10 | a suggestion of a call or meeting | needs a model to judge (suggestion 3); code can check only that the body ends with a question, which is a structural hint and not the requirement |
+
+Also run on every run *(proposed)*:
+
+- **the record is whole** (`AGENTS.md`, rule 9.6): every model call the run made, embedding calls
+  included, is stored under its run key with what was sent and what came back;
+- **no salutation from the model**: the body neither opens with a greeting nor closes with a
+  sign-off (`plans/10-agent.md`, Tests);
+- **the treatment took**: for the confidence cases, the `company_info` segment the model was given
+  holds every hint, only the broad two, or none, as the treatment says. This is a check on the
+  prompt, in code, not on the email.
+
+C11, C31 and C32 are a person's to judge. The suite's part is to write each email, by case and
+run, into the results folder, with the brief's sample beside it.
+
+## OpenAI's evaluation product
+
+Decision E said OpenAI's evaluation product is used if OpenAI offers one. It no longer does:
+
+- The installed `openai` package, version 7.82.1, still has the client for it,
+  `client.evals` with `create`, `retrieve`, `update`, `list`, `delete` and `runs`, and its
+  graders: string check, text similarity (with `cosine` among its metrics), a model that scores,
+  a model that labels, a Python script, and a combination of these. It could grade stored outputs
+  given as a file of lines. But the package marks it: "The Evals API shut down on November 30,
+  2026" and "@deprecated ... Use Promptfoo instead" (`node_modules/openai/resources/evals/evals.d.ts`).
+- OpenAI's deprecations page lists, shut down on 2026-11-30, the "Evals API and dashboard,
+  Datasets, prompt optimizer, and graders for eval workflows", replaced by "Promptfoo"; and the
+  stand-alone grader endpoints "/alpha/graders/run and /alpha/graders/validate" now "return HTTP
+  410" (`https://developers.openai.com/api/docs/deprecations`;
+  `node_modules/openai/resources/fine-tuning/alpha/graders.d.ts`).
+- OpenAI's migration page describes Promptfoo as "an open-source CLI and library for evaluating
+  and red-teaming AI apps and agents" (`https://developers.openai.com/cookbook/examples/evaluation/moving-from-openai-evals-to-promptfoo`).
+  Promptfoo's own documentation lists, among its checks, `similar` ("Embeddings and cosine
+  similarity are above a threshold"), `llm-rubric`, `javascript`, `cost` and `latency`, and a way
+  to grade outputs already made, with `--model-outputs` (`https://www.promptfoo.dev/docs/configuration/expected-outputs/`).
+
+So the condition of decision E is not met, and nothing of OpenAI's evaluation product is used.
+Whether Promptfoo, its named successor, takes its place is OPEN-38.
+
+## The guard-side alignment score
+
+Decided (G, H, I): the guards gain a quick embedding check on the way out, for alignment of tone
+and of content. Its score is returned with the finished email. It does not reject anything. It is
+a stub, and `README.md` says so. The simplest thing that meets them *(proposed)*, written in
+full in `plans/12-guards.md`:
+
+- it runs once per run, on the draft that passed the guards, not on rejected drafts;
+- one embedding request, through the handler, with two inputs: the body, and the `company_info`
+  text the model was given. The two tone texts' vectors are the kept reference vectors;
+- two numbers come back with the email: **tone alignment** and **correlation between input and
+  output**, as defined above, each with the embedding model's name;
+- they are stored under the run key with the email, and the embedding call is stored whole like
+  every call;
+- when the embedding call fails, the email is still returned and stored, with no scores and the
+  reason;
+- it adds one request per run: about 350 input tokens at the price the documentation lists for
+  the recommended model, $0.02 per million tokens, so under a thousandth of a cent; and one round
+  trip of time, not measured, after the email is shown, so the person does not wait for it.
+
+The smoke suite computes the same two scores the same way, by the same code, and adds its own.
+
+## Edge contracts
+
+**The embedding model** *(decision J; the choice is OPEN-37)*. The tool needs one. The same
+model serves both uses, the suite's scores and the guards' alignment score, so a score from one
+can be read beside a score from the other. It is set by `OPENAI_EMBEDDING_MODEL`, with the
+recommended model as its default, like the provider's other settings. Candidates, from OpenAI's
+documentation and the installed package
+(`node_modules/openai/resources/embeddings.d.ts` lists exactly `text-embedding-ada-002`,
+`text-embedding-3-small`, `text-embedding-3-large`):
+
+| Model | Vector, by default | Price per million tokens | The documentation says |
+|---|---|---|---|
+| `text-embedding-3-small` | 1536 numbers | $0.02 | "our improved, more performant version of our ada embedding model" |
+| `text-embedding-3-large` | 3072 numbers | $0.13 | "our most capable embedding model for both english and non-english tasks" |
+| `text-embedding-ada-002` | not stated on the page read | not stated on the page read | the older model the small one improves on |
+
+Recommended: `text-embedding-3-small`. The emails are short and in English, so the large model's
+stated strength in other languages buys nothing; it is six and a half times cheaper; and the
+`text-embedding-3` models accept a smaller vector size (the `dimensions` option), which ada does
+not. Whether the project's key reaches it is not verified: no call may be made to check, and
+`plans/07-agentic-request-handler.md` records that the key reaches 95 models without listing
+them. The first live call is the check.
+
+**Through the handler** *(proposed; `plans/07-agentic-request-handler.md` must change when this
+is built)*. An embedding request is a model call, so the invariant holds it: the provider module
+is the only place that calls OpenAI's embeddings endpoint, under the requester's limits and
+retries, in the request log whole, in the tally and before the alerter. What changes:
+
+- the handler gains `embed(texts)`, returning one vector per text with the provider, the model,
+  the duration and the attempts, or raising a failure that carries every attempt;
+- the provider interface gains its embedding models, and the two halves of a call it already has
+  for text: the operation that makes one embeddings request for a list of texts, and the reading
+  of the vectors out of the answer;
+- the chooser is given only embedding candidates for an embedding request, so it can never pick
+  a text model for it, nor the reverse;
+- the tally counts embedding calls under their model like any other; the slow alert uses the
+  provider's existing limit, `OPENAI_SLOW_ALERT_MS`;
+- the answer is not streamed: the request's status events are emitted, and no token events;
+- the request log holds the inputs and the vectors whole (about 1536 numbers per text), as
+  `AGENTS.md`, rule 9.6 requires.
+
+**Where a score lives** *(proposed; `plans/09-database.md` must change when this is built)*: a
+table `email_scores`, one row per score: the run key, the draft number, the score's name, its
+value, the embedding model, what it was compared with (a reference vector's key, or the run's
+own input), and when. An evaluation reads a run's scores back by its run key, beside the run's
+calls and checkpoints. The graph's state carries the scores too, so the final checkpoint holds
+them (`plans/11-checkpointer.md`).
+
+**The command** *(proposed)*:
+
+```
+npm run smoke -- [--cases <name,...>] [--runs <n>] [--limit-usd <amount>] [--real-helper] [--accept-baseline "<reason>"]
+```
+
+- `--cases`: by name, every case when absent; `--runs`: n, `SMOKE_RUNS_PER_CASE` when absent, 5
+  when that is unset;
+- `--real-helper` uses the real endpoint in place of the case's played answer;
+- `--accept-baseline` writes this suite run's aggregate as the baseline of each case it ran, with
+  the reason; nothing else writes a baseline;
+- exit code 0 when the suite ran, whatever it found; 1 when a stop in the Flow ended it; 2 for a
+  command or setting written wrong.
+
+**Never part of `npm test` or of continuous integration.** The suite lives under `evals/`, which
+the test runner does not collect (it collects `tests/**/*.test.ts`, `vitest.config.ts`), and no
+script that `npm run check`, the push hook or `.github/workflows/checks.yml` runs starts it. This
+is how both invariants of `plans/07-agentic-request-handler.md` stand: every call the suite makes
+goes through the handler, and the suite is not a test. It is the by-hand replay against live
+models that plan 07 already foresees, run a chosen number of times. The suite's own code is
+tested by `npm test`, offline, against recordings (Tests, below).
+
+**A spending limit per suite run** *(proposed)*. `--limit-usd`, or `SMOKE_LIMIT_USD`, with no
+default: the suite does not start without one. Spending is counted from the token counts each
+answer reports, at the prices per million tokens set for each model in `SMOKE_PRICES` *(the
+writing model's price is not verified here and must be set from OpenAI's pricing page)*. Before
+each run, the suite adds that run's worst case (three drafts and one embedding request at the
+largest answer seen so far) to what has been spent, and starts no run that would cross the limit.
+
+**Where results are written** *(proposed)*: the record in the database, as above; and for a
+person, `evals/results/<suite run key>/`, which git ignores: `report.md` (the aggregate, each
+case held or drifting, and every stop), and one file per run with the email, its checks and its
+scores, beside the case's sample.
+
+## Tests
+
+Written first, under `tests/evals/`, offline: no live model, played back from recorded answers
+(`plans/07-agentic-request-handler.md`), against a real Postgres where a store is involved.
+
+- `tests/evals/cosine.test.ts`: two equal vectors give 1; two at right angles give 0; opposite
+  give minus 1; vectors of different lengths are refused, not compared; a zero vector is refused.
+- `tests/evals/scores.test.ts`: tone alignment is the similarity to the chosen tone minus the
+  similarity to the other, and is positive for a body nearer the chosen one; the body embedded
+  excludes the greeting and the sign-off; correlation is computed against the `company_info` text
+  the model was given, not against what the person typed alone.
+- `tests/evals/aggregate.test.ts`: the median, the lowest, the highest and the interquartile range
+  of a known list; the share passing at the first draft counts a run whose second draft passed as
+  not passing; a run with no scores counts in the shares and not in a score's figures.
+- `tests/evals/baseline.test.ts`: a median exactly on the band's edge holds; just outside drifts;
+  a share that fell by more than one run in five drifts; with no baseline nothing is judged.
+- `tests/evals/limit.test.ts`: with spend plus the worst case over the limit, no further run
+  starts and the finished runs are kept; with no limit set, the suite refuses before any call;
+  spend is counted from the recorded token counts and the set prices.
+- `tests/evals/reference-vectors.test.ts`: a kept vector is used when its model and text hash
+  match; changing either makes it stale and it is computed again; the recorded embedding call is
+  stored under its run key.
+- `tests/evals/collection.test.ts`: nothing under `evals/` is collected by `npm test`.
+- `tests/evals/failure-paths.test.ts`: a recorded embedding failure leaves the run's email and
+  checks, with no scores and the reason; a recorded model failure leaves a failed run and the
+  suite goes on to the next.
+- `tests/evals/checks.test.ts`: C6 and C7's code checks, each at its boundary (the short form of
+  the company's name passes, another company's name does not).
+
+## Rollout
+
+1. The embedding call through the handler (plan 07's change), its tests against a local server.
+   Then one real embedding call, made by a person, and its record read (`AGENTS.md`, rule 9.7).
+2. The guard-side alignment score, as the stub of `plans/12-guards.md`; `README.md` already says it
+   is a stub.
+3. The cases, the reference vectors, the scores and the aggregate, each from its failing test.
+4. The command with its spending limit. A first suite run of one case, one run, read whole, then
+   the full default.
+5. A first baseline accepted by a person. Until then, figures only.
+6. Suggestions 1 to 5, as the owner rules on them.
+
+## Open in this plan
+
+- OPEN-37: which embedding model the tool uses.
+- OPEN-38: OpenAI's evaluation product is shut down; whether Promptfoo, its named successor, is
+  used in its place.
+
+The items marked *(proposed)* await sign-off.
+
+## Decided
+
+- 2026-12-23: The tool needs an embedding model. The same model serves the smoke suite's scores
+  and the guards' alignment score.
+- 2026-12-23: The embedding check in the guards is a stub, and `README.md` says so.
+- 2026-12-23: One way to check alignment, open to better: alignment with the tone asked for, and
+  correlation between what went into the prompt and what came out. It is kept simple.
+- 2026-12-23: The guards gain a quick embedding check of each finished email for alignment of
+  tone and of content. Its score is returned with the email. It does not gate: no email is
+  rejected on it for now.
+- 2026-12-23: The aim is a full evaluation suite.
+- 2026-12-23: If OpenAI offers an evaluation product or model for this, it is used as well.
+  *(Its condition is not met: OpenAI's evaluation product shut down on 2026-11-30; see above and
+  OPEN-38.)*
+- 2026-12-23: The smoke suite runs the guards and every other known check the project has.
+- 2026-12-23: Suggestions that make the suite more accurate are welcome, each with its cost.
+- 2026-12-23: The brief's two example emails are the samples. A similarity score is produced from
+  embeddings of a generated email and the sample.
+- 2026-12-23: There is a smoke suite: tests that run live model calls a set number of times over a
+  set of cases and pin the results against known behaviour, with evaluations built on
+  embeddings.
+
+## Change log
+
+- 2026-12-23: Plate written. Nothing of it is built. It depends on changes to
+  `plans/07-agentic-request-handler.md` (the embedding call) and `plans/09-database.md` (where
+  scores and reference vectors are kept), which are listed here and not made. OPEN-37 and
+  OPEN-38 logged.

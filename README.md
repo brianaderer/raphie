@@ -317,11 +317,11 @@ existing machinery to dial in our accuracy over time.
 ### Testing
 
 I would also expand the testing suite. The smoke suite calls the real helper on every pass, so
-edge cases that need a chosen helper answer aren't pinned and tested yet: low confidence next
-to high confidence, a helper failure, and a rewrite after a rejected draft. With the real helper
-down, the suite can only ever show the no-hints path. I would add an option that plays a case's
-helper answer through the local stand-in, so the 0.15 and 0.85 treatments can be seen side by
-side.
+a test can't control what the helper sends back. That leaves the cases that depend on the
+helper's answer unpinned and untested: a low confidence answer next to a high one, and a helper
+that fails. A rewrite after a rejected draft isn't pinned either. With the real helper down, the
+suite can only ever show the no-hints path. I would let a test case supply its own helper
+answer through the local stand-in, so the 0.15 and 0.85 treatments can be seen side by side.
 
 We also don't have any cost benchmarking. Nothing limits the cost of a first pass today, since
 the limit is judged from calls already seen.

@@ -7,7 +7,7 @@ import {
   MissingSettingError,
 } from "../config/config.ts";
 import type { Database } from "../database/database.ts";
-import { RunNotFoundError } from "../database/recorder.ts";
+import { RunKeyTakenError, RunNotFoundError } from "../database/recorder.ts";
 
 /** The command was written wrong: unknown command, missing argument, body that is not JSON. */
 export const EXIT_USAGE_ERROR = 2;
@@ -20,7 +20,8 @@ export class UsageError extends Error {}
 
 /**
  * An error the person can put right: a command written wrong, a setting wrong or missing, a run
- * key or checkpoint id that names nothing. It is said back as its message alone, with exit 2.
+ * key or checkpoint id that names nothing, a new run given a key a run already has. It is said
+ * back as its message alone, with exit 2.
  */
 export function isForThePersonToFix(error: unknown): error is Error {
   return (
@@ -29,6 +30,7 @@ export function isForThePersonToFix(error: unknown): error is Error {
     error instanceof MalformedSecretError ||
     error instanceof MissingSettingError ||
     error instanceof RunNotFoundError ||
+    error instanceof RunKeyTakenError ||
     error instanceof CheckpointNotFoundError
   );
 }

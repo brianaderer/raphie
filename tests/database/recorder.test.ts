@@ -1,0 +1,150 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { Database } from "../../src/database/database.ts";
+import { applyMigrations } from "../../src/database/migrations.ts";
+import {
+  RunNotFoundError,
+  RunRecorder,
+  type StoredResponse,
+  UnknownRunError,
+} from "../../src/database/recorder.ts";
+import { createTestDatabase, runQuery } from "../support/database.ts";
+
+const KEY = "sk-test-key-that-must-not-be-stored";
+
+let url: string;
+let database: Database;
+let recorder: RunRecorder;
+
+beforeAll(async () => {
+  url = await createTestDatabase();
+  database = await Database.connect(url);
+  await applyMigrations(database);
+  recorder = new RunRecorder(database);
+});
+
+afterAll(async () => {
+  await database.close();
+});
+
+function aResponse(runKey: string, more: Partial<StoredResponse> = {}): StoredResponse {
+  return {
+    runKey,
+    step: "hello",
+    service: "openai gpt-5.5",
+    requestKey: randomUUID(),
+    attempt: 1,
+    request: { instructions: "Answer briefly.", input: "Say hello." },
+    status: 200,
+    response: { output: [{ content: [{ type: "output_text", text: "Hello." }] }] },
+    outcome: "answered",
+    durationMs: 120,
+    ...more,
+  };
+}
+
+async function aStartedRun(): Promise<string> {
+  const runKey = randomUUID();
+  await recorder.startRun(runKey, { prompt: "Say hello." });
+  return runKey;
+}
+
+describe("a pipeline run", () => {
+  test("once started, is read back as started, with what it was asked", async () => {
+    const runKey = await aStartedRun();
+    const run = await recorder.runOf(runKey);
+    expect(run).toMatchObject({ runKey, status: "started", input: { prompt: "Say hello." } });
+    expect(run.finishedAt).toBeNull();
+  });
+
+  test("once finished, is marked succeeded with the time it finished", async () => {
+    const runKey = await aStartedRun();
+    await recorder.finishRun(runKey);
+    const run = await recorder.runOf(runKey);
+    expect(run.status).toBe("succeeded");
+    expect(run.finishedAt).toBeInstanceOf(Date);
+  });
+
+  test("once failed, is marked failed with the reason", async () => {
+    const runKey = await aStartedRun();
+    await recorder.failRun(runKey, "No usable answer after 3 attempt(s).");
+    expect(await recorder.runOf(runKey)).toMatchObject({
+      status: "failed",
+      failure: "No usable answer after 3 attempt(s).",
+    });
+  });
+
+  test("started again under its key, is marked started again and keeps what it was asked", async () => {
+    const runKey = await aStartedRun();
+    await recorder.failRun(runKey, "it broke");
+    await recorder.startRun(runKey, { prompt: "something else" });
+    const run = await recorder.runOf(runKey);
+    expect(run).toMatchObject({
+      status: "started",
+      input: { prompt: "Say hello." },
+      failure: null,
+    });
+    expect(run.finishedAt).toBeNull();
+  });
+
+  test("that was never started cannot be read", async () => {
+    await expect(recorder.runOf(randomUUID())).rejects.toBeInstanceOf(RunNotFoundError);
+  });
+});
+
+describe("a stored response", () => {
+  test("is read back whole, under its run", async () => {
+    const runKey = await aStartedRun();
+    const response = aResponse(runKey);
+    await recorder.storeResponse(response);
+    expect(await recorder.responsesOf(runKey)).toEqual([response]);
+  });
+
+  test("stored twice for the same attempt leaves one row", async () => {
+    const runKey = await aStartedRun();
+    const response = aResponse(runKey);
+    await recorder.storeResponse(response);
+    await recorder.storeResponse(response);
+    const rows = await runQuery(url, "select id from api_responses where run_key = $1", [runKey]);
+    expect(rows).toHaveLength(1);
+  });
+
+  test("keeps every attempt of one request apart", async () => {
+    const runKey = await aStartedRun();
+    const first = aResponse(runKey, { attempt: 1, status: 503, outcome: "answered, unavailable" });
+    const second = aResponse(runKey, { requestKey: first.requestKey, attempt: 2 });
+    await recorder.storeResponse(first);
+    await recorder.storeResponse(second);
+    expect((await recorder.responsesOf(runKey)).map((each) => each.attempt)).toEqual([1, 2]);
+  });
+
+  test("holds a key in a request's headers as its length, never its value", async () => {
+    const runKey = await aStartedRun();
+    const request = { headers: { Authorization: `Bearer ${KEY}` }, body: { name: "Big Bet" } };
+    await recorder.storeResponse(aResponse(runKey, { request }));
+    const rows = await runQuery(url, "select request::text from api_responses where run_key = $1", [
+      runKey,
+    ]);
+    expect(String(rows[0]?.request)).not.toContain(KEY);
+    expect(String(rows[0]?.request)).toContain(`${`Bearer ${KEY}`.length} characters`);
+  });
+
+  test("of an attempt with no answer has no status and no response", async () => {
+    const runKey = await aStartedRun();
+    const noAnswer = aResponse(runKey, {
+      status: undefined,
+      response: undefined,
+      outcome: "connection failed",
+    });
+    await recorder.storeResponse(noAnswer);
+    const [stored] = await recorder.responsesOf(runKey);
+    expect(stored?.status).toBeUndefined();
+    expect(stored?.response).toBeUndefined();
+  });
+
+  test("for a run that was never started is refused", async () => {
+    await expect(recorder.storeResponse(aResponse(randomUUID()))).rejects.toBeInstanceOf(
+      UnknownRunError,
+    );
+  });
+});

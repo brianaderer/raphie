@@ -19,6 +19,7 @@ built. The command that writes an email is not.
 | `src/logger/` | [logger.md](logger.md) | Writes the durable request log, and renders it for a person |
 | `src/alerts/` | [alerts.md](alerts.md) | Tells a person at once that a call failed or was slow |
 | `src/helper-stub/` | [helper-stub.md](helper-stub.md) | Answers in place of the go-to-market helper, on this machine |
+| `src/database/` | [database.md](database.md) | Brings up Postgres, keeps its tables up to date, and records each pipeline run and its responses |
 
 How a model request passes through them:
 
@@ -38,8 +39,11 @@ flowchart LR
 
 Tests are in `tests/<module>/` and run with `npm test`. `tests/support/` holds what they share: local
 HTTP servers, the shape of an OpenAI stream, a way to run the program as a child process, temporary
-folders, an alert channel that keeps what it is given, and helpers that read a log file's lines and
-catch the error a promise rejects with. A helper that two test files need goes there.
+folders, an alert channel that keeps what it is given, helpers that read a log file's lines and
+catch the error a promise rejects with, and the tests' own Postgres. That Postgres is started once
+before the tests run (`tests/support/database-cluster.ts`, named in `vitest.config.ts`), in a
+temporary folder on a free port, and each test file makes a database of its own in it
+(`tests/support/database.ts`). A helper that two test files need goes there.
 `tests/groundwork/` tests the scripts in `package.json`. `npm run check` runs the linter, the type
 check, the tests and the build.
 

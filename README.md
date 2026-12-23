@@ -27,9 +27,15 @@ cd raphie
 npm ci
 ```
 
-`npm ci` installs the exact versions this project names. It ends with a line such as
-`added 95 packages, and audited 96 packages in 2s`; the number can differ between machines. If it
-warns `EBADENGINE`, your Node version is wrong.
+`npm ci` installs the exact versions this project names. Among them is a real Postgres, for the
+tool's database (see [The database](#the-database)), so the first install downloads more than
+usual: about 133 MB on a Mac with Apple silicon, which unpacks to about 350 MB, or about 24 MB on
+Linux on x64. It prints a line such as `added 126 packages, and audited 127 packages in 4s`; the
+numbers can differ between machines. It then reports `4 moderate severity vulnerabilities`: they
+are in an old copy of `esbuild` inside `drizzle-kit`, the tool that writes database migrations
+while developing, and none is in what the program runs. Do not run the `npm audit fix --force` it
+suggests, which would install a far older `drizzle-kit`. If it warns `EBADENGINE`, your Node
+version is wrong.
 
 ### 2. Make your settings file
 
@@ -138,6 +144,25 @@ Without the flag, `test-endpoint` offers the real helper. On 2026-12-23 that ans
 valid request (`docs/helper-endpoint-outage.md`). While it does, the command tries up to three times,
 prints `No usable answer after 3 attempt(s)` with each attempt, and ends with exit code 1.
 
+## The database
+
+The tool keeps a Postgres database: what it reads back about a run of the model pipeline, and
+every response an outside service gave it. The request log stays the full account for a person
+to read.
+
+**For now, the tool runs Postgres itself, as a stand-in.** `npm ci` installs real Postgres
+binaries through the `embedded-postgres` package; the tool starts them when it needs the
+database and stops them when it exits. The data is kept in `data/postgres` inside the clone,
+which git ignores, and stays from one run to the next; the server listens only on `127.0.0.1`,
+port `54329`. This is not how it would run in production: there the tool would be given the
+address of a managed Postgres in `DATABASE_URL`, and would start nothing. Docker is not used:
+the tool is not production-ready, and a container makes the data harder to get in and out.
+
+The tables are declared in `src/database/schema.ts`. After changing that file, run
+`npm run database:migration`, which writes the change as a new numbered SQL file in
+`migrations/`; commit it with the change. Migrations are applied by themselves when the database
+is opened.
+
 ## Settings
 
 Set these in `.env`, or in front of a command for one run (`LOG_LEVEL=trace npm run cli -- ...`),
@@ -157,6 +182,9 @@ that you uncomment must be given a value.
 | `OPENAI_ATTEMPT_TIMEOUT_MS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_TOTAL_BUDGET_MS`, `OPENAI_FIRST_BACKOFF_MS` | the matching `HELPER_` limit | The same four limits, for requests to OpenAI |
 | `OPENAI_SLOW_ALERT_MS` | `5000` | An attempt on the model that takes longer than this prints an alert |
 | `OPENAI_BASE_URL` | OpenAI's own address | Where OpenAI's API is, for a proxy |
+| `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. |
+| `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
+| `DATABASE_PORT` | `54329` | The port the tool's own Postgres listens on |
 
 The OpenAI key must be on one line with no spaces inside it. `HELPER_URL` and `OPENAI_BASE_URL` must not
 carry a name and password (`https://name:password@...`). Otherwise a command that uses the setting
@@ -180,9 +208,13 @@ npm run check
 ```
 
 This runs everything a change must pass: the linter, the type check, the tests with coverage, and the
-build. It takes about ten seconds and needs no network and no key. You should see
-`Test Files  18 passed (18)`, a coverage summary, and no error after the build. The linter also prints
+build. It takes about twenty seconds and needs no network and no key. You should see
+`Test Files  23 passed (23)`, a coverage summary, and no error after the build. The linter also prints
 `Found 1 info`, which is not a failure. The tests run the same whatever is in your `.env`.
+
+The tests run against a real Postgres. Before they start, one is brought up in a temporary folder
+on a free port, and stopped and removed when they end; each test file makes its own database in
+it, so the files can run side by side. It never touches the tool's own data in `data/`.
 
 | Command | What it runs |
 |---|---|

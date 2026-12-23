@@ -1,0 +1,88 @@
+# Database
+
+[← Architecture index](README.md)
+
+## Purpose
+
+`src/database/` is the tool's Postgres: what the program itself reads back about a run of the
+model pipeline. It brings the database up, keeps its tables up to date, and records each run and
+every response an outside service gave it (`plans/09-database.md`). The request log stays the
+full account for a person to read; the database is for the program.
+
+## Public interface
+
+| Name | File | What it does |
+|---|---|---|
+| `openDatabase(settings, logDirectory)` | `src/database/open-database.ts` | The start-up hook. Brings the tool's own Postgres up, or reaches the one `DATABASE_URL` names, applies the migrations not yet applied, and returns the `Database` with a `close()` that also stops the server if this process started it. |
+| `Database` | `src/database/database.ts` | One pool of connections. `Database.connect(url)` proves the connection with one query; `close()` resolves once every connection has closed. `pool` is handed to a package that needs a `pg` pool of its own. |
+| `RunRecorder` | `src/database/recorder.ts` | `startRun(runKey, input)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`. |
+| `bringUpEmbeddedDatabase(options)` | `src/database/embedded-postgres.ts` | Starts the Postgres the `embedded-postgres` package installed, in a folder and on a port, or finds it already running there. |
+| `applyMigrations(database, folder?)`, `MIGRATIONS_FOLDER` | `src/database/migrations.ts` | Applies the SQL files in `migrations/` that are not yet applied. |
+| `pipelineRuns`, `apiResponses`, `emails` | `src/database/schema.ts` | The data model, declared once with `drizzle-orm`. |
+| `DatabaseStartError`, `DatabaseUnreachableError`, `MigrationFailedError` | as above | The three ways the start-up hook fails. Each message says what happened and what to do. |
+| `RunNotFoundError`, `UnknownRunError` | `src/database/recorder.ts` | No run under that key; a response offered for a run that was never started. |
+
+## How it works
+
+**Which Postgres.** With `DATABASE_URL` unset, the tool runs its own: the binaries that
+`npm ci` installs with `embedded-postgres`, keeping data in `data/postgres` (git ignores
+`data/`) and listening on `127.0.0.1:54329` only. With `DATABASE_URL` set, the tool starts
+nothing and connects there. The tool's own Postgres is a stand-in for a managed one in
+production.
+
+**Bringing it up.** The server is a child of the process that starts it, and the package stops
+it when that process exits, so it is brought up inside the process that uses it, never by a
+script that exits first. The first start creates the folder (`initdb`) and a database named
+`raphie`. If Postgres's lock file in the folder names a process that is alive, the server is
+already running, and it is used and left running: only the process that started it stops it.
+If starting fails because another process started it a moment earlier, that one is used.
+Everything Postgres prints is appended to `logs/database.log`. A failure to start raises
+`DatabaseStartError` with Postgres's own words, the log's path, and the settings to check.
+
+**Migrations.** `drizzle-kit` writes them: after a change to `src/database/schema.ts`,
+`npm run database:migration` compares the declaration with the last migration and writes the
+difference as a new numbered file in `migrations/`. A migration is never edited once applied.
+At start-up each migration not yet applied is handed to drizzle on its own, so each runs in a
+transaction of its own and is recorded in drizzle's table, `drizzle.__drizzle_migrations`. One
+that fails is rolled back, those before it stay, nothing after it runs, and the error names it.
+(drizzle's own `migrate` would run them all in one transaction and not say which failed.)
+
+**The tables.**
+- `pipeline_runs`: one row per run, keyed by `run_key`, with `status` (started, succeeded,
+  failed), `input`, `started_at`, `finished_at`, `failure`. Starting a run already recorded
+  marks it started again, for a resume, and keeps its first input.
+- `api_responses`: one row per attempt on an outside service: the run, the step, the service,
+  the request's idempotency key, the attempt's number, the request and the response whole,
+  the status, the outcome and the duration. Unique on (request key, attempt), so storing the
+  same attempt twice leaves one row. A response for a run never started is refused.
+- `emails`: one row per email the tool writes. The table exists; nothing writes to it yet.
+
+Secrets never reach a row: requests and responses pass through the same hiding the request log
+uses (`src/logger/secrets.ts`), so a key is stored as its length.
+
+**Closing.** `pg`'s pool says it has ended before its connections have closed. `close()` waits
+for each one, because a server stopped straight after would cut off a connection still closing.
+
+## Uses
+
+- `drizzle-orm` and `pg`, imported only here; `embedded-postgres`, loaded only when the tool's
+  own Postgres is started, so a machine without its binaries gets this module's error and not a
+  crash on import.
+- `drizzle-kit`, as a command, to write migrations.
+- [The logger](logger.md)'s secret hiding, and types from [configuration](config.md).
+
+## Used by
+
+- `tests/support/database-cluster.ts`: the tests' one Postgres, started before the tests run.
+
+## Configuration and data
+
+| Setting | Unset | What it does |
+|---|---|---|
+| `DATABASE_URL` | the tool's own Postgres | A Postgres run elsewhere. When set, the tool starts none. |
+| `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
+| `DATABASE_PORT` | `54329` | The port it listens on, on `127.0.0.1` |
+
+The data stays from one run to the next and the tool never deletes it. The name and password
+in the tool's own Postgres's address are `raphie` and `raphie`: it accepts connections from
+this machine only.

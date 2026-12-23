@@ -56,6 +56,39 @@ describe("the log's settings", () => {
   });
 });
 
+describe("the database's settings", () => {
+  test("with nothing set, name the embedded Postgres in the project's data folder", () => {
+    expect(readSettings(NOTHING_SET).database).toEqual({
+      embedded: { directory: "data/postgres", port: 54329 },
+    });
+  });
+
+  test("read the embedded Postgres's folder and port from their variables", () => {
+    const settings = readSettings({ DATABASE_DIRECTORY: "/tmp/pg", DATABASE_PORT: "6000" });
+    expect(settings.database.embedded).toEqual({ directory: "/tmp/pg", port: 6000 });
+  });
+
+  test("carry DATABASE_URL when it is set, for a Postgres run elsewhere", () => {
+    const url = "postgres://someone@db.example.com:5432/raphie";
+    expect(readSettings({ DATABASE_URL: url }).database.url).toBe(url);
+  });
+
+  test("refuse a DATABASE_URL that is not a URL, naming the variable", () => {
+    expect(() => readSettings({ DATABASE_URL: "not a url" })).toThrow(/DATABASE_URL/);
+  });
+
+  test("never show a refused DATABASE_URL, which may hold a password", () => {
+    const read = () =>
+      readSettings({ DATABASE_URL: "postgres://me:a-secret@db:not-a-port/raphie" });
+    expect(read).toThrow(InvalidSettingError);
+    expect(read).not.toThrow(/a-secret/);
+  });
+
+  test("refuse a port that is not a whole number, naming the variable", () => {
+    expect(() => readSettings({ DATABASE_PORT: "five" })).toThrow(/DATABASE_PORT/);
+  });
+});
+
 describe("the OpenAI key", () => {
   test("is not needed to read the other settings", () => {
     expect(() => readSettings(NOTHING_SET)).not.toThrow();

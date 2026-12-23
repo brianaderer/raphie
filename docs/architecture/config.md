@@ -13,13 +13,13 @@ environment variable itself. `src/cli.ts` passes the process's environment in.
 | Name | What it does |
 |---|---|
 | `loadEnvironmentFile(path?)` | Copies the variables in `.env` into the process's environment. A variable that is already set wins over the file. A missing file is not an error. |
-| `readSettings(environment)` | Answers with `Settings`: the requester's four limits (`requestPolicy`), the log's folder, least level and the secret values it must hide (`log`) and the helper's address (`helperUrl`). |
+| `readSettings(environment)` | Answers with `Settings`: the requester's four limits (`requestPolicy`), the log's folder, least level and the secret values it must hide (`log`), the database's settings (`database`: `url` when `DATABASE_URL` is set, and the tool's own Postgres's `embedded` folder and port) and the helper's address (`helperUrl`). |
 | `readOpenAiKey(environment)` | Answers with the key, or raises `MissingSettingError` or `MalformedSecretError`. |
 | `readOpenAiBaseUrl(environment)` | Answers with the address in `OPENAI_BASE_URL`, or `undefined` when it is not set. |
 | `readProviderLimits(environment, settings)` | Answers with a model provider's `ProviderLimits`: the provider's own defaults, each replaced by its variable when that is set. |
 | `hasCredentials(url)` | Whether a URL carries a user name or a password. |
 | `InvalidSettingError`, `MissingSettingError`, `MalformedSecretError` | A setting a person must correct. Each message names the variable; the last never repeats the value. |
-| `RequestPolicy`, `ProviderLimits`, `ProviderLimitSettings`, `LogSettings`, `Settings`, `Environment`, `LogLevel` | The types and the enum of levels that other modules share. |
+| `RequestPolicy`, `ProviderLimits`, `ProviderLimitSettings`, `LogSettings`, `DatabaseSettings`, `EmbeddedDatabaseSettings`, `Settings`, `Environment`, `LogLevel` | The types and the enum of levels that other modules share. |
 
 ## How it works
 
@@ -37,12 +37,15 @@ the requester, with its own value ([requester.md](requester.md)).
 **What is refused.** A limit must be a whole number above zero. A limit that is present but empty
 is refused too, so a commented-out limit in `.env.example` must be given a value when it is
 uncommented. `LOG_LEVEL` must be one of the six levels. `HELPER_URL` and `OPENAI_BASE_URL` must be
-URLs, and an empty one counts as not set. The message shows the refused value.
+URLs, and an empty one counts as not set; so must `DATABASE_URL`. `DATABASE_PORT` must be a whole
+number above zero. The message shows the refused value, except for `DATABASE_URL`, which can hold
+a password and is shown only by its length.
 
 **What is refused without being shown.** The key must be one line of printable characters with no
 spaces; spaces around it are dropped first. `HELPER_URL` and `OPENAI_BASE_URL` must not carry a name and password
 (`https://name:password@...`), which would be logged with the address. These raise
-`MalformedSecretError`. The message for a missing key shows no value either.
+`MalformedSecretError`. The message for a missing key shows no value either. `DATABASE_URL` may carry
+a name and password, since that is how a database is reached.
 
 ## Uses
 
@@ -53,6 +56,7 @@ spaces; spaces around it are dropped first. `HELPER_URL` and `OPENAI_BASE_URL` m
 - `src/cli.ts` loads the file, reads the settings, and turns the three errors into exit code 2.
 - `src/cli/test-endpoint.ts` checks a URL it is given with `hasCredentials`.
 - `src/cli/test-model.ts` reads the key, the OpenAI address and the provider's limits.
+- `src/database/open-database.ts` takes `DatabaseSettings`.
 - `src/cli/command.ts`, [the request log](logger.md), [the requester](requester.md) and
   [model requests](model.md) import its types; the log also uses the `LogLevel` enum.
 
@@ -74,5 +78,8 @@ variable, and `README.md` explains each.
 | `OPENAI_BASE_URL` | the `openai` package's own address |
 | `OPENAI_ATTEMPT_TIMEOUT_MS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_TOTAL_BUDGET_MS`, `OPENAI_FIRST_BACKOFF_MS` | the matching `HELPER_` limit |
 | `OPENAI_SLOW_ALERT_MS` | `5000`, stated in `src/model/providers/openai.ts` |
+| `DATABASE_URL` | unset: the tool runs its own Postgres ([database.md](database.md)) |
+| `DATABASE_DIRECTORY` | `data/postgres` |
+| `DATABASE_PORT` | `54329` |
 
 The tests are in `tests/config/config.test.ts`.

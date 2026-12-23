@@ -1,0 +1,100 @@
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { Database } from "../../src/database/database.ts";
+import {
+  applyMigrations,
+  MIGRATIONS_FOLDER,
+  MigrationFailedError,
+} from "../../src/database/migrations.ts";
+import { createTestDatabase, runQuery, tableNamesIn } from "../support/database.ts";
+
+const PROJECT_ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const DRIZZLE_KIT = join(PROJECT_ROOT, "node_modules", ".bin", "drizzle-kit");
+const SCHEMA_FILE = join(PROJECT_ROOT, "src", "database", "schema.ts");
+// drizzle-kit starts a compiler to read the declaration, which takes seconds.
+const RUNS_DRIZZLE_KIT = { timeout: 60_000 };
+
+let url: string;
+let database: Database;
+let scratch: string;
+
+beforeEach(async () => {
+  url = await createTestDatabase();
+  database = await Database.connect(url);
+  scratch = mkdtempSync(join(tmpdir(), "raphie-migrations-"));
+});
+
+afterEach(async () => {
+  await database.close();
+  rmSync(scratch, { recursive: true, force: true });
+});
+
+describe("the migrations", () => {
+  test("bring a fresh database to every table of the data model", async () => {
+    await applyMigrations(database);
+    expect(await tableNamesIn(url)).toEqual(["api_responses", "emails", "pipeline_runs"]);
+  });
+
+  test("applied twice, change nothing the second time", async () => {
+    await applyMigrations(database);
+    const appliedOnce = await appliedMigrations();
+    await applyMigrations(database);
+    expect(await appliedMigrations()).toEqual(appliedOnce);
+  });
+
+  test("stop at one that fails, name it, and apply nothing after it", async () => {
+    const folder = migrationsWith([
+      {
+        tag: "0090_broken",
+        sql: "create table made_by_the_broken_one (x int);\n--> statement-breakpoint\nselect * from no_such_table;",
+      },
+      { tag: "0091_after_the_broken_one", sql: "create table made_after_the_broken_one (x int);" },
+    ]);
+    const failure = await applyMigrations(database, folder).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(MigrationFailedError);
+    expect(String(failure)).toContain("0090_broken");
+    const tables = await tableNamesIn(url);
+    expect(tables).toContain("pipeline_runs");
+    expect(tables).not.toContain("made_by_the_broken_one");
+    expect(tables).not.toContain("made_after_the_broken_one");
+  });
+
+  test("agree with the declaration in src/database/schema.ts", RUNS_DRIZZLE_KIT, () => {
+    const copy = join(scratch, "migrations");
+    cpSync(MIGRATIONS_FOLDER, copy, { recursive: true });
+    const before = readdirSync(copy);
+    // drizzle-kit mangles an absolute --out and then exits 0, so it is run beside the copy, and
+    // its own line saying nothing changed is required as well as no new file.
+    const generated = spawnSync(
+      DRIZZLE_KIT,
+      ["generate", "--dialect=postgresql", `--schema=${SCHEMA_FILE}`, "--out=migrations"],
+      { cwd: scratch, encoding: "utf8" },
+    );
+    expect(generated.stdout + generated.stderr).toContain("No schema changes");
+    expect(readdirSync(copy)).toEqual(before);
+  });
+});
+
+async function appliedMigrations() {
+  return runQuery(url, "select id, hash, created_at from drizzle.__drizzle_migrations order by id");
+}
+
+/** A copy of the project's migrations with more after them, each with its entry in the journal. */
+function migrationsWith(more: { tag: string; sql: string }[]): string {
+  const folder = join(scratch, "migrations");
+  cpSync(MIGRATIONS_FOLDER, folder, { recursive: true });
+  const journalFile = join(folder, "meta", "_journal.json");
+  const journal = JSON.parse(readFileSync(journalFile, "utf8"));
+  const lastWhen = journal.entries.at(-1).when;
+  more.forEach(({ tag, sql }, index) => {
+    writeFileSync(join(folder, `${tag}.sql`), sql);
+    const entry = { idx: journal.entries.length, version: "7", when: lastWhen + index + 1, tag };
+    journal.entries.push({ ...entry, breakpoints: true });
+  });
+  writeFileSync(journalFile, JSON.stringify(journal));
+  return folder;
+}

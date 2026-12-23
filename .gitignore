@@ -53,4 +53,7 @@ wt-*/
 
 # The tool's own request logs (plans/03-request-log.md)
 logs/
+
+# The tool's own Postgres keeps its data here (plans/09-database.md)
+data/
 .claude/worktrees/

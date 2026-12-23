@@ -18,11 +18,18 @@ what went over the wire, read by a person; the database is what the program itse
 
 ```mermaid
 flowchart TD
-  S[a start-up script runs: npm run dev, npm start, npm run cli, npm test] --> U[bring the database up]
-  U -- cannot start --> F1[stop: say what is missing and how to fix it, exit 1]
+  S[the process that needs the database starts: the tests' set-up for npm test and npm run dev; the program for npm run cli and npm start] --> K{DATABASE_URL set?}
+  K -- yes --> C[connect to it]
+  C -- nothing answers --> F0[stop: say where it looked and that it is not reachable, exit 1]
+  K -- no --> L{the tool's own Postgres already running in its folder?}
+  L -- yes --> C2[use it, and leave it running]
+  L -- no --> U[bring the database up]
+  U -- cannot start --> F1[stop: say what Postgres said, where its log is, and what to check, exit 1]
   U --> W{accepting connections within the wait?}
-  W -- no --> F2[stop: say it did not come up, and where its own log is, exit 1]
+  W -- no --> F2[stop it: say it did not come up, and where its own log is, exit 1]
   W -- yes --> M[apply migrations not yet applied, in order]
+  C --> M
+  C2 --> M
   M -- one fails --> F3[stop: name the migration and the error; nothing later is applied, exit 1]
   M --> R[the program runs]
   R --> P[pipeline run starts: one row, keyed by the run's key]
@@ -54,7 +61,9 @@ enum: direct, warm), `company_description` (what the person typed), `hints` (the
 answer as it was used, JSON, or null when the helper gave none), `hints_used` (whether the
 hints shaped the email, and the confidence that decided it), `subject`, `body`, `word_count`,
 `provider`, `model`, `created_at`. *(The columns are proposed; they follow from the four
-answers the brief asks a person for, the helper's hints and the email itself.)* An email is
+answers the brief asks a person for, the helper's hints and the email itself.)* As built,
+`hints_used` is two columns: `hints_used` (true or false) and `hints_confidence` (the helper's
+confidence that decided it, or null when there were no hints), so each holds one kind of value. An email is
 never updated: a new attempt at the same run is a new row.
 
 **Checkpoint tables**: created and owned by the checkpointer's package, in the same database.
@@ -84,16 +93,27 @@ database the start-up script brings up, so a fresh clone needs to set nothing.
 
 Both packages are imported only inside `src/database/`.
 
-**The start-up hook** (`package.json`): the scripts that run the program or its tests first
-run `scripts/start-database.js`, which brings the database up, waits for it, and applies
-migrations. The database itself is run by the `embedded-postgres` package: `npm install` fetches real Postgres
+**The start-up hook**: `openDatabase` (`src/database/open-database.ts`) brings the database
+up, waits for it, and applies migrations. The database itself is run by the `embedded-postgres` package: `npm install` fetches real Postgres
 binaries, and the tool starts them on start-up and stops them on exit, with its data in a
-folder inside the project that git ignores. This is a stand-in for now and not how it would
+folder inside the project that git ignores (`data/postgres`, port `54329`, on `127.0.0.1` only).
+As built, the hook runs inside the process that uses the database, not as a script run before
+it: the package stops the server when the process that started it exits, so a script run
+first and then exiting would stop it again. For `npm test` and `npm run dev` the tests' global
+set-up (`tests/support/database-cluster.ts`) brings up a Postgres of their own in a temporary
+folder; for `npm run cli` and `npm start` the program opens the database before a command that
+uses it. If the tool's own Postgres is already running in its folder (another run of the tool
+started it), it is used and left for that run to stop. `DATABASE_URL` set means a Postgres run
+elsewhere: the tool starts nothing and only connects. Two settings are added for the tool's own:
+`DATABASE_DIRECTORY` and `DATABASE_PORT`. This is a stand-in for now and not how it would
 run in production, where the tool would be given the address of a managed Postgres; the
 `README.md` says so. Docker is not used: the tool is not production-ready, and a container
 makes it harder to get data in and out.
 
 **Recorder** (`src/database/`): `startRun`, `finishRun`, `storeResponse`, `responsesOf(runKey)`.
+As built it also has `failRun(runKey, failure)`, so ending a run is two functions and not one
+with a flag, and `runOf(runKey)`. Each migration is applied in a transaction of its own, so the
+one that fails is the one named and rolled back.
 The requester's events (`src/events/events.ts`) are what it listens to *(proposed)*: an
 attempt that is answered or fails becomes a row, so nothing in the requester changes.
 
@@ -112,9 +132,19 @@ backend), each in a schema of its own so they do not meet:
   response for an unknown run is refused.
 - `tests/groundwork/start-database.test.ts`: with the database down, the script brings it up
   and exits 0; with it already up, it exits 0 quickly; when it cannot be started, it exits 1
-  and says what to do.
+  and says what to do. As built, these are tests of the bring-up itself, since there is no
+  separate script: from nothing it starts and answers; already up, it is used and not stopped
+  ("quickly" is not tested, as a test must not hang on the machine's speed); its data stays
+  between starts; a folder that cannot be made, and a port that is taken, each give Postgres's
+  own words, the log's path and the setting to check; not ready within the wait, it is stopped
+  and says so.
+- `tests/database/open-database.test.ts`: the hook connects to `DATABASE_URL` and migrates
+  it; an address nothing answers at is named without its password; with no address it starts,
+  migrates and, on close, stops the tool's own Postgres.
+- `tests/database/database.test.ts`: closing waits for every connection to close.
 
-`.github/workflows/checks.yml` gains a Postgres for the tests to use.
+`.github/workflows/checks.yml` gains a Postgres for the tests to use. As built it needs no
+change: the tests start their own from the package, which `npm ci` installs on Linux too.
 
 ## Rollout
 
@@ -145,6 +175,15 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry: the tool's own Postgres from
+  `embedded-postgres` 19.0.0-beta.20, `DATABASE_URL`, `DATABASE_DIRECTORY` and `DATABASE_PORT`,
+  the data model in `src/database/schema.ts` with its first migration
+  (`migrations/0000_runs_responses_and_emails.sql`: `pipeline_runs`, `api_responses`, `emails`),
+  the migration runner, the recorder, the start-up hook `openDatabase`, the tests' own Postgres,
+  and the note in `README.md`. Departures written into the plate above: the hook runs inside the
+  process that uses the database and not as a script before it; `hints_used` is two columns; the
+  recorder has `failRun` and `runOf`; CI needs no Postgres of its own. Not yet built: the program
+  opening the database, and the recorder being fed the model's responses.
 - 2026-12-23: Millisecond UTC times on stored calls and responses added to the data model.
 - 2026-12-23: OPEN-10 resolved: the embedded package. Nothing of this plate is built.
 - 2026-12-23: `drizzle-orm` and `drizzle-kit` decided. The `emails` table added to the data

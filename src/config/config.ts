@@ -42,9 +42,22 @@ export interface LogSettings {
   secretValues?: readonly string[];
 }
 
+/** Where the tool's own Postgres keeps its data, and the port it listens on (plans/09-database.md). */
+export interface EmbeddedDatabaseSettings {
+  directory: string;
+  port: number;
+}
+
+export interface DatabaseSettings {
+  /** A Postgres run elsewhere. When it is set, the tool starts no database of its own. */
+  url?: string;
+  embedded: EmbeddedDatabaseSettings;
+}
+
 export interface Settings {
   requestPolicy: RequestPolicy;
   log: LogSettings;
+  database: DatabaseSettings;
   /** The go-to-market helper endpoint the tool calls. */
   helperUrl: string;
 }
@@ -73,6 +86,14 @@ const LOG_LEVEL_VARIABLE = "LOG_LEVEL";
 const OPENAI_KEY_VARIABLE = "OPENAI_API_KEY";
 const OPENAI_BASE_URL_VARIABLE = "OPENAI_BASE_URL";
 const HELPER_URL_VARIABLE = "HELPER_URL";
+const DATABASE_URL_VARIABLE = "DATABASE_URL";
+const DATABASE_DIRECTORY_VARIABLE = "DATABASE_DIRECTORY";
+const DATABASE_PORT_VARIABLE = "DATABASE_PORT";
+// A port of its own, so the tool's Postgres does not meet one already installed on 5432.
+const DEFAULT_EMBEDDED_DATABASE: EmbeddedDatabaseSettings = {
+  directory: "data/postgres",
+  port: 54329,
+};
 const REAL_HELPER_URL =
   "https://code-challenge-basic-463015353641.us-central1.run.app/company-analysis";
 
@@ -121,6 +142,7 @@ export function readSettings(environment: Environment): Settings {
   return {
     requestPolicy: readRequestPolicy(environment),
     log: readLogSettings(environment),
+    database: readDatabaseSettings(environment),
     helperUrl: readUrl(environment, HELPER_URL_VARIABLE) ?? REAL_HELPER_URL,
   };
 }
@@ -153,12 +175,27 @@ export function readOpenAiBaseUrl(environment: Environment): string | undefined 
   return readUrl(environment, OPENAI_BASE_URL_VARIABLE);
 }
 
+/** An address that must not carry a name and password, which would be written wherever it is. */
 function readUrl(environment: Environment, variable: string): string | undefined {
+  const value = readAddress(environment, variable, (address) => address);
+  if (value !== undefined && hasCredentials(value)) throw new MalformedSecretError(variable);
+  return value;
+}
+
+function readAddress(
+  environment: Environment,
+  variable: string,
+  shownAs: (value: string) => string,
+): string | undefined {
   const value = environment[variable];
   if (value === undefined || value === "") return undefined;
-  if (!URL.canParse(value)) throw new InvalidSettingError(variable, value, "a URL");
-  if (hasCredentials(value)) throw new MalformedSecretError(variable);
+  if (!URL.canParse(value)) throw new InvalidSettingError(variable, shownAs(value), "a URL");
   return value;
+}
+
+/** A database's address can hold its password, so a refused one is shown only by its length. */
+function byItsLength(value: string): string {
+  return `[hidden, ${value.length} characters]`;
 }
 
 function readRequestPolicy(environment: Environment): RequestPolicy {
@@ -187,6 +224,16 @@ function readWholeNumber(environment: Environment, variable: string, fallback: n
     throw new InvalidSettingError(variable, value, "a whole number above zero");
   }
   return Number(value);
+}
+
+function readDatabaseSettings(environment: Environment): DatabaseSettings {
+  const embedded = {
+    directory: environment[DATABASE_DIRECTORY_VARIABLE] ?? DEFAULT_EMBEDDED_DATABASE.directory,
+    port: readWholeNumber(environment, DATABASE_PORT_VARIABLE, DEFAULT_EMBEDDED_DATABASE.port),
+  };
+  // A database is reached by its name and password, so its address may carry them.
+  const url = readAddress(environment, DATABASE_URL_VARIABLE, byItsLength);
+  return url === undefined ? { embedded } : { url, embedded };
 }
 
 function readLogSettings(environment: Environment): LogSettings {

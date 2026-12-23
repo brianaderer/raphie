@@ -1,0 +1,145 @@
+import { asc, eq } from "drizzle-orm";
+import { withSecretsHidden } from "../logger/secrets.ts";
+import type { Database } from "./database.ts";
+import { apiResponses, pipelineRuns } from "./schema.ts";
+
+/**
+ * What the program itself reads back about a run of the pipeline: that it started, with what,
+ * how it ended, and every response an outside service gave it (plans/09-database.md).
+ */
+
+export interface RunRecord {
+  runKey: string;
+  status: "started" | "succeeded" | "failed";
+  input: unknown;
+  startedAt: Date;
+  finishedAt: Date | null;
+  failure: string | null;
+}
+
+/** One attempt on an outside service, as it is stored. */
+export interface StoredResponse {
+  runKey: string;
+  /** Which part of the pipeline made the call. */
+  step: string;
+  /** The helper, or the provider and model. */
+  service: string;
+  /** The idempotency key the request carried, the same on each of its attempts. */
+  requestKey: string;
+  attempt: number;
+  request: unknown;
+  /** Absent when the attempt got no answer. */
+  status?: number;
+  response?: unknown;
+  outcome: string;
+  durationMs: number;
+}
+
+export class RunNotFoundError extends Error {
+  constructor(runKey: string) {
+    super(`No pipeline run is recorded under the key ${runKey}.`);
+    this.name = "RunNotFoundError";
+  }
+}
+
+/** A response was offered for a run that was never started, so it would belong to nothing. */
+export class UnknownRunError extends Error {
+  constructor(runKey: string, cause: unknown) {
+    super(`A response cannot be stored for the run ${runKey}: no such run was started.`, {
+      cause,
+    });
+    this.name = "UnknownRunError";
+  }
+}
+
+const FOREIGN_KEY_VIOLATION = "23503";
+
+export class RunRecorder {
+  constructor(private readonly database: Database) {}
+
+  /** A new run is recorded as started. A run already recorded is started again, for a resume. */
+  async startRun(runKey: string, input: unknown): Promise<void> {
+    await this.database.orm
+      .insert(pipelineRuns)
+      .values({ runKey, status: "started", input })
+      .onConflictDoUpdate({
+        target: pipelineRuns.runKey,
+        set: { status: "started", finishedAt: null, failure: null },
+      });
+  }
+
+  async finishRun(runKey: string): Promise<void> {
+    await this.markEnded(runKey, { status: "succeeded", failure: null });
+  }
+
+  async failRun(runKey: string, failure: string): Promise<void> {
+    await this.markEnded(runKey, { status: "failed", failure });
+  }
+
+  async runOf(runKey: string): Promise<RunRecord> {
+    const [run] = await this.database.orm
+      .select()
+      .from(pipelineRuns)
+      .where(eq(pipelineRuns.runKey, runKey));
+    if (!run) throw new RunNotFoundError(runKey);
+    return run;
+  }
+
+  /** Stores one attempt, with every secret hidden. Storing the same attempt again changes nothing. */
+  async storeResponse(response: StoredResponse): Promise<void> {
+    try {
+      await this.database.orm
+        .insert(apiResponses)
+        .values(rowOf(response))
+        .onConflictDoNothing({ target: [apiResponses.requestKey, apiResponses.attempt] });
+    } catch (error) {
+      if (codeOf(error) === FOREIGN_KEY_VIOLATION)
+        throw new UnknownRunError(response.runKey, error);
+      throw error;
+    }
+  }
+
+  /** The run's responses, in the order they were stored. */
+  async responsesOf(runKey: string): Promise<StoredResponse[]> {
+    const rows = await this.database.orm
+      .select()
+      .from(apiResponses)
+      .where(eq(apiResponses.runKey, runKey))
+      .orderBy(asc(apiResponses.id));
+    return rows.map(responseOf);
+  }
+
+  private async markEnded(
+    runKey: string,
+    ending: { status: RunRecord["status"]; failure: string | null },
+  ): Promise<void> {
+    await this.database.orm
+      .update(pipelineRuns)
+      .set({ ...ending, finishedAt: new Date() })
+      .where(eq(pipelineRuns.runKey, runKey));
+  }
+}
+
+function rowOf(response: StoredResponse): typeof apiResponses.$inferInsert {
+  return {
+    ...response,
+    request: withSecretsHidden(response.request),
+    status: response.status ?? null,
+    response: response.response === undefined ? null : withSecretsHidden(response.response),
+  };
+}
+
+function responseOf(row: typeof apiResponses.$inferSelect): StoredResponse {
+  const { id: _id, createdAt: _createdAt, status, response, ...always } = row;
+  return {
+    ...always,
+    ...(status === null ? {} : { status }),
+    ...(response === null ? {} : { response }),
+  };
+}
+
+/** The Postgres error code, which drizzle keeps on the error it wraps round the driver's. */
+function codeOf(error: unknown): string | undefined {
+  const cause = error instanceof Error ? error.cause : undefined;
+  return (cause as { code?: string } | undefined)?.code;
+}

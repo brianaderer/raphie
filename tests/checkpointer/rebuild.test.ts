@@ -17,11 +17,13 @@ import {
 import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
 import { RunRecorder } from "../../src/database/recorder.ts";
+import { FirstCandidateChooser } from "../../src/model/chooser.ts";
 import { createTestDatabase, runQuery } from "../support/database.ts";
 import { failureOf } from "../support/failure-of.ts";
 import { LocalServer, replyWithEvents } from "../support/local-server.ts";
 import { handlerAgainst } from "../support/model-handler.ts";
 import { eventsOfAnAnswer } from "../support/openai-stream.ts";
+import { FIRST_MODEL, LastCandidateChooser, TwoModelProvider } from "../support/two-models.ts";
 
 /**
  * A checkpoint holds enough to rebuild the prompt and the call that followed it, exactly, so a
@@ -91,6 +93,22 @@ describe("from any checkpoint of a run", () => {
     for (const { id } of await checkpointIds()) {
       const rebuilt = await rebuiltHelloCall({ runKey, checkpointId: id }, parts);
       expect(JSON.stringify(rebuilt.body)).toBe(firstSent);
+    }
+  });
+
+  test("the call is rebuilt for the model the run first used, though the handler would now choose another", async () => {
+    const choosingTheFirst = { Provider: TwoModelProvider, chooser: new FirstCandidateChooser() };
+    const firstHandler = handlerAgainst(server, logFolder, choosingTheFirst).handler;
+    const twoModelRun = randomUUID();
+    await runHello({ runKey: twoModelRun, request: REQUEST }, { ...parts, handler: firstHandler });
+    const sent = server.received.at(-1)?.body ?? "";
+    const choosingTheSecond = { Provider: TwoModelProvider, chooser: new LastCandidateChooser() };
+    const { handler } = handlerAgainst(server, logFolder, choosingTheSecond);
+    for (const { id } of await helloHistory(twoModelRun, parts)) {
+      const from = { runKey: twoModelRun, checkpointId: id };
+      const rebuilt = await rebuiltHelloCall(from, { checkpointer, handler });
+      expect(rebuilt.model).toBe(FIRST_MODEL);
+      expect(JSON.stringify(rebuilt.body)).toBe(sent);
     }
   });
 });

@@ -137,7 +137,7 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 ## Change log
 
 - 2026-12-23: Resuming from a chosen checkpoint decided; the commands are in
-  `plans/13-email-file.md` and `plans/02-command-line.md`. Not built: what exists resumes a
+  `plans/13-email-viewer.md` and `plans/02-command-line.md`. Not built: what exists resumes a
   run by its key alone.
 - 2026-12-23: The complete record and the UTC millisecond time on every record written into
   the data model and the tests. Not built.

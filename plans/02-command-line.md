@@ -86,9 +86,12 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The command line has an email viewer: the person selects from the recorded
+  prompts and is shown the body (`plans/13-email-viewer.md`). No `.eml` file is written.
 - 2026-12-23: The command line lists a run's checkpoints by its idempotency key and resumes
   a run from a chosen checkpoint. When a run is done it shows the email, or lists the error,
-  and offers to write the email as a `.eml` file (`plans/13-email-file.md`).
+  and offers to write the email as a `.eml` file. *(The `.eml` file is superseded: see the
+  entry above.)*
 - 2026-12-23: The command line gets a third command, `test-model [prompt]`, which sends a prompt through the agentic request handler and prints the request's events and the model's text as they arrive.
 - 2026-12-23: A second command, `show-log [file]`, prints a log file in readable form through the log
   module's reader, today's file by default (OPEN-8). This replaces "one command".

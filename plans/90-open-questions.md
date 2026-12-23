@@ -19,6 +19,7 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 13: the tool has an email viewer at the command line: the person selects from the recorded prompts and is shown the body. This replaces the `.eml` file and its module, which are dropped. | 2026-12-23 |
 | — | Plate 13: when a run is checkpointed as done, the command line shows the email or lists the error, and the person can have the email written as a `.eml` file into a git-ignored `emails/` folder. An email file module riding on the data layer reassembles the email as written from the database and writes it to disk. | 2026-12-23 |
 | — | Plates 11 and 02: resuming is from a checkpoint. The command line lists a run's checkpoints by its idempotency key and resumes from a chosen one. A checkpoint holds enough to rebuild the prompt and the call exactly and identically, so a resume asks for nothing. | 2026-12-23 |
 | OPEN-24 | *(gap, not an owner call)* Plate 05: a branch whose worktree folder is gone is held, with the reason that git cannot read its worktree, and the other branches are still listed. Before 1c90ac4, `.claude/hooks/finished-branches.sh` offered such a branch as ready to push. | 2026-12-23 |

@@ -18,18 +18,23 @@ The module has three paths, named by the owner:
   designed to be run by a person, outside continuous integration (CI).
 - **Cold**: the same tests run against **recordings** of the models: files in the repository
   holding, for each case, every request the program sent to the model provider and the answer
-  the provider gave, byte for byte as it arrived. A local server plays the answers back. Cold
+  the provider gave, event by event as it arrived. A local server plays the answers back. Cold
   needs no key and no network, and pins the harness's behaviour in CI. "The harness" here is
   everything of ours around the model: the command, the graph, the guards, the database, the
   checkpointer and what is printed.
 - **Record**: a hot run that also writes what passed between the program and the provider into
   the recordings, replacing the cold path's files for the cases it ran.
 
+**A first version.** This module is the framework and the basic cases, and is expected to be
+improved on. A fuller version adds a case that resumes a run, once the `resume` command exists;
+a check against the real helper, which no path calls today; the stored run in the cold path's
+comparison; and more cases than the basics.
+
 **What each path proves, and what it cannot** *(proposed)*:
 
 | Path | Proves | Cannot prove |
 |---|---|---|
-| Cold | Given the words a real model once wrote to the program's real prompt, the program prints the same email, the same statuses and the same exit code, stores the same run, and resumes without calling anything. Any change to our code that alters any of that fails CI. The answers it parses are real ones, not written by hand. | That today's model still answers well, or that the provider still answers in that shape today. A recording fixes the words, so it says nothing about quality. |
+| Cold | Given the words a real model once wrote to the program's real prompt, the program prints the same email, the same statuses and the same exit code, and, once the email cases and the `resume` command are in, stores the same run and resumes without calling anything. Any change to our code that alters any of that fails CI. The answers it parses are real ones, not written by hand. | That today's model still answers well, or that the provider still answers in that shape today. A recording fixes the words, so it says nothing about quality. |
 | Hot | The whole chain works today, with today's models and today's service, and every email meets what must hold for every email (Tests, below). | Exact words, statuses or draft counts, which vary run to run. It is not repeatable, costs money and needs the network, so it cannot gate CI. |
 | Record | Nothing of its own: it is a hot run, held to the hot checks, whose exchanges become the cold path's recordings. | — |
 
@@ -53,7 +58,7 @@ The module has three paths, named by the owner:
 through the handler: nothing here calls a model except the program itself. That plate's decision
 that a test never calls a live model holds for every test that `npm test` and CI run, cold
 included. The hot path is the owner's deliberate exception, run by hand. The plate's text does
-not yet say so (OPEN-40).
+said so in the same commit as this module's first build.
 
 ## Flow
 
@@ -100,7 +105,7 @@ flowchart TD
 **A recording** *(proposed)*: one file per case, `tests/e2e/recordings/<case>.json`, committed to
 the repository. It holds:
 
-- `case`: the case's name; `recordedAt`: when; `commit`: the commit the program was built from;
+- `caseName`: the case's name; `recordedAt`: when; `commit`: the commit the program was run from;
 - `exchanges`: every request the program sent to the model provider during the case, in the
   order sent, each with:
   - `request`: the method, the path (below the provider's address), and the body as parsed JSON.
@@ -113,15 +118,17 @@ the repository. It holds:
     kept as parsed JSON;
 - `outcome`: what the record run produced, which the cold path must reproduce: standard output
   exactly; the exit code; the lines of standard error, with the parts that differ on every run
-  put as named placeholders (the run's key, the log's path, durations and times); and the
-  stored run as read back from the database, with the same placeholders.
+  put as named placeholders (the run's key, the log's path, durations and times); and, with the
+  email cases *(proposed, not built)*, the stored run as read back from the database, with the
+  same placeholders. As built, standard output and standard error are both kept line by line
+  with ids (`<id>`), durations (`<n> ms`) and the log's path (`Log: <path>`) as placeholders
+  (`tests/e2e/support/outcome.ts`).
 
 Which exchanges are recorded: the completions the email graph asks for (each draft, the
 rewrite after a rejection among them) and the embeddings request of the alignment score
-(`plans/12-guards.md`). The helper is not recorded while OPEN-39 stands as recommended: its
-answer comes from the program's own stand-in (`plans/06-helper-stub.md`) on every path, so it is
-the same on all three. Should the owner choose the real helper, its exchange is recorded the same
-way, under its own path.
+(`plans/12-guards.md`). The helper is not recorded: on every path its answer comes from the
+program's own stand-in (`plans/06-helper-stub.md`) with a fixed answer per case, so it is the
+same on all three, and only the models are real.
 
 Why the recordings are taken at the wire and not from the request log (`plans/03-request-log.md`):
 the log holds what the program made of each answer, its streamed pieces only at `trace`, and not
@@ -139,11 +146,19 @@ asked at the terminal, and the helper stand-in's scenario by the program's own f
 | `riverline-direct` | Jane Doe, Riverline Sportsbook, the brief's description, direct | `high-confidence` | the brief's first example, the path with every hint |
 | `apexpay-warm` | Jane Doe, ApexPay Gaming, the brief's description, warm | `low-confidence` | the other tone, and the treatment with the fewest hints |
 | `helper-down` | as `riverline-direct` | `always-unavailable`, its retries shortened by the helper's limit settings | the email is written from the description alone (row C15) |
-| `rewrite-after-rejection` | as `riverline-direct` | `high-confidence` | the rewrite on the real prompt: a first run against a local server that sends a draft breaking two rules and then fails stops part-way with that draft rejected and saved; the case resumes it by its key, so the call that goes to the model is the rewrite |
-| every finished case, resumed | `--resume` with the case's key | — | a finished run prints its saved email and calls nothing (cold only) |
 
-The first run of `rewrite-after-rejection` uses a hand-written server on every path, since a real
-model cannot be made to break a rule on demand. Only its second run is hot, recorded or replayed.
+`helper-down` is the case every real user meets today, since the real helper answers 503 to every
+request (`docs/helper-endpoint-outage.md`).
+
+Built first, before the email command is in this branch: `test-model says hello`
+(`tests/e2e/test-model.e2e.test.ts`), the `test-model` command asked to say hello to Jane in one
+sentence, which proves the machinery whole with one model call.
+
+Waiting for the `resume` command, which another branch is building as one command over one
+function, with no other command keeping a resume option: a case that resumes a finished run and
+checks it calls nothing, and `rewrite-after-rejection`, which would stop a run part-way with a
+rejected draft (a local server sends a draft breaking two rules, then fails) and resume it, so
+the call that reaches the model is the rewrite. No case resumes a run until then.
 
 ## Edge contracts
 
@@ -156,7 +171,8 @@ npm run test:e2e:hot                # hot: needs OPENAI_API_KEY and the network
 npm run test:e2e:record [-- -t <case>]   # record: as hot; rewrites the files of the cases run
 ```
 
-The key for hot and record is read from the developer's environment or `.env` by the test, and
+The key for hot and record is read from the test's environment, not from `.env` (a person loads
+it into the shell first, as `README.md` shows), and
 handed to the program explicitly; the program never inherits the developer's settings
 (`tests/support/run-cli.ts`). The end-to-end runs live in `tests/e2e/*.e2e.test.ts`, which
 `npm test` does not collect; a configuration of their own, `vitest.e2e.config.ts`, collects only
@@ -306,8 +322,7 @@ running it against a scratch folder holding a file with a planted key.
   lines, each draft's status and each issue's rule, the alignment line, the key and the log);
   the email's body does not appear on standard error; the run read from the test database
   (`tests/support/database.ts`) has the case's inputs, the email printed, and each draft's
-  guard verdicts, equal to the recording's; then `--resume` with the run's key prints the same
-  email, exits 0, and the replay server receives no request;
+  guard verdicts, equal to the recording's *(the stored run and resuming wait as above)*;
 - **hot and record**: exit code 0; standard output is one email: the greeting for the tone, a
   body of three paragraphs (an introduction tailored to the company, the problems Raphie can
   solve for it, a call to action, as `plans/10-agent.md` and the `email_form` segment
@@ -321,8 +336,10 @@ How each guard is shown to bite (`AGENTS.md`, rule 3.2), at the build:
 - a prompt segment's text changed in a scratch copy: the cold case fails as stale, naming the
   place;
 - the sign-off left off the printed email: the cold case fails on standard output;
-- the replay server made to forward on a miss: the replay test's "never sends onward" fails;
 - the header block let into the file: the recorder's and the committed files' tests fail.
+
+As built, the replay server has no address to forward to, so there is no test of its never
+forwarding; the miss is held instead by the test that a miss is answered 404 and not retried.
 
 ## Rollout
 
@@ -337,11 +354,12 @@ How each guard is shown to bite (`AGENTS.md`, rule 3.2), at the build:
    Check: the cold case passes with no network, and fails as stale when a prompt segment is
    changed in a scratch copy. Needs `write-email` built through its alignment line
    (`plans/02-command-line.md`, rollout steps 3 to 6).
-4. `apexpay-warm` and `helper-down`, the same way. `rewrite-after-rejection` once `--resume` is
-   built (`plans/02-command-line.md`, step 5).
-5. CI: the step in `.github/workflows/checks.yml` and the command in `npm run check`. Check: the
+4. `apexpay-warm` and `helper-down`, the same way.
+5. The resume cases (the finished run resumed, and `rewrite-after-rejection`), once the `resume`
+   command is built on its own branch and joined here. They wait for it.
+6. CI: the step in `.github/workflows/checks.yml` and the command in `npm run check`. Check: the
    run on GitHub after the owner's next push shows the step, green, with no secret configured.
-6. A hot run by hand of every case; its output and request log read, and what it showed reported.
+7. A hot run by hand of every case; its output and request log read, and what it showed reported.
 
 Settings: `E2E_MODE`; `OPENAI_API_KEY` for hot and record only; the helper's limit settings
 (`HELPER_MAX_ATTEMPTS`, `HELPER_FIRST_BACKOFF_MS`) shortened for `helper-down`. No new setting
@@ -349,14 +367,15 @@ in the program.
 
 ## Open in this plan
 
-- OPEN-39: in the hot and record paths, whether the helper is the real endpoint or the program's
-  own stand-in with a fixed answer.
-- OPEN-40 *(gap, not an owner call)*: plate 07 still says a test never calls a live model, and
-  proposes replay by a provider that plays recordings, where this plate has hot tests that do
-  and replay by a local server.
+Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: This module is a first version: the framework and the basic cases. It is expected
+  to be improved on.
+- 2026-12-23: On every path the program's own helper stand-in gives a fixed answer per case, and
+  only the models are real; one case uses a helper that is always unavailable, because that is
+  what every real user meets today. (OPEN-39)
 - 2026-12-23: The cold-path end-to-end tests are part of CI.
 - 2026-12-23: The end-to-end tests drive the command line: the command that writes an email,
   given a business's name, with the other inputs it needs.
@@ -368,5 +387,18 @@ in the program.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry: Rollout stages 1 and 2 and the CI step
+  of stage 6, proved with one case of the `test-model` command in place of the email command,
+  which is not yet in this branch. The mode setting and its refusals
+  (`tests/e2e/support/mode.ts`), the replay and recording servers
+  (`tests/e2e/support/replay-server.ts`, `tests/e2e/support/recording-server.ts`), the recording
+  file and its secret check (`tests/e2e/support/recording-file.ts`,
+  `tests/e2e/support/secret-shapes.ts`), the runner (`tests/e2e/support/end-to-end-case.ts`),
+  `vitest.e2e.config.ts`, the three scripts, the step in `.github/workflows/checks.yml` and the
+  command in `npm run check`. One recording, `tests/e2e/recordings/test-model-says-hello.json`,
+  made with one real model call. The plate changed to match: the resume cases wait for the
+  `resume` command; the key is read from the environment only; the cold path's comparison does
+  not yet hold the stored run; a recording keeps streamed events by name and data rather than
+  as bytes; OPEN-39 resolved and OPEN-40 fixed; the plate says this is a first version.
 - 2026-12-23: Plate written. Nothing of it is built. It needs `write-email`
   (`plans/02-command-line.md`), which is not yet in this branch. OPEN-39 and OPEN-40 logged.

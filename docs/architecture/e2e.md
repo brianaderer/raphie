@@ -1,0 +1,87 @@
+# End-to-end tests
+
+[← Architecture index](README.md)
+
+This is a first version: the framework and one basic case. It is expected to be improved on. A
+fuller version adds the email command's cases, each with the program's own helper stand-in
+giving a fixed answer and one with a helper that is always unavailable; a case that resumes a run,
+once the `resume` command exists; and more cases than the basics. What should be built is
+`plans/16-end-to-end-tests.md`.
+
+## Purpose
+
+`tests/e2e/` runs the program as a person runs it, as its own process (`tests/support/run-cli.ts`),
+with nothing inside it replaced. Only the model provider is either the real service or a
+recording of it. There are three paths:
+
+- **cold**: a local server plays the case's recording to the program. No key, no network. It pins
+  what the program prints, and CI runs it;
+- **hot**: the program calls the real model. Run by hand only;
+- **record**: a hot run through a local server that forwards to the real model and keeps every
+  exchange, then writes the case's recording again.
+
+## Public interface
+
+| Name | File | What it does |
+|---|---|---|
+| `readEndToEndPath(environment)` | `tests/e2e/support/mode.ts` | The path from `E2E_MODE` (cold when unset), with the key for hot and record. Raises `EndToEndModeError` for another value, for hot or record when `CI` is set, and for hot or record with no `OPENAI_API_KEY`. |
+| `runEndToEndCase(case, path, environment)` | `tests/e2e/support/end-to-end-case.ts` | Runs an `EndToEndCase` (a name, a command line, the checks of a live run) on the path, with the settings given, and checks it as that path does. |
+| `ReplayServer` | `tests/e2e/support/replay-server.ts` | Serves a recording. `checkTheRunMatchedTheRecording()` raises `StaleRecordingError` when a request matched nothing or an exchange was never asked for. |
+| `RecordingServer` | `tests/e2e/support/recording-server.ts` | Forwards to an address and keeps each exchange in `exchanges`. |
+| `readRecording`, `writeRecording` | `tests/e2e/support/recording-file.ts` | Read a case's file, or refuse with `NoRecordingError` and the command that records it; write one through a temporary file, or refuse with `RecordingHoldsSecretError` naming the setting whose value it holds. |
+| `outcomeLines(printed)` | `tests/e2e/support/outcome.ts` | What was printed, by line, with ids, durations and the log's path as placeholders. |
+| `secretShapesIn(text)` | `tests/e2e/support/secret-shapes.ts` | Which shapes of a secret a text holds: an Authorization field, a block of headers, a value of the form of an OpenAI key. |
+| `firstDifference(recorded, sent)` | `tests/e2e/support/first-difference.ts` | Where two bodies first differ, and a stretch of each side there. |
+| `Recording` and its parts | `tests/e2e/support/recording.ts` | The shape of a recording file. |
+
+## How it works
+
+**A recording** is one file per case, `tests/e2e/recordings/<case name, with dashes>.json`: the
+case's name, when and from which commit it was recorded, every exchange in order, and the
+outcome. An exchange keeps the request's method, path and body, and the answer's status, content
+type, and body, or for a streamed answer its server-sent events by name and data. No header of
+either is kept. The outcome is the exit code and the lines of standard output and standard error
+as `outcomeLines` gives them.
+
+**Cold.** The program gets the replay server's address as `OPENAI_BASE_URL` and a well-formed
+value that is not a key, so no production code knows it is being tested. A request matches the
+first exchange not yet served with the same method, path and body (compared as parsed JSON).
+Headers take no part. A request that matches nothing gets 404, which the requester does not
+retry, so the program ends at once. After the run the test fails if any request missed, naming
+the request, the nearest recorded exchange, the first place their bodies differ, and the command
+to record again; then it compares the outcome with the recording's.
+
+**Hot** gives the program the real key and the provider's own address, and runs the case's live
+checks, which hold whatever the model writes.
+
+**Record** puts a `RecordingServer` in front of the real provider, runs the live checks, and only
+then writes the file. Before writing, the text is searched for every secret value the program's
+settings name (`readSettings` in `src/config/config.ts`); one found means nothing is written.
+
+**Where the runs are collected.** `vitest.config.ts` leaves out `tests/**/*.e2e.test.ts`;
+`vitest.e2e.config.ts` collects only those, with the tests' Postgres
+(`tests/support/database-cluster.ts`) and a two-minute limit per test. The module's own tests
+(`tests/e2e/*.test.ts`) run with `npm test`. `tests/e2e/collection.test.ts` holds the split, and
+`tests/e2e/recordings-hold-no-secret.test.ts` reads every committed recording.
+
+## Uses
+
+`tests/support/run-cli.ts`, `tests/support/database.ts`, `tests/support/scratch-folder.ts`;
+`readSettings` from `src/config/config.ts`; Node's `http` and `fetch`; `vitest`. The module's own
+tests also use `tests/support/local-server.ts`, `tests/support/model-handler.ts` and
+`tests/support/openai-stream.ts`.
+
+## Used by
+
+`npm run test:e2e`, `npm run test:e2e:hot`, `npm run test:e2e:record` (`package.json`);
+`npm run check`; the "End-to-end tests, from recordings" step of `.github/workflows/checks.yml`.
+
+## Configuration and data
+
+| Setting | Read by | Meaning |
+|---|---|---|
+| `E2E_MODE` | `tests/e2e/support/mode.ts` | `cold` (or unset), `hot` or `record`. The scripts set it. |
+| `OPENAI_API_KEY` | the same | Needed for hot and record only; handed to the program for those runs. |
+| `CI` | the same | When present, hot and record refuse to run. |
+
+The cases are `tests/e2e/*.e2e.test.ts`: today `tests/e2e/test-model.e2e.test.ts`, one case.

@@ -53,8 +53,10 @@ catch the error a promise rejects with, and the tests' own Postgres. That Postgr
 before the tests run (`tests/support/database-cluster.ts`, named in `vitest.config.ts`), in a
 temporary folder on a free port, and each test file makes a database of its own in it
 (`tests/support/database.ts`). A helper that two test files need goes there.
-`tests/groundwork/` tests the scripts in `package.json`. `npm run check` runs the linter, the type
-check, the tests and the build.
+`tests/groundwork/` tests the scripts in `package.json`. `tests/e2e/` holds the end-to-end tests,
+which run the program against the real model or recordings of it ([e2e.md](e2e.md)); their runs
+are collected by `vitest.e2e.config.ts`, not by `npm test`. `npm run check` runs the linter, the
+type check, the tests, the end-to-end tests from their recordings, and the build.
 
 ## The agent tooling
 

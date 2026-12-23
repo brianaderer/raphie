@@ -15,6 +15,8 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 05: the push chain, typed by the owner, is one command from finished branches to a confirmed `main`: gather the finished branches, build and test, document and review once, push to `main`, watch the run on GitHub, confirm from a fresh clone. Typing it is the owner's word to push, for that run; started by an agent it reviews and records and never pushes. The existing skill is extended and no second one is made. | 2026-12-23 |
+| — | Plate 05: the agent that pushes watches the workflow's run on that commit and acts on a red mark. | 2026-12-23 |
 | OPEN-8 | Plates 02 and 03: the command line gets a second command, `show-log [file]`, which prints a log file in readable form. | 2026-12-23 |
 | OPEN-7 | Plate 04: Node 24 or later is required, replacing 22.18 or later. The test tool does not support Node 23 or 25, and npm on Node 23 could not install the project's packages. | 2026-12-23 |
 | — | Plates record decisions as plain sentences; conversation is not quoted in a plate or in this log. | 2026-12-23 |

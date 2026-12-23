@@ -154,6 +154,8 @@ the thread. "CI is green, ready to merge" is never enough.
 
 1. Nothing is pushed or merged until the owner says so in the current turn. Approval of a plan is
    not approval to merge. An earlier yes does not carry to the next change.
+   The owner typing `/push-chain` is that word, for that one run of it (ruled 2026-12-23). The
+   same skill started by an agent reviews and records, and pushes nothing.
 2. Every merge request leads with a short summary written for someone who has not seen the work:
    what it does and why, what is deferred, what is left for the owner to rule on, and any risk.
    This holds however small the change is.
@@ -287,8 +289,12 @@ No change is finished until its documentation is. It is written with the code, n
      from a fresh clone, each with what the reader should see. It is the most important document.
 2. **The push chain** runs once per push, over everything about to be pushed (skill:
    `push-chain`; ruled 2026-12-23, replacing a chain that ran on every commit and "wound up
-   taking way too many subcommits"). In a worktree of its own, so nothing else in progress leaks
-   in, it:
+   taking way too many subcommits"). Typed by the owner, it is the whole road from finished
+   branches to a confirmed `main` (ruled 2026-12-23): it gathers the finished branches into one
+   release branch, builds and tests the result, does the work listed below, pushes to `main`,
+   watches the run on GitHub, and confirms from a fresh clone. Started by an agent, it does only
+   the work listed below and never pushes (rule 6). In a worktree of its own, so nothing else in
+   progress leaks in, it:
    - documents the whole range and everything it reaches, as one documentation commit;
    - lands that commit on the current branch, touching only its own files;
    - brings every plate the range touches or builds up to date, with a dated entry in its change
@@ -332,7 +338,7 @@ No change is finished until its documentation is. It is written with the code, n
 | `hydra-isolation` | A defect that keeps returning: one hypothesis per worktree, one structural fix |
 | `solo-review` | One reviewer, in a loop, before a merge request or any wider review |
 | `uncle-bob` | Clean-code review of a commit or a range (rule 11) |
-| `push-chain` | Before every push: document the range, then review it once (rule 12) |
+| `push-chain` | From finished branches to a confirmed `main`: gather, build and test, document and review once, push, watch, confirm (rules 6 and 12) |
 | `document-commit` | Documenting a commit or range and everything it reaches |
 | `test-boot` | Playing the newcomer: fresh clone, README steps followed exactly |
 | `prompt-review` | Reading a model's whole prompt as the model does (rule 9) |

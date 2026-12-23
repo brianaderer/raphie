@@ -510,6 +510,84 @@ test_pre_push_refuses_when_any_of_several_refs_is_unreviewed() {
   expect_exit 1 "unreviewed code on the first of two refs is refused" git -C "$repo" push -q origin bad good
 }
 
+# ---- finished-branches.sh, which branches the chain may gather ----------------
+
+# A repository whose first branch holds one commit and ignores the chain's worktrees, as this one does.
+new_repo_with_a_base() {
+  local repo
+  repo=$(new_repo)
+  echo ".chain-worktrees/" > "$repo/.gitignore"
+  commit_files "$repo" "base" src/base.py .gitignore
+  echo "$repo"
+}
+
+base_branch_of() { git -C "$1" branch --show-current; }
+
+# Starts <branch> with one new commit, checked out in a worktree of its own; prints that worktree.
+add_branch_in_a_worktree() {
+  local repo=$1 branch=$2 worktree
+  worktree=$(mktemp -d "$SCRATCH_ROOT/worktree.XXXXXX")
+  git -C "$repo" worktree add -q -b "$branch" "$worktree" HEAD
+  commit_files "$worktree" "work on $branch" "src/$(basename "$worktree").py"
+  echo "$worktree"
+}
+
+finished_branches() { in_repo "$1" "$HOOKS/finished-branches.sh" "$(base_branch_of "$1")"; }
+
+line_for_branch() { finished_branches "$1" | awk -F'\t' -v branch="$2" '$2 == branch'; }
+
+test_finished_branches_calls_a_clean_branch_in_a_worktree_ready() {
+  local repo
+  repo=$(new_repo_with_a_base); add_branch_in_a_worktree "$repo" build/package >/dev/null
+  expect_output "ready	build/package	1" "a committed branch in a clean worktree is ready, with its count of new commits" \
+    line_for_branch "$repo" build/package
+}
+
+test_finished_branches_holds_a_branch_with_uncommitted_work() {
+  local repo worktree
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_in_a_worktree "$repo" build/package)
+  echo "half done" > "$worktree/src/unfinished.py"
+  expect_stdout_holding "held	build/package	uncommitted work" "a branch with uncommitted work is held" \
+    line_for_branch "$repo" build/package
+}
+
+test_finished_branches_holds_a_branch_with_a_push_chain_open() {
+  local repo worktree
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_in_a_worktree "$repo" build/package)
+  in_repo "$worktree" "$HOOKS/chain-worktree.sh" create HEAD >/dev/null
+  expect_stdout_holding "held	build/package	a push chain is open" "a branch with a push chain open on it is held" \
+    line_for_branch "$repo" build/package
+}
+
+test_finished_branches_holds_a_branch_no_worktree_has_checked_out() {
+  local repo
+  repo=$(new_repo_with_a_base)
+  git -C "$repo" checkout -q -b build/abandoned; commit_files "$repo" "old work" src/old.py
+  git -C "$repo" checkout -q -
+  expect_stdout_holding "held	build/abandoned	not checked out in any worktree" "a branch nobody has checked out is held" \
+    line_for_branch "$repo" build/abandoned
+}
+
+test_finished_branches_never_offers_a_branch_named_local() {
+  local repo
+  repo=$(new_repo_with_a_base); add_branch_in_a_worktree "$repo" local/private-history >/dev/null
+  expect_stdout_holding "held	local/private-history	its name starts with local/" "a clean branch under local/ is held all the same" \
+    line_for_branch "$repo" local/private-history
+}
+
+test_finished_branches_leaves_out_the_base_and_a_branch_with_nothing_new() {
+  local repo
+  repo=$(new_repo_with_a_base)
+  git -C "$repo" branch build/not-started
+  expect_output "" "the base and a branch with no new commit are not listed" finished_branches "$repo"
+}
+
+test_finished_branches_reports_an_unknown_base_as_an_error() {
+  local repo
+  repo=$(new_repo_with_a_base)
+  expect_exit 2 "an unknown base is an error, not an empty list" in_repo "$repo" "$HOOKS/finished-branches.sh" no-such-branch
+}
+
 # ---- run every test ---------------------------------------------------------
 
 for test_function in $(declare -F | awk '{print $3}' | grep '^test_'); do

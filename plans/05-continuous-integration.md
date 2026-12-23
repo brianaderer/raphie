@@ -38,7 +38,7 @@ flowchart TD
   R --> N[GitHub emails the owner; the log of the run is kept by GitHub]
 ```
 
-**Someone watches the result** *(proposed)*. A push is not finished when it leaves the laptop. The
+**Someone watches the result** (decided). A push is not finished when it leaves the laptop. The
 agent that pushed waits for the workflow's run on that commit (`gh run watch --exit-status`) and
 reports its result. On a red mark it reads the failing step's log (`gh run view --log-failed`),
 treats it as a defect like any other (reproduce it locally, failing test, fix), and says so to the
@@ -46,6 +46,45 @@ owner at once. Without this, a red mark is noticed only when GitHub's email is r
 
 A red mark does not undo the push. It is fixed by a new commit, never by rewriting history
 (`AGENTS.md`, rule 6).
+
+## From finished branches to a confirmed main
+
+The push chain (`AGENTS.md`, rule 12; `.claude/skills/push-chain/SKILL.md`) is one command for
+the whole road, so that "pushed" and "reviewed" are never mistaken for each other.
+
+```mermaid
+flowchart TD
+  S{who started /push-chain} -- "an agent" --> M
+  S -- "the owner typed it" --> G[gather: list the branches ahead of main, ready or held]
+  G -- "nothing ready" --> STOP1[say so and stop]
+  G --> MG[merge each ready branch into a release branch in its own worktree]
+  MG -- "a merge conflicts" --> LEFT[undo that merge; the branch is left out and named]
+  MG --> B[build and test the merged result]
+  B -- "fails" --> STOP2[show the output; nothing is reviewed or pushed]
+  B --> M[document once, review once, check against the brief, boot test]
+  M -- "a must-fix survives two rounds" --> STOP3[the owner is given both versions; nothing is pushed]
+  M --> REC[record the tip as reviewed]
+  REC -- "started by an agent" --> RPT[report that the push awaits the owner's word]
+  REC -- "typed by the owner" --> P[push the release branch to main]
+  P -- "refused by the hook, or main moved" --> STOP4[show the output and stop; nothing is forced]
+  P --> W[watch the workflow's run on that commit]
+  W -- "red" --> RED[read the failing step, tell the owner at once; main is not rewound]
+  W -- "no workflow in the pushed tree" --> NONE[say there was nothing to watch]
+  W --> C[confirm: GitHub's main is that commit; a fresh clone from GitHub starts and runs]
+  NONE --> C
+  C --> DONE[report the commit, the run's link and what the fresh clone showed]
+```
+
+**Which branches are gathered.** `.claude/hooks/finished-branches.sh` lists every local branch
+holding commits `main` does not have. A branch is ready when a worktree has it checked out with
+nothing uncommitted and no push chain open in it. It is held when it has uncommitted work, when
+a push chain is open on it, when no worktree has it checked out, when its name starts with
+`local/` (such a branch never leaves the machine), or when it is a release branch an earlier
+run made. The script cannot see a running agent, so the skill also leaves out a branch another
+session is still committing to.
+
+**What makes a repeat safe.** Gathering merges into a new branch and changes no gathered branch.
+A commit recorded as reviewed is not reviewed again. A push that fails leaves `main` as it was.
 
 ## Edge contracts
 
@@ -96,6 +135,14 @@ Nothing.
 
 ## Decided
 
+- 2026-12-23: The push chain, typed by the owner, is one command from finished branches to a
+  confirmed `main`: it gathers the finished branches, builds and tests the result, documents and
+  reviews it once, pushes to `main`, watches the run on GitHub and confirms from a fresh clone.
+  Typing it is the owner's word to push, for that run. Started by an agent, it reviews and
+  records and never pushes. The existing skill is extended; no second skill is made, because a
+  skill named for a push that never pushed was taken for one that did.
+- 2026-12-23: The agent that pushes watches the workflow's run on that commit and acts on a red
+  mark. This was proposed above and is now part of the push chain.
 - 2026-12-23: The gate before a push is git's own hook, `.githooks/pre-push`, and the checks run there.
   This replaces "both existing checks": the check that read each shell command inside an agent
   session has been removed (`AGENTS.md`, rule 12).
@@ -106,8 +153,9 @@ Nothing.
 
 ## Change log
 
-What changed in this plate or in the build of it, newest first. Nothing built yet.
+What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: The push chain extended to gather, build and test, push, watch and confirm; the section "From finished branches to a confirmed main" added. Built: `.claude/hooks/finished-branches.sh` with its tests in `tests/hooks/test_push_checks.sh`, and the rewritten `.claude/skills/push-chain/SKILL.md`.
 - 2026-12-23: Added that the agent which pushes watches the workflow's run and acts on a red mark (proposed).
 - 2026-12-23: From a consistency review: the local checks moved to git's own hook, the only gate left; `npm run check` and the workflow's steps made to agree with plate 04, build included; the workflow's place in the rollout made to agree with plate 04.
 - 2026-12-23: Local check before a push ruled in; the workflow gains the build step and runs the tests with `vitest`.

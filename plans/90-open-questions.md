@@ -4,7 +4,7 @@
 
 Every question is written in full: its plate, what happens today with a real case, each option
 and its cost, and a recommendation (`AGENTS.md`, rules 1 and 5). The next ID is `OPEN-25`;
-`OPEN-9` to `OPEN-23` are left for branches not yet merged.
+`OPEN-22` and `OPEN-23` are left for branches not yet merged.
 
 | ID | Question | Raised on |
 |---|---|---|

@@ -8,6 +8,7 @@
 documenting and reviewing is done by an agent following the `push-chain` skill. This module is
 the part that does not need a model:
 
+- it lets an agent mark its own finished branch as ready;
 - it lists which local branches the chain may gather into one push, and why the others are left;
 - it decides which commits still need that work;
 - it refuses a push that holds any of them, whoever makes it, in a clone where git's own hook is
@@ -19,9 +20,11 @@ the part that does not need a model:
 - it records which commits the chain has examined, which is what lets the push through.
 
 None of these scripts starts a model or pushes anything. When the owner types `/push-chain`, the
-agent following the skill does the merging, the building, the push to `main` and the watching on
-GitHub, with ordinary `git` and `gh` commands. When an agent starts the skill, it only documents,
-reviews and records (`AGENTS.md`, rules 6 and 12).
+agent following the skill does the merging, the building, the pushes and the watching on GitHub,
+with ordinary `git` and `gh` commands: it pushes the release branch under its own name first, and
+moves `main` once that branch's run on GitHub is green, or when the pushed tree has no workflow to
+run. When an agent starts the skill, it only documents, reviews and records (`AGENTS.md`, rules 6
+and 12).
 
 ## Public interface
 
@@ -33,6 +36,7 @@ uses `HEAD` when none is given, unless noted.
 | `.claude/hooks/changed-files.sh` | `changed-files.sh [<commit>]` | Prints the paths the commit changed, one per line; a renamed file gives both its old path and its new one. Exit 2 if the commit does not exist; git's own exit code if git fails. |
 | `.claude/hooks/has-source-changes.sh` | `has-source-changes.sh [<commit>]` | Exit 0 if the commit changes source code or tests, exit 1 if not. On error, exit 2, or git's own exit code if git fails. Prints nothing on success. |
 | `.claude/hooks/is-skippable-commit.sh` | `is-skippable-commit.sh [<commit>]` | Exit 0 if the commit needs no documentation and no review, exit 1 if it does. On error, exit 2, or git's own exit code if git fails. Prints nothing on success. |
+| `.claude/hooks/mark-ready.sh` | `mark-ready.sh [<branch>]` | Takes a branch, the current one when none is given. Records that branch's newest commit as ready to be gathered, and prints the branch and the commit's short hash. Exit 2, with a message, if there is no such branch or, with none given, no branch is checked out. |
 | `.claude/hooks/finished-branches.sh` | `finished-branches.sh [<base>]` | Takes a branch to compare with, `main` when none is given. Prints one line, separated by tabs, per local branch that holds commits the base does not: `ready`, the branch and its number of new commits; or `held`, the branch and why it is left out. Prints nothing when no branch is ahead. Exit 2, with a message, if the base does not exist or if git cannot list the branches or count a branch's new commits; lines printed before the failure are then not the whole list. Merges and changes nothing. |
 | `.claude/hooks/unreviewed-commits.sh` | `unreviewed-commits.sh <from>..<to>` or `unreviewed-commits.sh <tip> --not --remotes` | Prints the short hashes of the commits that still need the chain, oldest first. Prints nothing when the push may go. Exit 2 on error or with no arguments. |
 | `.claude/hooks/mark-reviewed.sh` | `mark-reviewed.sh [<commit>]` | Records the commit as reviewed and prints its short hash. Exit 2 if the commit does not exist. |
@@ -55,15 +59,29 @@ that applies, and a branch with no reason is `ready`:
 
 1. its name starts with `local/`: such a branch never leaves the machine;
 2. its name starts with `release/`: an earlier run of the chain made it;
-3. no worktree has it checked out, so nobody is plainly looking after it;
-4. git cannot read its worktree, for instance because the folder was deleted without
-   `git worktree remove`, after which git still lists it. The reason names the folder;
-5. its worktree has uncommitted work, files git does not track included;
-6. its worktree has a folder under `.chain-worktrees/`, so a push chain is open there. A folder
+3. no agent has marked it ready;
+4. it has moved since it was marked: the mark names a commit that is no longer the branch's newest.
+   The reason gives the marked commit;
+5. git cannot read its worktree, for instance because the folder was deleted without
+   `git worktree remove`, after which git still lists it, or because the folder has lost its `.git`
+   file, without which git would answer for the checkout around it. The reason names the folder;
+6. its worktree has uncommitted work, files git does not track included;
+7. its worktree has a folder under `.chain-worktrees/`, so a push chain is open there. A folder
    left behind by a chain that stopped halfway holds the branch too, until it is removed.
 
-The script sees files, not agents: a branch some session is still committing to can be `ready`,
-so the skill also has the agent check what other sessions are doing.
+Reasons 5 to 7 apply only when a worktree has the branch checked out. A marked branch that no
+worktree holds is `ready`: it has nothing uncommitted to lose.
+
+**Marking a branch ready.** The script cannot tell finished work from idle work by looking at files,
+so it does not try. The agent that did the work says so, by running `mark-ready.sh` once the work is
+committed and its checks pass. The script writes a git reference, `refs/chain/ready/<branch>`, that
+points at the branch's newest commit. A later commit does not move the mark, so the branch is held
+until it is marked again. Nothing in the script checks who runs it or whether the checks passed. That
+an agent marks only its own branch is a rule (`AGENTS.md`, rule 12). After a confirmed release the
+agent following the `push-chain` skill removes the marks of the branches it gathered.
+
+Branches are listed and counted by their full reference, so a tag that shares a branch's name does
+not change the answer.
 
 A worktree git cannot read holds only its own branch, and the rest are still listed. A branch
 whose commits git cannot count stops the whole listing with exit 2.
@@ -113,11 +131,11 @@ script, and it exits 2.
 **The record.** `mark-reviewed.sh` writes a git reference named
 `refs/chain/reviewed/<full commit hash>` that points at the commit. It lives only in the local
 clone: git does not send references under `refs/chain/` on an ordinary push, so each clone keeps
-its own record. Nothing checks who runs the script. The rule that only the push chain runs it, at
-the end of a finished chain, is in `AGENTS.md`, rule 12, and is kept by agents following that
-rule. The skill also runs it after a round that found something to fix, on the commits just
-examined, so that the next round looks only at the fix. The fix itself is not recorded, so the
-push stays refused.
+its own record. Nothing checks who runs the script. The rule that only the push chain runs it is in
+`AGENTS.md`, rule 12, and is kept by agents following that rule. The chain runs it at the end of each
+round of its review. After a clean round it records the newest commit, which lets the push through.
+After a round that found something that must be fixed it records the commits just examined, so that
+the next round looks only at the fix. The fix itself is not recorded, so the push stays refused.
 
 **Refusing a push.** `.githooks/pre-push` is an ordinary git hook, and the only thing that holds a
 push back. Git runs it on every push made from a clone where it is turned on, whether a person or
@@ -135,7 +153,10 @@ the commits that still need the chain:
   fetched, everything on the local commit that no branch of that remote has.
 
 If anything is listed across all branches and tags, `refuse_push` prints the commits and how to
-proceed, and exits 1, which makes git abandon the push. If the checker itself fails, the hook ends
+proceed, and exits 1, which makes git abandon the push. What it suggests is
+`/push-chain <remote>/main..HEAD`, with the name of the remote being pushed to: the form of the chain
+that reviews and records and pushes nothing. It says that `/push-chain` alone is the owner's release.
+If the checker itself fails, the hook ends
 with the checker's message and exit 2, which also abandons the push. This check is skipped only
 when `SKIP_PUSH_CHAIN` is exactly `1`; any other value is ignored.
 
@@ -184,8 +205,8 @@ owner typed, it is the release branch's worktree).
 `chain-worktree.sh land` therefore does not merge. It:
 
 1. lists the files the documentation commit changed, and exits 4 if there are none;
-2. if any of them has an uncommitted change in the starting checkout, keeps the documentation commit
-   on a branch named `docs-sync/<short hash of base>`, prints `parked: <branch>` and exits 3;
+2. if any of them has an uncommitted change in the starting checkout, however many do, keeps the
+   documentation commit on a branch named `docs-sync/<short hash of base>`, prints `parked: <branch>` and exits 3;
 3. otherwise applies the documentation commit's changes to those files in the starting checkout and
    commits only those files, with the original message, so the `Docs-Sync:` trailer is kept.
 
@@ -214,7 +235,8 @@ change to `.claude/hooks/` or `.githooks/`.
   `unreviewed-commits.sh` calls `is-skippable-commit.sh` and reads what `mark-reviewed.sh` wrote;
   `.githooks/pre-push` calls `unreviewed-commits.sh`. `finished-branches.sh` and
   `push-gate-status.sh` call none of them, but `finished-branches.sh` relies on
-  `chain-worktree.sh` keeping each open checkout in a folder under `.chain-worktrees/`.
+  `chain-worktree.sh` keeping each open checkout in a folder under `.chain-worktrees/`, and reads the
+  marks `mark-ready.sh` wrote. `mark-ready.sh` calls none of them.
 
 ## Used by
 
@@ -222,10 +244,11 @@ change to `.claude/hooks/` or `.githooks/`.
 |---|---|
 | `.githooks/pre-push` | git, before every push, in a clone where `git config core.hooksPath .githooks` has been run |
 | `.claude/hooks/push-gate-status.sh` | Claude Code, when a session starts, as set in `.claude/settings.json` |
+| `.claude/hooks/mark-ready.sh` | An agent, on its own branch when the work is finished (`AGENTS.md`, rule 12). The `push-chain` skill tells an agent that started it to do so |
 | `.claude/hooks/finished-branches.sh` | The `push-chain` skill, in a run the owner typed, to choose the branches to gather |
 | `.claude/hooks/unreviewed-commits.sh` | `.githooks/pre-push`; the `push-chain` skill, to work out its range |
 | `.claude/hooks/chain-worktree.sh` | The `push-chain` skill, to open the checkout, land the documentation commit and close the checkout |
-| `.claude/hooks/mark-reviewed.sh` | The `push-chain` skill, at the end of its document-and-review stage, before any push |
+| `.claude/hooks/mark-reviewed.sh` | The `push-chain` skill, at the end of each round of its document-and-review stage, before any push |
 | `.claude/hooks/has-source-changes.sh` | The `push-chain` and `uncle-bob` skills, to pick the commits worth a code review |
 | `.claude/hooks/is-skippable-commit.sh` | `unreviewed-commits.sh`; the `document-commit` and `uncle-bob` skills, to leave out documentation commits; the `document-commit` subagent, to confirm its own commit carries the trailer |
 | `.claude/hooks/changed-files.sh` | `has-source-changes.sh` and `is-skippable-commit.sh` only |
@@ -241,6 +264,7 @@ change to `.claude/hooks/` or `.githooks/`.
 | `SKIP_PUSH_CHAIN` | Set to `1` directly in front of one push: `SKIP_PUSH_CHAIN=1 git push` | The owner's skip of the push chain for one push. It does not skip `npm run check`. Only the value `1` skips. Only the owner uses it (`AGENTS.md`, rule 12). |
 | `Docs-Sync:` trailer | The message of a documentation commit | Marks the commit as the chain's own output. |
 | `refs/chain/reviewed/<hash>` | The local clone's git references | One per commit recorded by the chain. Never pushed. |
+| `refs/chain/ready/<branch>` | The local clone's git references | One per branch marked ready, pointing at the commit it was marked at. Never pushed. Removed by the `push-chain` skill once a release that gathered the branch is confirmed. |
 | `local/` and `release/` branch names | Top of `.claude/hooks/finished-branches.sh` | A branch whose name starts with either is never offered for gathering. The `push-chain` skill names its own branch `release/<date>-<short hash of main>`. |
 | `docs-sync/<short hash>` | A local branch | A documentation commit that could not be landed, kept for the owner to merge. |
 | `.chain-worktrees/` | Root of the checkout the chain was started in, ignored by git | The chain's checkouts, and a temporary file while a commit is landed. A folder in it marks the branch checked out there as having a chain open. |

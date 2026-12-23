@@ -16,8 +16,8 @@ full account for a person to read; the database is for the program.
 | Name | File | What it does |
 |---|---|---|
 | `openDatabase(settings, logDirectory)` | `src/database/open-database.ts` | The start-up hook. Brings the tool's own Postgres up, or reaches the one `DATABASE_URL` names, applies the migrations not yet applied, and returns the `Database` with a `close()` that also stops the server if this process started it. |
-| `Database` | `src/database/database.ts` | One pool of connections. `Database.connect(url)` proves the connection with one query; `close()` resolves once every connection has closed. `pool` is handed to a package that needs a `pg` pool of its own. |
-| `RunRecorder` | `src/database/recorder.ts` | `startRun(runKey, input)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`. |
+| `Database` | `src/database/database.ts` | One pool of connections. `Database.connect(url, onConnectionLost)` proves the connection with one query, and calls the listener (`ConnectionLostListener`) with the error when a connection is lost while unused; `close()` resolves once every connection has closed. `pool` is handed to a package that needs a `pg` pool of its own. |
+| `RunRecorder` | `src/database/recorder.ts` | Made with the `Database` and the program's own secret values, which it removes from what it stores. `startRun(runKey, input)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`. |
 | `bringUpEmbeddedDatabase(options)` | `src/database/embedded-postgres.ts` | Starts the Postgres the `embedded-postgres` package installed, in a folder and on a port, or finds it already running there. |
 | `applyMigrations(database, folder?)`, `MIGRATIONS_FOLDER` | `src/database/migrations.ts` | Applies the SQL files in `migrations/` that are not yet applied. |
 | `pipelineRuns`, `apiResponses`, `emails` | `src/database/schema.ts` | The data model, declared once with `drizzle-orm`. |
@@ -25,7 +25,7 @@ full account for a person to read; the database is for the program.
 | `DatabaseStartError`, `DatabaseNotReadyError` | `src/database/embedded-postgres.ts` | The tool's own Postgres did not start; or it started, was not accepting connections within 60 seconds, and was stopped. |
 | `DatabaseUnreachableError` | `src/database/database.ts` | Nothing usable answered at the address. The message leaves out the name and password in it. |
 | `MigrationFailedError` | `src/database/migrations.ts` | A migration failed; the message names it. |
-| `RunNotFoundError`, `UnknownRunError` | `src/database/recorder.ts` | No run under that key; a response offered for a run that was never started. |
+| `RunNotFoundError`, `UnknownRunError` | `src/database/recorder.ts` | No run under that key, when one is read, finished or failed; a response offered for a run that was never started. |
 
 ## How it works
 
@@ -65,11 +65,20 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
 - `emails`: one row per email the tool writes. The table exists; nothing writes to it yet.
 
 **Secrets.** A stored request holds no key, because the provider leaves the key out of what it says it
-sent. In requests and responses, the value of any field named as a secret is replaced by its length
-(`withSecretsHidden`, `src/logger/secrets.ts`). The request log's other guard, which searches for the
-key's own value wherever it appears, is not applied here, nor is either guard to a run's `input` or
-`failure`. So a service that repeats the key in the text of an error puts it in `api_responses` in
-clear (OPEN-41 in `plans/90-open-questions.md`).
+sent. A service can still repeat the key in the text of an error, and a person can paste it into a
+prompt, so the recorder applies the request log's two guards (`src/logger/secrets.ts`) to a run's
+`input` and to each request and response: the value of any field named as a secret is replaced by its
+length, and so is each of the program's secret values wherever it appears. A run's `failure` is plain
+text, so only the second applies to it. What the search by value misses in the log it misses here too:
+a secret shorter than eight characters, or one written in another form ([logger.md](logger.md)).
+
+**A connection lost while unused.** The server can end a connection that is waiting in the pool, for
+instance when it is stopped. The pool drops that connection and tells the listener given to
+`Database.connect`; with no listener it would raise an error nothing catches, and the program would
+die mid-run. `openDatabase` gives one that prints the loss on standard error. The next query opens a
+new connection, which works only if a server is still there. When two runs share the tool's own
+Postgres and the one that started it ends first, there is none, and the other run's later queries
+fail (OPEN-44 in `plans/90-open-questions.md`).
 
 **Closing.** `pg`'s pool says it has ended before its connections have closed. `close()` waits
 for each one, because a server stopped straight after would cut off a connection still closing.
@@ -83,12 +92,14 @@ to close, so no line reaches the log after the caller has moved on.
   own Postgres is started, so a machine without its binaries gets this module's error and not a
   crash on import.
 - `drizzle-kit`, as a command, to write migrations.
-- [The logger](logger.md)'s hiding of secrets by field name, and types from [configuration](config.md).
+- [The logger](logger.md)'s hiding of secrets, by field name and by value (`withSecretsHidden` and
+  `withSecretValuesRemoved`), and types from [configuration](config.md).
 
 ## Used by
 
 - [The command line](cli.md): `src/cli.ts` opens the database for a command that asks for it;
-  `src/cli/test-model.ts` makes the `RunRecorder` it hands to the agent.
+  `src/cli/test-model.ts` makes the `RunRecorder` it hands to the agent, with the
+  secret values from the settings.
 - [The agent](agent.md): `src/agent/hello.ts` records the run, and `src/agent/call-record.ts`
   stores each attempt.
 - `tests/support/database-cluster.ts`: the tests' one Postgres, started before the tests run.

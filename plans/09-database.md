@@ -135,7 +135,9 @@ backend), each in a schema of its own so they do not meet:
 - `tests/database/recorder.test.ts`: a started run is read back as started; finishing marks
   it; a stored response is read back whole under its run; storing the same attempt twice
   leaves one row; a key in a request's headers is stored as its length, not its value; a
-  response for an unknown run is refused.
+  response for an unknown run is refused. As built, also: the program's own secret is not stored
+  in a run's input, its failure, a request or an answer; a run never started cannot be finished or
+  failed.
 - `tests/groundwork/start-database.test.ts`: with the database down, the script brings it up
   and exits 0; with it already up, it exits 0 quickly; when it cannot be started, it exits 1
   and says what to do. As built, these are tests of the bring-up itself, since there is no
@@ -147,7 +149,9 @@ backend), each in a schema of its own so they do not meet:
 - `tests/database/open-database.test.ts`: the hook connects to `DATABASE_URL` and migrates
   it; an address nothing answers at is named without its password; with no address it starts,
   migrates and, on close, stops the tool's own Postgres.
-- `tests/database/database.test.ts`: closing waits for every connection to close.
+- `tests/database/database.test.ts`: closing waits for every connection to close. As built, also: a
+  connection the server ends while it is unused is reported, and the next query is answered on a new
+  one.
 
 `.github/workflows/checks.yml` gains a Postgres for the tests to use. As built it needs no
 change: the tests start their own from the package, which `npm ci` installs on Linux too.
@@ -161,9 +165,9 @@ change: the tests start their own from the package, which `npm ci` installs on L
 
 ## Open in this plan
 
-- OPEN-41: a key that a service repeats in a response's text is stored in clear.
 - OPEN-42: the `emails` table requires a subject and a sender's name, which an email does not have.
 - OPEN-43: whether the helper mock's model calls are recorded in the database.
+- OPEN-44: two runs share the tool's own Postgres, and the first to finish stops it under the other.
 
 The items marked *(proposed)* await sign-off.
 
@@ -185,6 +189,13 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built in `680e07b`: the recorder removes the program's own secret values from
+  everything a run stores (its input, its failure, each request and each answer), which closes
+  OPEN-41; a connection lost while unused is reported on standard error and no longer ends the
+  program; and finishing or failing a run that was never started is refused. Tests for each are in
+  `tests/database/recorder.test.ts`, `tests/database/database.test.ts` and
+  `tests/cli/test-model.test.ts`. Still open: OPEN-42, OPEN-43, and OPEN-44, logged with this entry
+  (the first of two runs to finish stops the Postgres they share).
 - 2026-12-23: The commits of the two "Built" entries below: the database, its migration and the
   recorder are `03505c0`; the program opening it and `test-model` storing its run are `dbb4ed7`. Since
   `64799de` the agent stores the calls, under the step `hello` (`src/agent/call-record.ts`). The

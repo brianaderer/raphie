@@ -82,8 +82,8 @@ run's id is left out. A line that is not a log event is shown as it is, after
 - [Alerts](alerts.md) records each alert, and each one that could not be delivered.
 - [The command line](cli.md): `test-endpoint`, `test-model` and the helper mock's composition
   create a logger, and `show-log` reads a file through `renderLogLine`.
-- [The database](database.md) hides fields named as secrets in what it stores, with
-  `withSecretsHidden`.
+- [The database](database.md) hides secrets in what it stores, by name and by value, with both
+  functions in `src/logger/secrets.ts`.
 - [The helper mock](helper-mock.md) hides secrets in the 503 bodies it sends, with both functions
   in `src/logger/secrets.ts`.
 

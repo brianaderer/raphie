@@ -63,7 +63,10 @@ limits and address, the first-candidate chooser, the tally, the terminal alerts 
 
 **`test-model`** makes a run key, prints `Run: <key>`, and runs the agent's hello graph under it
 ([agent.md](agent.md)), which records the run, stores each attempt of the model call with what was
-sent, what came back, and when it was sent and answered, and marks the run succeeded or failed.
+sent, what came back, and when it was sent and answered, and marks the run succeeded or failed. The
+command makes the recorder with the settings' secret values, so that none of them is stored
+([database.md](database.md)). The model handler is put together before the database is opened, so
+without a key the command stops before any database is started.
 
 **A command** is an object with a name, its usage, a summary and a `run` function that answers with
 the exit code (`src/cli/command.ts`). A new command is added to the list in `src/cli.ts`.

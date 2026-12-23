@@ -27,9 +27,10 @@ environment variable itself. `src/cli.ts` passes the process's environment in.
 **The key is checked apart from the rest.** Only `readOpenAiKey` requires `OPENAI_API_KEY` and checks its
 form, so a command that makes no model request runs without a key, or with a malformed one.
 
-**The log is told what to hide.** `readSettings` puts the value of every variable in
+**The log and the database are told what to hide.** `readSettings` puts the value of every variable in
 `SECRET_VARIABLES` that is set into `log.secretValues`, and [the request log](logger.md) removes those
-values from what it writes. A new service's key is added to that list.
+values from what it writes. `test-model` hands the same values to the recorder, which removes them from
+what it stores ([database.md](database.md)). A new service's key is added to that list.
 
 **A provider's limits are optional.** `ProviderLimits.requestPolicy` holds only the limits that
 the provider states or whose variable is set. A limit that is missing there is filled in later by

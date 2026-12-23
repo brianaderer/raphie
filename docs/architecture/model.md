@@ -83,9 +83,10 @@ proves that rule bites.
 
 ## Used by
 
-- [The command line](cli.md): `test-model` puts the handler together and hands it to
-  [the agent](agent.md), whose chat model calls it and stores each finished call in
-  [the database](database.md).
+- [The command line](cli.md): `src/cli/model-handler.ts` puts the handler together, for
+  `test-model` and for the helper mock, and hands it to [the agent](agent.md): to the hello graph,
+  whose chat model calls it and stores each finished call in [the database](database.md), and to
+  the company analysis, whose calls are in the request log only.
 
 ## Configuration and data
 

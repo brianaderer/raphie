@@ -16,6 +16,7 @@ environment variable itself. `src/cli.ts` passes the process's environment in.
 | `readSettings(environment)` | Answers with `Settings`: the requester's four limits (`requestPolicy`), the log's folder, least level and the secret values it must hide (`log`), the database's settings (`database`: `url` when `DATABASE_URL` is set, and the tool's own Postgres's `embedded` folder and port) and the helper's address (`helperUrl`). |
 | `readOpenAiKey(environment)` | Answers with the key, or raises `MissingSettingError` or `MalformedSecretError`. |
 | `readOpenAiBaseUrl(environment)` | Answers with the address in `OPENAI_BASE_URL`, or `undefined` when it is not set. |
+| `readHelperMockHoldRange(environment)` | Answers with the helper mock's `HoldRange` ends whose variables are set, `HELPER_MOCK_SHORTEST_HOLD_MS` and `HELPER_MOCK_LONGEST_HOLD_MS`, and no others; the mock has its own defaults. |
 | `readProviderLimits(environment, settings)` | Answers with a model provider's `ProviderLimits`: the provider's own defaults, each replaced by its variable when that is set. |
 | `hasCredentials(url)` | Whether a URL carries a user name or a password. |
 | `InvalidSettingError`, `MissingSettingError`, `MalformedSecretError` | A setting a person must correct. Each message names the variable; the last never repeats the value. |
@@ -55,7 +56,10 @@ a name and password, since that is how a database is reached.
 
 - `src/cli.ts` loads the file, reads the settings, and turns the three errors into exit code 2.
 - `src/cli/test-endpoint.ts` checks a URL it is given with `hasCredentials`.
-- `src/cli/test-model.ts` reads the key, the OpenAI address and the provider's limits.
+- `src/cli/model-handler.ts`, for `test-model` and the helper mock, reads the key, the OpenAI
+  address and the provider's limits.
+- `src/cli/helper-stand-in.ts` reads the helper mock's hold range and the key it must hide.
+- [The helper mock](helper-mock.md) imports the `HoldRange` type.
 - `src/database/open-database.ts` takes `DatabaseSettings`.
 - `src/cli/command.ts`, [the request log](logger.md), [the requester](requester.md) and
   [model requests](model.md) import its types; the log also uses the `LogLevel` enum.

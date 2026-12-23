@@ -18,3 +18,4 @@ start from [the template](TEMPLATE.md).
 | [10 — Agent (DRAFT)](10-agent.md) | The model pipeline as a procedural LangGraph graph: the hello step first, then the email graph, its prompt built from named segments and arranged for caching, the return of a rejected draft, and a stub for tools |
 | [11 — Checkpointer (DRAFT)](11-checkpointer.md) | Each run saved after every step under its idempotency key, for resuming and for evals; where the guards hook in |
 | [12 — Guards (DRAFT)](12-guards.md) | The brief's six rules for the email, each a script run on every draft once it has streamed; a draft that breaks one is saved and returned to the model to fix |
+| [14 — Helper mock (DRAFT)](14-helper-mock.md) | A mock of the helper endpoint that asks a model, reverse engineered from the brief and the real endpoint's behaviour: hints for any company, a 503 by chance, a response time that varies; with its prompt and that prompt's review |

@@ -3,7 +3,11 @@ import { UsageError } from "./command.ts";
 
 /** The flag that has a stand-in on this machine answer for the helper (plans/06-helper-stub.md). */
 export const STUB_FLAG = "--helper-stub";
-export const SCENARIOS = Object.values(StubScenario) as string[];
+/** The scenario in which the helper mock answers, asking a model (plans/14-helper-mock.md). */
+export const MODELLED_SCENARIO = "modelled";
+/** Every scenario the flag can name: the stub's own, and the mock's. */
+export type StandInScenario = StubScenario | typeof MODELLED_SCENARIO;
+export const SCENARIOS: readonly string[] = [...Object.values(StubScenario), MODELLED_SCENARIO];
 
 export interface ProgramArguments {
   /** The scenario asked for with the flag, when the flag was given. */
@@ -37,11 +41,11 @@ function scenarioInNextWord(
   return { stubScenario: next, commandLine: rest };
 }
 
-export function checkedScenario(scenario: string): StubScenario {
+export function checkedScenario(scenario: string): StandInScenario {
   if (!SCENARIOS.includes(scenario)) {
     throw new UsageError(
       `${STUB_FLAG}: "${scenario}" is not a scenario. The scenarios: ${SCENARIOS.join(", ")}.`,
     );
   }
-  return scenario as StubScenario;
+  return scenario as StandInScenario;
 }

@@ -80,8 +80,10 @@ run's id is left out. A line that is not a log event is shown as it is, after
 
 - [The requester](requester.md) records every request, attempt, retry and result.
 - [Alerts](alerts.md) records each alert, and each one that could not be delivered.
-- [The command line](cli.md): `test-endpoint` and `test-model` create a logger, and `show-log`
-  reads a file through `renderLogLine`.
+- [The command line](cli.md): `test-endpoint`, `test-model` and the helper mock's composition
+  create a logger, and `show-log` reads a file through `renderLogLine`.
+- [The helper mock](helper-mock.md) hides secrets in the 503 bodies it sends, with both functions
+  in `src/logger/secrets.ts`.
 
 ## Configuration and data
 

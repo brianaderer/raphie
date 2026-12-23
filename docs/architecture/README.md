@@ -14,12 +14,13 @@ built. The command that writes an email is not.
 | `src/cli.ts`, `src/cli/` | [cli.md](cli.md) | The program a person runs, and its commands |
 | `src/config/` | [config.md](config.md) | Reads every setting, gives defaults and refuses bad values |
 | `src/requester/` | [requester.md](requester.md) | Makes one request with time limits, retries and a total budget |
-| `src/agent/` | [agent.md](agent.md) | Runs the model pipeline as a LangGraph graph; today a one-step stub |
+| `src/agent/` | [agent.md](agent.md) | Runs the model pipeline as a LangGraph graph; today a one-step stub, and the helper mock's one-step company analysis |
 | `src/model/` | [model.md](model.md) | Asks a language model for text through the requester, and counts how each model does |
 | `src/events/` | [events.md](events.md) | The shared names and types of what happens to a request |
 | `src/logger/` | [logger.md](logger.md) | Writes the durable request log, and renders it for a person |
 | `src/alerts/` | [alerts.md](alerts.md) | Tells a person at once that a call failed or was slow |
 | `src/helper-stub/` | [helper-stub.md](helper-stub.md) | Answers in place of the go-to-market helper, on this machine |
+| `src/helper-mock/` | [helper-mock.md](helper-mock.md) | Answers in place of the helper by asking a real model about the company, as the real one was built to |
 | `src/database/` | [database.md](database.md) | Brings up Postgres, keeps its tables up to date, and records each pipeline run and its responses |
 
 How a model request passes through them:
@@ -38,6 +39,14 @@ flowchart LR
 ```
 
 `test-endpoint` is shorter: the command calls the requester, which sends the HTTP request itself.
+Under `--helper-stub modelled` the helper it calls is the helper mock, which asks the model through
+the company analysis graph and the same handler:
+
+```mermaid
+flowchart LR
+  E[cli: test-endpoint] --> R1[requester] --> S[helper-stub: server]
+  S --> M[helper-mock] --> G[agent: company analysis] --> H[model: handler] --> O[(OpenAI)]
+```
 
 Tests are in `tests/<module>/` and run with `npm test`. `tests/support/` holds what they share: local
 HTTP servers, the shape of an OpenAI stream, a way to run the program as a child process, temporary

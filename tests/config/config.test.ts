@@ -5,6 +5,7 @@ import {
   InvalidSettingError,
   loadEnvironmentFile,
   MissingSettingError,
+  readHelperMockHoldRange,
   readOpenAiKey,
   readSettings,
 } from "../../src/config/config.ts";
@@ -107,6 +108,23 @@ describe("the OpenAI key", () => {
       expect(read).toThrow(/\.env/);
     },
   );
+});
+
+describe("the helper mock's hold", () => {
+  test("is left to the mock when nothing is set", () => {
+    expect(readHelperMockHoldRange(NOTHING_SET)).toEqual({});
+  });
+
+  test("is read from its variables", () => {
+    const environment = { HELPER_MOCK_SHORTEST_HOLD_MS: "10", HELPER_MOCK_LONGEST_HOLD_MS: "20" };
+    expect(readHelperMockHoldRange(environment)).toEqual({ shortestMs: 10, longestMs: 20 });
+  });
+
+  test("refuses a value that is not a whole number, naming the variable", () => {
+    const read = () => readHelperMockHoldRange({ HELPER_MOCK_LONGEST_HOLD_MS: "soon" });
+    expect(read).toThrow(InvalidSettingError);
+    expect(read).toThrow(/HELPER_MOCK_LONGEST_HOLD_MS/);
+  });
 });
 
 describe("the .env file", () => {

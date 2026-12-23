@@ -1,26 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { type HelloAnswer, runHello } from "../agent/hello.ts";
-import { Alerter } from "../alerts/alerter.ts";
-import { TerminalChannel } from "../alerts/terminal-channel.ts";
-import { readOpenAiBaseUrl, readOpenAiKey, readProviderLimits } from "../config/config.ts";
 import { RunRecorder } from "../database/recorder.ts";
 import { EventName, type RequestEvent } from "../events/events.ts";
-import { createLogger, type Logger } from "../logger/logger.ts";
-import { FirstCandidateChooser } from "../model/chooser.ts";
-import { type CandidateFigures, ModelRequestHandler } from "../model/handler.ts";
+import { createLogger } from "../logger/logger.ts";
+import type { CandidateFigures, ModelRequestHandler } from "../model/handler.ts";
 import type { ModelRequest } from "../model/provider.ts";
-import { OPENAI_LIMIT_SETTINGS, OpenAiProvider } from "../model/providers/openai.ts";
-import { ModelCallTally } from "../model/tally.ts";
-import { createRequester } from "../requester/requester.ts";
 import { Terminal } from "./ask.ts";
 import { printRequestFailure } from "./attempts.ts";
-import {
-  type Command,
-  type CommandContext,
-  EXIT_FAILED,
-  EXIT_OK,
-  parsedArguments,
-} from "./command.ts";
+import { type Command, EXIT_FAILED, EXIT_OK, parsedArguments } from "./command.ts";
+import { modelHandlerFrom } from "./model-handler.ts";
 
 const DEFAULT_PROMPT = "Say hello in one sentence.";
 const DEFAULT_INSTRUCTIONS = "Answer plainly and briefly.";
@@ -32,7 +20,7 @@ export const testModel: Command = {
     "Send a prompt to the model through the request handler and print its answer as it arrives.",
   async run(commandArguments, context) {
     const logger = createLogger(context.settings.log);
-    const handler = handlerFrom(context, logger);
+    const handler = modelHandlerFrom(context, logger);
     const request = await modelRequestFrom(commandArguments);
     try {
       return await context.withDatabase((database) =>
@@ -65,23 +53,6 @@ async function runAndPrint(
     printFailure(error);
     return EXIT_FAILED;
   }
-}
-
-/** Puts the handler together from its parts: the one provider, its limits, the tally, the alerts. */
-function handlerFrom(context: CommandContext, logger: Logger): ModelRequestHandler {
-  const { settings, environment } = context;
-  const provider = new OpenAiProvider({
-    apiKey: readOpenAiKey(environment),
-    limits: readProviderLimits(environment, OPENAI_LIMIT_SETTINGS),
-    baseUrl: readOpenAiBaseUrl(environment),
-  });
-  return new ModelRequestHandler({
-    providers: [provider],
-    chooser: new FirstCandidateChooser(),
-    tally: new ModelCallTally({ directory: settings.log.directory }),
-    alerter: new Alerter([new TerminalChannel()], logger),
-    requester: createRequester({ logger, policy: settings.requestPolicy }),
-  });
 }
 
 async function modelRequestFrom(commandArguments: string[]) {

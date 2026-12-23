@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
@@ -58,6 +58,16 @@ describe("the project's scripts", () => {
     const result = npm(project, "start");
     expect(existsSync(join(project, "dist", "cli.js"))).toBe(true);
     expect(result.stderr).toContain("Usage: ");
+  });
+
+  test("the build carries the prompts beside the compiled code, byte for byte", {
+    timeout: SCRIPT_TIMEOUT_MS,
+  }, () => {
+    npm(project, "run", "build");
+    const prompt = join("agent", "prompts", "company-analysis.md");
+    const built = join(project, "dist", prompt);
+    expect(existsSync(built)).toBe(true);
+    expect(readFileSync(built, "utf8")).toBe(readFileSync(join(project, "src", prompt), "utf8"));
   });
 
   test("npm start compiles again when the source is newer than the compiled copy", {

@@ -142,6 +142,28 @@ your machine answer in place of the real helper for that run:
 | `always-unavailable` | Always a 503, so you can watch the retries fail. |
 | `high-confidence` | Always answers, with `confidence` 0.85. |
 | `low-confidence` | Always answers, with `confidence` 0.15. |
+| `modelled` | The helper mock: answers by asking a real model about the company, as the real helper was built to. Needs `OPENAI_API_KEY`, makes one real model call per helper request, and is charged to your OpenAI account. See below. |
+
+The first four have no model: they know the three companies the brief names and answer every other
+name the same way, so they are what the tests use. `modelled` is for trying the tool on any company
+while the real helper is down:
+
+```bash
+npm run cli -- --helper-stub modelled test-endpoint --body '{"name":"DraftKings"}'
+```
+
+Press Return at the URL question, as in step 3. After a few seconds you should see `Status: 200` and
+the seven hints the model gave. A company the model knows gets a high `confidence` (DraftKings got
+0.98 on 2026-12-23); an invented name gets a low one, with most hints `unknown` (an invented name got
+0.02). Two requests for the same company are two model calls, and may get different answers.
+
+It behaves as the real helper was seen to: about 6 requests in 100 get a 503 at once, with no model
+call, which `test-endpoint` retries; about 24 in 100 are held back, so the answer comes no sooner than
+5.7 to 14.9 seconds after the request (a floor, not added to the model's own time); a body with a
+`description` and no `name` is accepted. When the model fails, the answer is a 503 whose message
+begins `LLM API request failed:`; when its answer is not the seven hints, a 503 that says so. Every
+model call is in the request log whole. Without `OPENAI_API_KEY` the program stops at once with exit
+code 2 and `OPENAI_API_KEY is not set.`
 
 Without the flag, `test-endpoint` offers the real helper. On 2026-12-23 that answered 503 to every
 valid request (`docs/helper-endpoint-outage.md`). While it does, the command tries up to three times,
@@ -185,6 +207,7 @@ that you uncomment must be given a value.
 | `OPENAI_ATTEMPT_TIMEOUT_MS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_TOTAL_BUDGET_MS`, `OPENAI_FIRST_BACKOFF_MS` | the matching `HELPER_` limit | The same four limits, for requests to OpenAI |
 | `OPENAI_SLOW_ALERT_MS` | `5000` | An attempt on the model that takes longer than this prints an alert |
 | `OPENAI_BASE_URL` | OpenAI's own address | Where OpenAI's API is, for a proxy |
+| `HELPER_MOCK_SHORTEST_HOLD_MS`, `HELPER_MOCK_LONGEST_HOLD_MS` | `5700`, `14900` | Under `--helper-stub modelled`, the shortest and longest time a held answer is held, from the request's arrival |
 | `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. |
 | `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
 | `DATABASE_PORT` | `54329` | The port the tool's own Postgres listens on |
@@ -212,7 +235,7 @@ npm run check
 
 This runs everything a change must pass: the linter, the type check, the tests with coverage, and the
 build. It takes about twenty seconds and needs no network and no key. You should see
-`Test Files  23 passed (23)`, a coverage summary, and no error after the build. The linter also prints
+`Test Files  28 passed (28)`, a coverage summary, and no error after the build. The linter also prints
 `Found 1 info`, which is not a failure. The tests run the same whatever is in your `.env`.
 
 The tests run against a real Postgres. Before they start, one is brought up in a temporary folder

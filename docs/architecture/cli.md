@@ -21,7 +21,10 @@ on; the command that writes the email does not exist yet.
 
 `--helper-stub [scenario]` or `--helper-stub=<scenario>`, before the command, answers for the helper
 from a stand-in during this run ([helper-stub.md](helper-stub.md)). With no scenario it plays
-`as-specified`. It wins over `HELPER_URL`.
+`as-specified`. It wins over `HELPER_URL`. The scenario `modelled` is the helper mock
+([helper-mock.md](helper-mock.md)), which makes one real model call per helper request and needs
+`OPENAI_API_KEY`; without it the program stops with exit code 2, naming the variable, before the
+stand-in starts.
 
 | Exit code | Meaning |
 |---|---|
@@ -46,6 +49,17 @@ command that uses the database calls it, so no other waits for Postgres. It clos
 the end. An unknown command, or none, prints the usage. An error that a person must correct is
 printed as its message alone, with exit code 2. The database's start-up errors are printed as their
 message alone, with exit code 1. Any other error is left to stop the program.
+
+**The stand-in** is started by `startHelperStandIn(scenario, settings)` in
+`src/cli/helper-stand-in.ts`, which checks the scenario's name (`src/cli/stub-flag.ts`). For the
+stub's scenarios it starts the stub. For `modelled` it puts the mock together, in this order: the
+model handler, the company analysis on it ([agent.md](agent.md)), the mock on the analysis with
+the hold range from the settings and the key to hide, and the server on the mock. The mock's
+model calls are written to a log of its own run in the same file as the command's.
+
+**The model handler** is put together by `modelHandlerFrom(settings, logger)` in
+`src/cli/model-handler.ts`, for both `test-model` and the mock: the OpenAI provider with its key,
+limits and address, the first-candidate chooser, the tally, the terminal alerts and the requester.
 
 **`test-model`** makes a run key, prints `Run: <key>`, and runs the agent's hello graph under it
 ([agent.md](agent.md)), which records the run, stores each attempt of the model call with what was
@@ -73,7 +87,7 @@ person the path. When the stand-in is answering, `test-endpoint` says so before 
 
 ## Uses
 
-- [Configuration](config.md), [the agent](agent.md), [the database](database.md), [the request log](logger.md), [the requester](requester.md),
+- [Configuration](config.md), [the agent](agent.md), [the helper mock](helper-mock.md), [the database](database.md), [the request log](logger.md), [the requester](requester.md),
   [events](events.md), [alerts](alerts.md), [model requests](model.md) and
   [the helper stand-in](helper-stub.md).
 - Node's `readline`, for questions, and `parseArgs`, for options.

@@ -8,7 +8,7 @@ import type { RunRecorder } from "../database/recorder.ts";
 
 /** What this module needs of a LangGraph graph compiled with a checkpointer. */
 export interface CheckpointedGraph<State> {
-  invoke(input: unknown, config: RunnableConfig): Promise<State>;
+  invoke(input: unknown, config: RunnableConfig & { durability: "sync" }): Promise<State>;
   getState(config: RunnableConfig): Promise<Snapshot>;
   getStateHistory(config: RunnableConfig): AsyncIterable<Snapshot>;
 }
@@ -27,12 +27,27 @@ export interface Checkpointed {
   values: Record<string, unknown>;
 }
 
+/**
+ * LangGraph saves a step's checkpoint while the next step runs, unless told to wait for it. A step
+ * that ran before its predecessor's checkpoint was saved could be repeated on a resume, and a
+ * checkpoint that cannot be saved would go unnoticed, so every step waits (plans/11-checkpointer.md).
+ */
+const SAVED_BEFORE_THE_NEXT_STEP = "sync";
+
 /** The name given to the checkpoint that holds only the run's input. */
 export const THE_INPUT = "input";
 
+export interface CheckpointedRun {
+  runKey: string;
+  /** What the run was asked, as the run's record keeps it. */
+  request: unknown;
+  /** The state a new run starts from. */
+  firstState: Record<string, unknown>;
+}
+
 export async function runCheckpointed<State>(
   graph: CheckpointedGraph<State>,
-  run: { runKey: string; request: unknown },
+  run: CheckpointedRun,
   recorder: RunRecorder,
 ): Promise<State> {
   const config = threadOf(run.runKey);
@@ -40,8 +55,8 @@ export async function runCheckpointed<State>(
   if (hasFinished(saved)) return saved.values as State;
   await recorder.startRun(run.runKey, run.request);
   try {
-    const input = hasStarted(saved) ? null : { request: run.request };
-    const state = await graph.invoke(input, config);
+    const input = hasStarted(saved) ? null : run.firstState;
+    const state = await graph.invoke(input, { ...config, durability: SAVED_BEFORE_THE_NEXT_STEP });
     await recorder.finishRun(run.runKey);
     return state;
   } catch (error) {

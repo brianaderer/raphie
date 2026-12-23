@@ -21,6 +21,9 @@ export enum EventName {
   GuardsChecking = "guards checking",
   GuardsReject = "guards reject",
   GuardsPass = "guards pass",
+  HintsRequested = "hints requested",
+  HintsReceived = "hints received",
+  HintsUnavailable = "hints unavailable",
 }
 
 export enum AttemptOutcomeKind {
@@ -94,3 +97,19 @@ export type GuardsEvent = OfOneDraft &
   );
 
 export type GuardsEventListener = (event: GuardsEvent) => void;
+
+/**
+ * What the email graph's hints step reports, in order: the helper is being asked, then what it
+ * gave, or that it gave nothing and why (plans/10-agent.md). The helper's own request events
+ * come between the two.
+ */
+export type HintsEvent =
+  | { name: EventName.HintsRequested; companyName: string }
+  | {
+      name: EventName.HintsReceived;
+      /** Which of the three treatments the confidence earned (src/agent/confidence.ts). */
+      treatment: string;
+      /** Absent when the helper gave none. */
+      confidence?: number;
+    }
+  | { name: EventName.HintsUnavailable; reason: string };

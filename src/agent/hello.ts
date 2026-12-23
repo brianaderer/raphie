@@ -67,7 +67,8 @@ export type HelloState = typeof HelloStateShape.State;
  */
 export async function runHello(run: HelloRun, parts: HelloParts): Promise<HelloAnswer> {
   const graph = helloGraph(run.runKey, parts);
-  const state = await runCheckpointed(graph, run, parts.recorder);
+  const firstState = { request: run.request };
+  const state = await runCheckpointed(graph, { ...run, firstState }, parts.recorder);
   return state.answer;
 }
 

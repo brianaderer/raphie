@@ -16,8 +16,16 @@ describe("splitting an email into sentences", () => {
   });
 
   test.each([
-    ["a straight quotation mark", 'She said "we help." Then we met.', ['She said "we help."', "Then we met."]],
-    ["a curly quotation mark", "She said \u201cwe help.\u201d Then we met.", ["She said \u201cwe help.\u201d", "Then we met."]],
+    [
+      "a straight quotation mark",
+      'She said "we help." Then we met.',
+      ['She said "we help."', "Then we met."],
+    ],
+    [
+      "a curly quotation mark",
+      "She said \u201cwe help.\u201d Then we met.",
+      ["She said \u201cwe help.\u201d", "Then we met."],
+    ],
     ["a bracket", "We help (a lot.) Then we met.", ["We help (a lot.)", "Then we met."]],
   ])("ends a sentence when %s closes after the punctuation", (_closer, email, sentences) => {
     expect(sentencesOf(email)).toEqual(sentences);

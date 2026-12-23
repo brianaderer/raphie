@@ -90,7 +90,9 @@ greeting such as "Hi Jane," and each line of a sign-off are sentences of their o
 their first words count for the rule against two consecutive sentences starting alike.
 
 The punctuation ends a sentence only when a space, a new line or the end of the draft
-follows it, so "3.5" is not split. An empty line is not a sentence. A second consequence of the
+follows it, so "3.5" is not split. Closing quotation marks and brackets straight after the
+punctuation belong to the sentence they close, so a quoted sentence ends where its quotation
+ends. An empty line is not a sentence. A second consequence of the
 same rule: punctuation followed by a closing quotation mark or bracket, as in `"we help."`
 then a space, is not followed by a space, so it does not end the sentence, and the next
 sentence is joined to it.
@@ -228,6 +230,8 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: A closing quotation mark or bracket straight after sentence punctuation belongs
+  to the sentence it closes, and the sentence ends after it.
 - 2026-12-23: The known prefixes are Mr., Mrs., Ms., Dr., Prof., Sr., Jr. and St., matched
   whatever their capitals. Sentence punctuation ends a sentence only when a space, a new line
   or the end of the draft follows it. An empty line is not a sentence.
@@ -262,6 +266,8 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The splitter ends a sentence after closing quotation marks and brackets that
+  follow its punctuation. Built with its tests in `868dd4e`.
 - 2026-12-23: Built stages 1 and 2: the shared sentence and word splitting
   (`src/guards/sentences.ts`, commit 864c298); the six conditions, one file each under
   `src/guards/conditions/`, and the issue type (commit 552b37a); the wrapper

@@ -20,17 +20,21 @@ the greeting and sign-off the program puts round the model's body.
 
 | Name | File | What it does |
 |---|---|---|
-| `writeEmail(run, parts)` | `src/agent/email-graph.ts` | Runs the email graph under `run.runKey` on `run.inputs` (the recipient's name, the company's name, its description, the tone). `parts` are the model request handler, the helper client, the recorder, the checkpointer, the settings (`maxDrafts`, `helperConfidenceLines`), optionally the guards (the brief's six conditions by default) and a listener. A new key starts a run; a run that stopped part-way continues from its last checkpoint, repeating no finished step; a finished run answers with what it saved and calls nothing. Answers with the email (greeting, body and sign-off), the run's key, how many drafts it took, what the helper gave (with the treatment its confidence earned, or that it gave nothing and why), the provider and the model. Raises `ModelFailedError`, `EveryDraftRejectedError`, `ConditionCouldNotRunError` or `SalutationInBodyError`, after the run has been recorded as failed. |
-| `emailHistory(runKey, parts)` | `src/agent/email-graph.ts` | The email run's checkpoints, oldest first, each with the step whose result it holds. |
+| `writeEmail(run, parts)` | `src/agent/email-graph.ts` | Runs the email graph under `run.runKey` on `run.inputs` (the recipient's name, the company's name, its description, the tone). `parts` are the model request handler, the helper client, the recorder, the checkpointer, the settings (`maxDrafts`, `helperConfidenceLines`), optionally the guards (the brief's six conditions by default) and a listener. It only starts a new run, on the model the handler chooses as it starts, which is saved in the state: a key a run already has raises `RunKeyTakenError` and runs nothing. Answers with the email (greeting, body and sign-off), the run's key, how many drafts it took, what the helper gave (with the treatment its confidence earned, or that it gave nothing and why), the provider and the model. Raises `ModelFailedError`, `EveryDraftRejectedError`, `ConditionCouldNotRunError` or `SalutationInBodyError`, after the run has been recorded as failed. |
+| `resumeEmail(from, parts)` | `src/agent/email-graph.ts` | An email run continued through `resumeRun`, from the checkpoint `from` names or from the run's last; answers as `writeEmail` does. A finished run answers with its saved email, or raises its saved failure, calling nothing. |
+| `emailHistory(runKey, reading)`, `emailOf(runKey, reading)`, `emailStoppedAt(runKey, reading)` | `src/agent/email-graph.ts` | Read an email run with no model and no helper (`reading` is the saver alone): its checkpoints, oldest first, each with the step whose result it holds; the email a finished run saved (`NoSavedEmailError` when there is none); the step a stopped run was on. |
+| `resumeRun(graph, from, recorder)`, `RunToResume`, `RunWithoutCheckpointsError` | `src/agent/resume.ts` | The one resume. `from` is a run key and, optionally, a checkpoint id; with none, the run's last checkpoint. Confirms both exist, then lets LangGraph continue the graph from that checkpoint, asking for nothing. `RunNotFoundError` for a key no run has, `CheckpointNotFoundError` for an id the run does not have, `RunWithoutCheckpointsError` for a run recorded before LangGraph saved any checkpoint, each before anything runs. |
+| `savedRun(run, checkpointer)`, `UnknownGraphError` | `src/agent/saved-runs.ts` | A run read with the graph its record names (`hello` or `email`): `history()`, `result()` (the hello answer or the email) and `stoppedAt()`. A graph name the program does not have raises `UnknownGraphError`. |
+| `HELLO_GRAPH`, `EMAIL_GRAPH` | `src/agent/hello.ts`, `src/agent/email-graph.ts` | Each graph's name, as the runs table's `graph` column keeps it. |
 | `EmailParts`, `EmailRun`, `EmailSettings`, `WrittenEmail`, `EmailRunEvent`, `EmailStep` | `src/agent/email-graph.ts`, `src/agent/email-steps.ts` | What `writeEmail` takes, what it answers, what its listener is told (request, guards and hints events), and the names of its steps: `hints`, `prompt`, `write`, `guards`, and `rejected`, where a run whose every draft was rejected ends. |
 | `ModelFailedError`, `EveryDraftRejectedError` | `src/agent/email-errors.ts` | The model gave no draft after the requester's retries (carries the draft's number and every attempt); every draft allowed was rejected (carries the last draft, with its text and issues, and how many drafts were written). |
-| `runHello(run, parts)` | `src/agent/hello.ts` | Runs the graph under `run.runKey`, with `parts.checkpointer`. A key with no checkpoints starts a new run on `run.request`; a run that stopped part-way continues from its last checkpoint, without repeating the steps that finished; a finished run is not run again, and its saved answer is returned, its record untouched. The run is recorded as started, each model call stored under the step `hello`, and the run marked succeeded or failed. Answers with the text, the provider, the model and the number of attempts. A failure is the step's own error, after the run has been marked failed. |
+| `runHello(run, parts)` | `src/agent/hello.ts` | Starts a new run of the graph under `run.runKey`, with `parts.checkpointer`, on `run.request` and the model the handler chooses as it starts, which is saved in the state. A key a run already has raises `RunKeyTakenError` and runs nothing; a run is continued only by `resumeHello`. The run is recorded as started, each model call stored under the step `hello`, and the run marked succeeded or failed. Answers with the text, the provider, the model and the number of attempts. A failure is the step's own error, after the run has been marked failed. |
 | `HandlerChatModel` | `src/agent/handler-chat-model.ts` | A chat model to LangChain's interface that hands each call to the model request handler. System messages become the instructions, human messages the input. |
 | `UnsupportedConversationError` | `src/agent/handler-chat-model.ts` | Thrown, before anything is sent, for a conversation the handler's request cannot carry (an answer from the model among the messages, or no human message). |
 | `checkpointerFor(database)` | `src/agent/checkpointer.ts` | LangGraph's Postgres saver on the database's pool, with its tables brought up to date. |
 | `Guard` | `src/agent/hello.ts` | The hook point for a guard: a name and `judge(state)`, whose verdict is added to the state under the guard's name. Each guard given is a step after `hello`. |
-| `resumeHello(from, parts)` | `src/agent/hello.ts` | Runs the graph again from one checkpoint (`from`: the run's key and the checkpoint's id) and asks for nothing. The run's record is marked started again, then succeeded or failed. From a checkpoint with nothing left to run, answers with the saved answer and calls nothing. `RunNotFoundError` for a key no run has; `CheckpointNotFoundError` for an id the run does not have. |
-| `rebuiltHelloCall(from, parts)` | `src/agent/hello.ts` | From any checkpoint, the prompt it holds and the call made with it (`provider`, `model`, `body`), as the handler would send it, without sending it. |
+| `resumeHello(from, parts)` | `src/agent/hello.ts` | A hello run continued through `resumeRun`, from the checkpoint `from` names or from the run's last, asking for nothing. The run's record is marked started again, then succeeded or failed. From a checkpoint with nothing left to run, answers with the saved answer and calls nothing, its record untouched. |
+| `rebuiltHelloCall(from, parts)` | `src/agent/hello.ts` | From any checkpoint, the prompt it holds and the call made with it (`provider`, `model`, `body`), as the handler kept to the model the run first used would send it, without sending it. |
 | `helloHistory(runKey, reading)` | `src/agent/hello.ts` | The run's checkpoints, oldest first, each with its id, the step whose result it holds, its time, the state then, and, on the copy a resumed run begins with, `resumedFrom`. `reading` is the saver and the guards the run had (`HelloReading`); no model is needed. |
 | `helloAnswerOf(runKey, reading)` | `src/agent/hello.ts` | The answer text a run saved in its last checkpoint; `NoSavedAnswerError` when there is none. |
 | `helloStoppedAt(runKey, reading)` | `src/agent/hello.ts` | The step a run's last checkpoint had still to run: where a failed run stopped. `NothingLeftToRunError` when nothing was left. |
@@ -156,8 +160,14 @@ checkpointed before it is checked, and a resumed run checks it without asking th
 The guards' streaming event therefore comes once the model has finished the draft, not at its
 first token.
 
-**The hello graph.** `StateGraph` over a state of three fields, the request, the answer and the guards'
-verdicts, with the node `hello` after `START`, then one node per guard, then `END`. It is built
+**The model a run first used.** Each graph's state has a `model` field, the provider and the
+model the request handler chose as the run started (`handler.chosenModel()`, [model.md](model.md)).
+It is in every checkpoint, so each model step, each call rebuilt from a checkpoint and each resume
+asks the handler kept to that model (`handler.keptTo(model)`), whatever its chooser would choose
+now.
+
+**The hello graph.** `StateGraph` over a state of four fields, the request, the model it first
+used, the answer and the guards' verdicts, with the node `hello` after `START`, then one node per guard, then `END`. It is built
 for each run, because its chat model's listener is bound to the run's key, and compiled with the
 checkpointer. To read a run, the same graph is compiled with a step in place of the model's that
 raises if it is ever run: LangGraph needs the graph's shape to say which step a checkpoint had still
@@ -170,10 +180,25 @@ Each carries `ts`, the UTC time to the millisecond at which LangGraph made it; t
 the timeline uses, so no time is added to the metadata. Whether a run has finished is read from
 its last checkpoint: nothing left to run. Every step waits for its checkpoint to be saved before
 the next one starts (LangGraph's own default saves it while the next step runs). `runCheckpointed`
-takes the run's key, what the run's record keeps as its input, and the state a new run starts
-from; the hello graph and the email graph both run through it.
+takes the run's key, the graph's name, what the run's record keeps as its input, and the state a
+new run starts from; the hello graph and the email graph both start through it. It only starts:
+the run's row is inserted first, and a key a run already has raises `RunKeyTakenError` before
+LangGraph is invoked, so nothing is written or sent. Both it and `resumeRun` invoke the graph
+through `invokedAndRecorded`, the one place a graph is invoked, which marks the row succeeded or
+failed as the invocation ends.
 
-**Resuming from a checkpoint** invokes the graph with no input and the checkpoint's id beside the
+**The one resume** (`src/agent/resume.ts`). Every resume goes through `resumeRun`: `resumeHello`
+and `resumeEmail` are one line each over it, and nothing else continues a run. It is a thin layer
+over LangGraph's checkpointer, which does the storing and the restarting. It adds only what
+LangGraph does not know: it confirms the run key against the runs table (`RunNotFoundError`),
+asks LangGraph for the state at the checkpoint named, or at the thread's latest when none is
+named, and refuses a checkpoint LangGraph has not saved (`CheckpointNotFoundError`, or
+`RunWithoutCheckpointsError` when none was named). A checkpoint with nothing left to run answers
+with the state it holds and touches nothing. Otherwise the row is marked started again and the
+graph is invoked with no input from that checkpoint. It keeps no state of its own; the calls are
+stored by the steps, as on a new run.
+
+**Continuing from a checkpoint** invokes the graph with no input and the checkpoint's id beside the
 thread. LangGraph then begins a new branch under the same thread: a copy of that checkpoint, marked
 `fork` in its metadata, then one after each step that runs. The older checkpoints are kept. Because
 the history holds both branches, the step a checkpoint holds is read from its parent (the
@@ -202,7 +227,8 @@ Every time is from the program's clock, so the spans add up to the run exactly.
 - `mustache`, to fill the layouts; imported only in `src/agent/prompt/layout.ts`.
 - [Configuration](config.md): the `ConfidenceLines` type. [Model requests](model.md): the
   `ModelRequest` type the prompt is returned as.
-- [Model requests](model.md): the handler. [The database](database.md): `RunRecorder`.
+- [Model requests](model.md): the handler, `chosenModel` and `keptTo`, and the `ModelChoice`
+  type. [The database](database.md): `RunRecorder`, `RunNotFoundError`, `RunKeyTakenError`.
   [Events](events.md): the listeners' types, the event names and the hints events.
 - [The helper client](helper.md): `GoToMarketHelper`, `HelperUnavailableError`, `CompanyHints`.
 - [The guards](guards.md): `Guards`, `BRIEF_CONDITIONS`, `EmailFrame`, `ConditionCouldNotRunError`.
@@ -211,9 +237,11 @@ Every time is from the program's clock, so the spans add up to the run exactly.
 
 ## Used by
 
-- [The command line](cli.md): `src/cli/test-model.ts` makes the saver, runs `runHello` and prints
-  its answer; `src/cli/resume.ts` runs `resumeHello`; `src/cli/list-checkpoints.ts` reads
-  `helloHistory`; `src/cli/show-email.ts` reads a run's saved answer and where it stopped.
+- [The command line](cli.md): `src/cli/test-model.ts` runs `runHello` through
+  `src/cli/hello-run.ts`, which makes the saver; `src/cli/resume.ts` runs `resumeHello` or
+  `resumeEmail`, by the graph the run's row names, through `src/cli/hello-run.ts` or
+  `src/cli/email-run.ts`; `src/cli/list-checkpoints.ts` and `src/cli/show-email.ts` read a run
+  through `savedRun`.
 - `tests/agent/`, with `tests/support/email-graph.ts` for the email graph's tests. No command
   calls `writeEmail` yet; the `write-email` command (`plans/02-command-line.md`) and the smoke
   suite (`plans/15-smoke-and-evals.md`) are to.

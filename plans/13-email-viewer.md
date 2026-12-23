@@ -94,10 +94,15 @@ Its real use begins once a command writes an email.
 
 ## Open in this plan
 
-Nothing is logged as open. The items marked *(proposed)* await sign-off.
+- OPEN-39: where a run records which graph made it, which the viewer reads to open the run
+  with that graph (built as a column on the runs table).
+
+The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: An unfinished run is resumed with the one `resume` command; the viewer resumes
+  nothing and has no resume option of its own (`plans/11-checkpointer.md`).
 - 2026-12-23: The tool has an email viewer at the command line: the person selects from the
   recorded prompts and is shown the body of the email that run produced. This replaces the
   two decisions below.
@@ -109,6 +114,11 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in 4b71b8e: a recorded prompt carries the graph that ran it, read from
+  the runs table's `graph` column, and the viewer reads a run with that graph
+  (`src/agent/saved-runs.ts`): a hello run's saved answer, or an email run's saved email and
+  the step it stopped at. An unfinished run is told to resume with `resume <run key>`, or with
+  `--from <checkpoint id>`, in place of `test-model --resume`.
 - 2026-12-23: Built, in the commit that adds this entry: the two queries,
   `recordedPrompts` and `resultOf` (`src/database/recorded-prompts.ts`), and `show-email`
   (`src/cli/show-email.ts`), with every path of the flow, tested in

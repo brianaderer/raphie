@@ -333,6 +333,10 @@ its options, the program with no command running it, and its exit codes.
 
 ## Decided
 
+- 2026-12-23: A resume asks the person for nothing, the model included: it asks the model the
+  run first used, which the run's checkpoints hold.
+- 2026-12-23: The one `resume` command resumes a run of the hello graph and of the email graph,
+  through the same function.
 - 2026-12-23: There is one resume. Every run, whichever graph ran it, is resumed by the one
   command `resume <run key> [--from <checkpoint id>]`, which goes through one function over
   LangGraph's checkpointer. With no checkpoint named it continues from the run's last
@@ -356,6 +360,15 @@ its options, the program with no command running it, and its exit codes.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Built, in 4b71b8e and 99994d4: `resume <run key> [--from <checkpoint id>]`
+  (`src/cli/resume.ts`) continues from the run's last checkpoint when none is named, and opens
+  the run with the graph its row names, so it resumes email-graph runs too, printed by
+  `src/cli/email-run.ts` (the helper's and the guards' lines, never a draft's text, then the
+  email, the drafts, the provider and the model). The printing round every run (the run line,
+  the log path, the tally) moved to `src/cli/run-output.ts`; the run line is now printed only
+  once the run is under way, so an unknown run key or checkpoint id, or a new run under a key
+  already used, is said alone, with exit 2. `list-checkpoints` and `show-email` read email-graph
+  runs with their own graph. Nothing of `write-email` built.
 - 2026-12-23: The two lines of work joined, in the merge commit that adds this entry. The
   proposed `write-email` loses its own `--resume`: an email run is resumed with `resume <key>`,
   and a key no run has is an error, exit 2 (Decided, the newest entry). Nothing of `write-email`

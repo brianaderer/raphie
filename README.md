@@ -121,16 +121,31 @@ it was stored. No command writes an email yet, so today every run is from `test-
 `npm run cli -- show-email <run key>`, and it is shown with nothing asked. A failed run prints the
 step it failed at and why, and ends with exit code 1; a key no run has ends with exit code 2.
 
-To see a run's checkpoints, and to run it again from one of them:
+To see a run's checkpoints, and to resume it:
 
 ```bash
 npm run cli -- list-checkpoints <run key>
+npm run cli -- resume <run key>
 npm run cli -- resume <run key> --from <checkpoint id>
 ```
 
 The first prints `Run: ` and the key, then a line per checkpoint: its id, its step and its time,
-such as `1f1ff1e5-e30e-6340-ffff-8154da805397  input      2026-12-23T22:15:31.956Z`. The second asks
-nothing, and prints what `test-model` prints; it needs the key from step 2, as it asks the model again.
+such as `1f1ff2c3-fd78-6990-ffff-aae030715f9d  input      2026-12-23T23:54:53.993Z`. A run of
+`test-model` has three: `input`, `__start__` and `hello`.
+
+`resume` is the one command that continues a run, whichever graph made it, and it asks nothing:
+the checkpoint holds the prompt and the model the run first used. With no checkpoint named it
+continues from the run's last; for a finished run there is nothing left to run, so it prints
+`Run: <key>`, the saved answer, the provider, the model, the log's path and the tally, and sends
+nothing. With `--from` and the id of an earlier checkpoint it runs the steps after it again:
+you see the request's lines and the answer as `test-model` shows them, and the model is sent the
+same body as the first time, byte for byte. The new checkpoints are listed after the old ones,
+the first of them ending `resumed from <id>`. It needs the key from step 2, as it may ask the
+model again.
+
+A run key no run has, or a checkpoint id the run does not have, prints only the error, such as
+`No pipeline run is recorded under the key <key>.` or `The run <key> has no checkpoint <id>.`,
+ends with exit code 2, and creates no run.
 
 ### 6. Run the compiled copy
 
@@ -155,13 +170,15 @@ Run `npm run cli` with nothing after it to see this list.
 |---|---|
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
 | `test-model [prompt] [--instructions '<text>']` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database under a new run key, which it prints first. |
-| `list-checkpoints <run key>` | Lists the run's checkpoints, oldest first: each one's id, the step whose result it holds (`input`, `__start__`, `hello`), and its time in UTC to the millisecond. Needs no key and calls no model. |
-| `resume <run key> --from <checkpoint id>` | Runs the run again from that checkpoint and asks nothing: the checkpoint holds the prompt, so the call to the model goes out with the same body as the first time. From the last checkpoint there is nothing left to run, and it prints the saved answer. Needs the OpenAI key. |
+| `list-checkpoints <run key>` | Lists the run's checkpoints, oldest first: each one's id, the step whose result it holds (`input`, `__start__`, `hello` for a `test-model` run; `hints`, `prompt`, `write`, `guards` for an email run), and its time in UTC to the millisecond. Needs no key and calls no model. |
+| `resume <run key> [--from <checkpoint id>]` | The one command that resumes a run, of either graph. Continues it from that checkpoint, or from its last when none is named, and asks nothing: the checkpoint holds the prompt and the model the run first used, so the call goes out with the same body as the first time. A run with nothing left to run prints its saved answer or email and sends nothing. Needs the OpenAI key. |
 | `show-log [file]` | Prints a log file in readable form: today's, unless you name one. |
 | `show-email [run key]` | Lists the recorded prompts, newest first, and asks which one to show; with a run's key, shows that one without asking. Shows the email's body exactly as stored or, for a `test-model` run, the model's saved answer; a failed run's step and error; or that the run has not finished. Only reads: no model, no file written, no row changed. |
 
 A command ends with exit code 0 when it worked, 1 when what it tried failed, and 2 when it was typed
-wrong, a setting is wrong or missing, or a run key or checkpoint id names nothing.
+wrong, a setting is wrong or missing, or a run key or checkpoint id names nothing. A new run is never
+started under a key a run already has: that is refused with exit code 2, and the first run is left
+as it was.
 
 **The helper's stand-in.** Put `--helper-stub <scenario>` before the command to have a small server on
 your machine answer in place of the real helper for that run:

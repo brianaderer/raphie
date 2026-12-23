@@ -15,14 +15,14 @@ full account for a person to read; the database is for the program.
 |---|---|---|
 | `openDatabase(settings, logDirectory)` | `src/database/open-database.ts` | The start-up hook. Brings the tool's own Postgres up, or reaches the one `DATABASE_URL` names, applies the migrations not yet applied, and returns the `Database` with a `close()` that also stops the server if this process started it. |
 | `Database` | `src/database/database.ts` | One pool of connections. `Database.connect(url)` proves the connection with one query; `close()` resolves once every connection has closed. `pool` is handed to a package that needs a `pg` pool of its own. |
-| `RunRecorder` | `src/database/recorder.ts` | Made with the database and the program's secret values (`log.secretValues`). `startRun(runKey, input)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`. |
+| `RunRecorder` | `src/database/recorder.ts` | Made with the database and the program's secret values (`log.secretValues`). `startRun({ runKey, graph, input })`, `restartRun(runKey)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`. `startRun` raises `RunKeyTakenError` for a key a run already has, writing nothing. |
 | `bringUpEmbeddedDatabase(options)` | `src/database/embedded-postgres.ts` | Starts the Postgres the `embedded-postgres` package installed, in a folder and on a port, or finds it already running there. |
 | `applyMigrations(database, folder?)`, `MIGRATIONS_FOLDER` | `src/database/migrations.ts` | Applies the SQL files in `migrations/` that are not yet applied. |
 | `pipelineRuns`, `apiResponses`, `emails` | `src/database/schema.ts` | The data model, declared once with `drizzle-orm`. |
 | `DatabaseStartError`, `DatabaseUnreachableError`, `MigrationFailedError` | as above | The three ways the start-up hook fails. Each message says what happened and what to do. |
-| `recordedPrompts(database)` | `src/database/recorded-prompts.ts` | Every run's prompt, newest first: its key, when it was asked (the run's start), its state (`unfinished`, `succeeded`, `failed`) and its input as recorded. Reads only. |
+| `recordedPrompts(database)` | `src/database/recorded-prompts.ts` | Every run's prompt, newest first: its key, the graph that ran it, when it was asked (the run's start), its state (`unfinished`, `succeeded`, `failed`) and its input as recorded. Reads only. |
 | `resultOf(database, runKey)` | `src/database/recorded-prompts.ts` | The run's prompt and what became of it: the last email it wrote, with the brief's answers it was written from, or `no email`, `failed` with the reason, or `unfinished`. `RunNotFoundError` for a key no run has. Reads only. |
-| `RunNotFoundError`, `UnknownRunError` | `src/database/recorder.ts` | No run under that key; a response offered for a run that was never started. |
+| `RunNotFoundError`, `UnknownRunError`, `RunKeyTakenError` | `src/database/recorder.ts` | No run under that key; a response offered for a run that was never started; a new run given a key a run already has. |
 
 ## How it works
 
@@ -54,10 +54,13 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
 (drizzle's own `migrate` would run them all in one transaction and not say which failed.)
 
 **The tables.**
-- `pipeline_runs`: one row per run, keyed by `run_key`, with `status` (started, succeeded,
-  failed), `input`, `started_at`, `finished_at` (UTC to the millisecond, from the program's
-  clock, like every other time the tool stores), `failure`. Starting a run already recorded
-  marks it started again, for a resume, and keeps its first input and its first start.
+- `pipeline_runs`: one row per run, keyed by `run_key`, with `graph` (the name of the graph that
+  made it, `hello` or `email`; `hello` for the runs from before the column, migration 0003),
+  `status` (started, succeeded, failed), `input`, `started_at`, `finished_at` (UTC to the
+  millisecond, from the program's clock, like every other time the tool stores), `failure`.
+  Starting a run under a key already recorded is refused (`RunKeyTakenError`, from Postgres's
+  unique violation on the key), so a run is never overwritten. A resume marks the row started
+  again (`restartRun`) and keeps its first input and its first start.
 - `api_responses`: one row per attempt on an outside service: the run, the step, the service,
   the request's idempotency key, the attempt's number, the request and the response whole,
   the status, the outcome, the duration, and `sent_at` and `answered_at`: UTC to the
@@ -100,11 +103,13 @@ to close, so no line reaches the log after the caller has moved on.
 ## Used by
 
 - [The command line](cli.md): `src/cli.ts` opens the database for a command that asks for it;
-  `src/cli/hello-run.ts` makes the `RunRecorder` it hands to the agent; `src/cli/list-checkpoints.ts`
-  reads a run with `runOf`, to name a key no run has.
+  `src/cli/hello-run.ts` and `src/cli/email-run.ts` make the `RunRecorder` they hand to the agent;
+  `src/cli/list-checkpoints.ts` and `src/cli/resume.ts` read a run with `runOf`, to name a key no
+  run has and to learn its graph; `src/cli/command.ts` counts `RunNotFoundError` and
+  `RunKeyTakenError` as the person's to fix.
 - [The command line](cli.md): `src/cli/show-email.ts` reads `recordedPrompts` and `resultOf`.
-- [The agent](agent.md): `src/agent/hello.ts` records the run, and `src/agent/call-record.ts`
-  stores each attempt.
+- [The agent](agent.md): `src/agent/checkpointed-run.ts` records a new run, `src/agent/resume.ts`
+  confirms and restarts one, and `src/agent/call-record.ts` stores each attempt.
 - `tests/support/database-cluster.ts`: the tests' one Postgres, started before the tests run.
 
 ## Configuration and data

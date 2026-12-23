@@ -14,7 +14,7 @@ built, and so is the graph that writes an email. The command that runs it is not
 | `src/cli.ts`, `src/cli/` | [cli.md](cli.md) | The program a person runs, and its commands |
 | `src/config/` | [config.md](config.md) | Reads every setting, gives defaults and refuses bad values |
 | `src/requester/` | [requester.md](requester.md) | Makes one request with time limits, retries and a total budget |
-| `src/agent/` | [agent.md](agent.md) | Runs the model pipeline as LangGraph graphs: the email graph, from four inputs to a checked email, and the one-step hello graph that `test-model` runs |
+| `src/agent/` | [agent.md](agent.md) | Runs the model pipeline as LangGraph graphs: the email graph, from four inputs to a checked email, and the one-step hello graph that `test-model` runs; and the one resume, `resumeRun` (`src/agent/resume.ts`), a thin layer over LangGraph's checkpointer through which every run of either graph is continued from a checkpoint |
 | `src/model/` | [model.md](model.md) | Asks a language model for text or for vectors through the requester, and counts how each model does |
 | `src/guards/` | [guards.md](guards.md) | Checks a model's draft against the brief's six rules for the email and reports every issue; a step of the email graph |
 | `src/evals/` | [evals.md](evals.md) | The arithmetic of the scores: cosine similarity, and the shares and spread over repeated runs |
@@ -30,6 +30,8 @@ How a model request passes through them:
 ```mermaid
 flowchart LR
   C[cli: test-model] --> G[agent: hello graph] --> H[model: handler]
+  RS[cli: resume] --> RR[agent: resumeRun] --> G
+  RR --> E
   E[agent: email graph] --> H
   E --> HC[helper client] --> R
   E --> GU[guards]

@@ -390,6 +390,11 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The model a run first used is saved in the graph's state as the run starts, and
+  every call the run makes, and every resume, asks the request handler for that model, whatever
+  it would choose now (`plans/11-checkpointer.md`, OPEN-28).
+- 2026-12-23: The hello graph and the email graph are resumed by the same function, a thin
+  layer over LangGraph's checkpointer (`plans/11-checkpointer.md`).
 - 2026-12-23: The body has a clear structure of three paragraphs, as the brief's two examples
   have: an introduction with background tailored to the recipient's kind of company; then the
   problems Raphie can solve for this company; then the call to action. The smoke suite checks
@@ -431,6 +436,13 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in 4b71b8e: both graphs keep `model`, the provider and model the run
+  first used, in their state (`src/agent/hello.ts`, `src/agent/email-graph.ts`), and their
+  model steps ask the handler kept to it (`src/agent/email-steps.ts`). `writeEmail` and
+  `runHello` only start new runs; a run is continued by `resumeEmail` and `resumeHello`, which
+  call `resumeRun` (`src/agent/resume.ts`). The email graph gains readers that run no step:
+  `emailHistory`, `emailOf` and `emailStoppedAt`, used by `src/agent/saved-runs.ts`. Each graph
+  names itself in the run's row (`hello`, `email`).
 - 2026-12-23: Rollout steps 5, 6 and 7 built on branch `build/email`: the email graph, its
   guards step and the return of a rejected draft, with the checkpointer attached and the resume
   tests. The settings `GUARDS_MAX_DRAFTS` and `HELPER_SLOW_ALERT_MS` (f5a5db3); the confidence

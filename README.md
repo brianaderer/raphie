@@ -205,6 +205,72 @@ Without the flag, `test-endpoint` offers the real helper. On 2026-12-23 that ans
 valid request (`docs/helper-endpoint-outage.md`). While it does, the command tries up to three times,
 prints `No usable answer after 3 attempt(s)` with each attempt, and ends with exit code 1.
 
+## The smoke suite
+
+The smoke suite runs the real email graph on a set of cases, a chosen number of times each, against
+the live model and the real helper, and grades what comes out (`plans/15-smoke-and-evals.md`). It
+is how a change to a prompt or a model is seen to change the emails, which `npm test` cannot show.
+**It makes paid calls**, so `npm test` and `npm run check` never start it; a person does.
+
+Before the first run, set in `.env` the key, a spending limit, and the price of each model it uses,
+in dollars per million tokens, from OpenAI's pricing page (https://platform.openai.com/docs/pricing):
+
+```bash
+OPENAI_API_KEY=...
+SMOKE_LIMIT_USD=2
+SMOKE_PRICES=gpt-5.5=<input>/<output>,text-embedding-3-small=0.02
+```
+
+It refuses to start, with exit code 2 and a line for each thing missing, when the key, the limit or
+a price is not set; it then makes no call.
+
+| What you want | Command |
+|---|---|
+| Every case (five, in `evals/cases/`), five passes each | `npm run smoke` |
+| Five passes on each of the brief's two examples, and nothing else | `npm run smoke -- --cases brief-operator,brief-payments --passes 5` |
+| Two suite runs side by side | `npm run smoke:compare -- evals/results/<first> evals/results/<second>` |
+
+`--limit-usd <dollars>` on the command line stands in for `SMOKE_LIMIT_USD`. While it runs, the
+suite prints one line per pass, such as `brief-operator, pass 1: passed (1 drafts, 3 paragraphs,
+14.2 s)`, then the two files it wrote:
+
+```
+Report: evals/results/2026-12-23T23-17-07.192Z/report.md
+Results for comparing: evals/results/2026-12-23T23-17-07.192Z/results.json
+```
+
+`report.md` is for reading: every email whole, by case and pass, with the brief's sample beside
+the two examples' emails (and the two other-tone cases'); for each email what the helper gave and
+which confidence treatment it earned, each draft's guard verdicts and issues, the paragraph count,
+every check, every score (the whole body, and each paragraph against the sample's paragraph in
+the same place), its run key and its time; then each case's figures (the shares, and each score's
+median, lowest, highest and spread); then the calls and tokens in all. `results.json` holds the
+same for a program. `evals/results/` is ignored by git.
+
+`npm run smoke:compare` reads two such folders and prints, per case, the shares and each score's
+median and spread in the first run beside the second, so two versions of a prompt can be graded
+against each other. It calls nothing.
+
+**What a suite run calls, at most.** Each pass asks the helper once (with its retries) and the
+model for up to three drafts (`GUARDS_MAX_DRAFTS`), each draft one request of up to
+`OPENAI_MAX_ATTEMPTS` attempts; then it makes one embedding request, or none when every text in it
+was embedded already. One more embedding request, at the start, embeds the two tone texts and the
+two samples. So the full suite (25 passes) makes at most 75 writing requests and 26 embedding
+requests, and the two examples at five passes (10 passes) at most 30 and 11. The spending limit
+stops it sooner: before each pass it adds that pass's worst case (three drafts at the largest
+writing call so far, and the largest embedding request so far) to what has been spent, and starts
+no pass that would cross the limit; the passes already run are kept and reported, and it ends
+with exit code 1. The first pass always starts, since nothing has been seen to price it by.
+
+A pass that fails (the model down, every draft rejected) is a result in the report, with its
+reason, and the suite goes on. A body that does not have three paragraphs fails its pass. The
+helper is the real one unless `HELPER_URL` points elsewhere; on 2026-12-23 the real one answered
+only errors (`docs/helper-endpoint-outage.md`), and while it does each pass waits out the helper's
+retries (up to `HELPER_TOTAL_BUDGET_MS`) and is written without hints, which the report shows.
+
+The suite uses the tool's database like any run, so it starts the tool's own Postgres unless
+`DATABASE_URL` is set. How it is built: `docs/architecture/evals.md`.
+
 ## The database
 
 The tool keeps a Postgres database: what it reads back about a run of the model pipeline, and
@@ -249,6 +315,10 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | `OPENAI_BASE_URL` | OpenAI's own address | Where OpenAI's API is, for a proxy |
 | `OPENAI_PROMPT_CACHING` | `on` | `on` or `off`. On, each request to OpenAI carries a cache key named for its kind, and the input tokens served from OpenAI's prompt cache are counted in the model call tally (`logs/model-calls-<day>.log`). Off, neither. OpenAI caches a prompt's opening on its own either way. |
 | `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | The OpenAI model that turns text into vectors, for the scores. No command uses it yet |
+| `SMOKE_LIMIT_USD` | the smoke suite will not start | The most, in dollars, one smoke suite run may spend; `--limit-usd` on its command line wins |
+| `SMOKE_PRICES` | the smoke suite will not start | Each model's price in dollars per million tokens, as `model=input/output` separated by commas; an embedding model has only an input price |
+| `SMOKE_PASSES_PER_CASE` | `5` | How many passes the smoke suite runs on each case; `--passes` wins |
+| `SMOKE_RESULTS_DIRECTORY` | `evals/results` | Where the smoke suite makes one results folder per suite run |
 | `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. It may carry a name and password; the address and its password are kept out of the log and out of every stored record of a run. |
 | `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
 | `DATABASE_PORT` | `54329` | The port the tool's own Postgres listens on |

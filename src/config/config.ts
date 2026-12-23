@@ -362,3 +362,69 @@ export function readModelName(environment: Environment, setting: ModelNameSettin
   const value = environment[setting.variable]?.trim();
   return value ? value : setting.defaultModel;
 }
+
+/** What one model costs, in US dollars per million tokens (plans/15-smoke-and-evals.md, spending limit). */
+export interface ModelPrice {
+  inputPerMillion: number;
+  /** Zero for a model that only embeds, which writes no output tokens. */
+  outputPerMillion: number;
+}
+
+/** The smoke suite's own settings (plans/15-smoke-and-evals.md). */
+export interface SmokeSettings {
+  passesPerCase: number;
+  /** Absent when unset: the suite does not start without a limit, from here or its command line. */
+  limitUsd?: number;
+  /** By model name. */
+  prices: Record<string, ModelPrice>;
+  /** Where each suite run's results folder is made. */
+  resultsDirectory: string;
+}
+
+const SMOKE_PASSES_VARIABLE = "SMOKE_PASSES_PER_CASE";
+// Five is the least that gives a median and a spread worth reading (plans/15-smoke-and-evals.md).
+const DEFAULT_SMOKE_PASSES = 5;
+const SMOKE_LIMIT_VARIABLE = "SMOKE_LIMIT_USD";
+const SMOKE_PRICES_VARIABLE = "SMOKE_PRICES";
+const SMOKE_RESULTS_VARIABLE = "SMOKE_RESULTS_DIRECTORY";
+const DEFAULT_SMOKE_RESULTS = "evals/results";
+const PRICE_ENTRY = /^([^=\s]+)=(\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?$/;
+const PRICES_EXPECTED =
+  "a list such as gpt-5.5=1.25/10,text-embedding-3-small=0.02: each model, =, its dollars per million input tokens, and / its dollars per million output tokens when it writes";
+
+export function readSmokeSettings(environment: Environment): SmokeSettings {
+  const limitUsd = readSpendingLimit(environment[SMOKE_LIMIT_VARIABLE]);
+  return {
+    passesPerCase: readWholeNumber(environment, SMOKE_PASSES_VARIABLE, DEFAULT_SMOKE_PASSES),
+    ...(limitUsd === undefined ? {} : { limitUsd }),
+    prices: readPrices(environment[SMOKE_PRICES_VARIABLE]),
+    resultsDirectory: environment[SMOKE_RESULTS_VARIABLE] || DEFAULT_SMOKE_RESULTS,
+  };
+}
+
+/** A spending limit in dollars, above zero; undefined when not given. Shared with the command line. */
+export function readSpendingLimit(
+  value: string | undefined,
+  name: string = SMOKE_LIMIT_VARIABLE,
+): number | undefined {
+  if (value === undefined) return undefined;
+  const dollars = Number(value);
+  if (!DECIMAL_NUMBER.test(value) || dollars === 0) {
+    throw new InvalidSettingError(name, value, "an amount of dollars above zero, such as 0.50");
+  }
+  return dollars;
+}
+
+function readPrices(value: string | undefined): Record<string, ModelPrice> {
+  if (value === undefined || value.trim() === "") return {};
+  const entries = value.split(",").map((entry) => priceEntryOf(entry.trim(), value));
+  return Object.fromEntries(entries);
+}
+
+function priceEntryOf(entry: string, whole: string): [string, ModelPrice] {
+  const [, model, input, output] = PRICE_ENTRY.exec(entry) ?? [];
+  if (model === undefined || input === undefined) {
+    throw new InvalidSettingError(SMOKE_PRICES_VARIABLE, whole, PRICES_EXPECTED);
+  }
+  return [model, { inputPerMillion: Number(input), outputPerMillion: Number(output ?? 0) }];
+}

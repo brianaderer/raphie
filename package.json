@@ -18,7 +18,9 @@
     "database:migration": "drizzle-kit generate --dialect=postgresql --schema=src/database/schema.ts --out=migrations",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "prestart": "node scripts/build-if-stale.js",
-    "start": "node dist/cli.js"
+    "start": "node dist/cli.js",
+    "smoke": "tsx src/evals/smoke.ts",
+    "smoke:compare": "tsx src/evals/compare-results.ts"
   },
   "dependencies": {
     "@langchain/core": "1.5.7",

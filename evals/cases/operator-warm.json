@@ -1,0 +1,10 @@
+{
+  "why": "The first example's input in the other tone, so the two tones of one input can be read side by side (C11).",
+  "inputs": {
+    "recipientName": "Jane Doe",
+    "companyName": "Riverline Sportsbook",
+    "companyDescription": "A sportsbook operator with high withdrawal volume, KYC questions, promo eligibility disputes, and periodic support spikes on big game days",
+    "tone": "warm"
+  },
+  "sample": "brief-example-1.txt"
+}

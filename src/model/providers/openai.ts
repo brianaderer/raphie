@@ -36,6 +36,8 @@ export interface OpenAiProviderParts {
   limits: ProviderLimits;
   /** Where the API is. Left out, the package's own address. */
   baseUrl?: string;
+  /** On: each request carries its kind as the cache key, and cached tokens are read back. */
+  promptCaching: boolean;
 }
 
 const TEXT_DELTA_EVENT = "response.output_text.delta";
@@ -49,10 +51,12 @@ export class OpenAiProvider implements ModelProvider {
   readonly name = PROVIDER_NAME;
   readonly models = MODELS;
   readonly limits: ProviderLimits;
+  readonly promptCaching: boolean;
   private readonly client: OpenAI;
 
   constructor(parts: OpenAiProviderParts) {
     this.limits = parts.limits;
+    this.promptCaching = parts.promptCaching;
     this.client = new OpenAI({
       apiKey: parts.apiKey,
       baseURL: parts.baseUrl,
@@ -69,7 +73,7 @@ export class OpenAiProvider implements ModelProvider {
       describe: (marks) => ({
         provider: PROVIDER_NAME,
         model,
-        body: bodyFor(model, request),
+        body: this.bodyFor(model, request),
         headers: headersFor(marks),
       }),
       attempt: (context) => this.attempt(model, request, context),
@@ -78,6 +82,24 @@ export class OpenAiProvider implements ModelProvider {
 
   textOf(answerBody: unknown): string {
     return outputItemsOf(answerBody).flatMap(textPartsOf).join("");
+  }
+
+  cachedInputTokensOf(answerBody: unknown): number | undefined {
+    const usage = isRecord(answerBody) ? answerBody.usage : undefined;
+    const details = isRecord(usage) ? usage.input_tokens_details : undefined;
+    const cached = isRecord(details) ? details.cached_tokens : undefined;
+    return typeof cached === "number" ? cached : undefined;
+  }
+
+  /**
+   * The instructions go ahead of the input, so every request of one kind opens with the same
+   * bytes, which is the part OpenAI can serve from its cache. OpenAI caches a long enough
+   * opening on its own; the key, the request's kind, routes requests of one kind together so
+   * that the opening is more often found.
+   */
+  private bodyFor(model: string, { kind, instructions, input }: ModelRequest) {
+    const body = { model, instructions, input, stream: true } as const;
+    return this.promptCaching ? { ...body, prompt_cache_key: kind } : body;
   }
 
   private async attempt(
@@ -97,7 +119,7 @@ export class OpenAiProvider implements ModelProvider {
     request: ModelRequest,
     context: AttemptContext,
   ): Promise<AttemptOutcome> {
-    const stream = await this.client.responses.create(bodyFor(model, request), {
+    const stream = await this.client.responses.create(this.bodyFor(model, request), {
       signal: context.signal,
       headers: headersFor(context),
     });
@@ -111,10 +133,6 @@ export class OpenAiProvider implements ModelProvider {
       error: "The stream ended before the response completed.",
     };
   }
-}
-
-function bodyFor(model: string, request: ModelRequest) {
-  return { model, ...request, stream: true } as const;
 }
 
 // The package sends no idempotency key of its own for this client, so the marks go as headers.

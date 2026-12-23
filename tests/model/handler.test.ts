@@ -21,7 +21,11 @@ import { RememberingChannel } from "../support/remembering-channel.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
 
 const KEY = "test-key-that-must-not-be-logged";
-const REQUEST = { instructions: "Answer in five words.", input: "Say hello to Jane." };
+const REQUEST = {
+  kind: "greeting",
+  instructions: "Answer in five words.",
+  input: "Say hello to Jane.",
+};
 // The requester's own policy allows one attempt; the provider's allows three. A retry therefore
 // proves the provider's limits were the ones used.
 const REQUESTER_POLICY = {
@@ -76,6 +80,7 @@ async function handlerAnswering(...replies: Parameters<LocalServers["answering"]
     apiKey: KEY,
     limits: PROVIDER_LIMITS,
     baseUrl: server.url,
+    promptCaching: true,
   });
   return { local: server, provider, handler: handlerOver([provider]) };
 }
@@ -112,7 +117,12 @@ describe("a completion", () => {
   test("a limit the provider does not state falls back to the requester's own", async () => {
     const server = await servers.answering(UNAVAILABLE, HELLO);
     const limits = { requestPolicy: {}, slowAlertMs: 100 };
-    const provider = new OpenAiProvider({ apiKey: KEY, limits, baseUrl: server.url });
+    const provider = new OpenAiProvider({
+      apiKey: KEY,
+      limits,
+      baseUrl: server.url,
+      promptCaching: true,
+    });
     await failureOf(handlerOver([provider]).complete(REQUEST));
     expect(server.received).toHaveLength(REQUESTER_POLICY.maxAttempts);
   });

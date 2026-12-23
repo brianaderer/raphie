@@ -46,9 +46,29 @@ export function eventsUntilTheText(model: string, pieces: readonly string[]): St
   ];
 }
 
+export interface AnswerUsage {
+  /** Input tokens the service served from its prompt cache. */
+  cachedTokens?: number;
+}
+
+// The usage block as the service reports it, input and output each with its breakdown.
+function usageOf({ cachedTokens = 0 }: AnswerUsage) {
+  return {
+    input_tokens: 20,
+    input_tokens_details: { cached_tokens: cachedTokens, cache_write_tokens: 0 },
+    output_tokens: 7,
+    output_tokens_details: { reasoning_tokens: 0 },
+    total_tokens: 27,
+  };
+}
+
 /** A whole answer whose text arrives in the given pieces. */
-export function eventsOfAnAnswer(model: string, pieces: readonly string[]): StreamedEvent[] {
-  const usage = { input_tokens: 20, output_tokens: 7, total_tokens: 27 };
+export function eventsOfAnAnswer(
+  model: string,
+  pieces: readonly string[],
+  usageReported: AnswerUsage = {},
+): StreamedEvent[] {
+  const usage = usageOf(usageReported);
   const done = responseWith(model, {
     status: "completed",
     output: [messageOf(pieces.join(""))],

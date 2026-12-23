@@ -1,14 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { type HelloAnswer, runHello } from "../agent/hello.ts";
+import { type HelloAnswer, type HelloRun, runHello } from "../agent/hello.ts";
 import { Alerter } from "../alerts/alerter.ts";
 import { TerminalChannel } from "../alerts/terminal-channel.ts";
-import { readOpenAiBaseUrl, readOpenAiKey, readProviderLimits } from "../config/config.ts";
+import {
+  readOpenAiBaseUrl,
+  readOpenAiKey,
+  readOpenAiPromptCaching,
+  readProviderLimits,
+} from "../config/config.ts";
 import { RunRecorder } from "../database/recorder.ts";
 import { EventName, type RequestEvent } from "../events/events.ts";
 import { createLogger, type Logger } from "../logger/logger.ts";
 import { FirstCandidateChooser } from "../model/chooser.ts";
 import { type CandidateFigures, ModelRequestHandler } from "../model/handler.ts";
-import type { ModelRequest } from "../model/provider.ts";
 import { OPENAI_LIMIT_SETTINGS, OpenAiProvider } from "../model/providers/openai.ts";
 import { ModelCallTally } from "../model/tally.ts";
 import { createRequester } from "../requester/requester.ts";
@@ -48,7 +52,7 @@ export const testModel: Command = {
 
 /** One run of the hello graph under a new key, which is printed first. */
 async function runAndPrint(
-  request: ModelRequest,
+  request: HelloRun["request"],
   handler: ModelRequestHandler,
   recorder: RunRecorder,
 ): Promise<number> {
@@ -74,6 +78,7 @@ function handlerFrom(context: CommandContext, logger: Logger): ModelRequestHandl
     apiKey: readOpenAiKey(environment),
     limits: readProviderLimits(environment, OPENAI_LIMIT_SETTINGS),
     baseUrl: readOpenAiBaseUrl(environment),
+    promptCaching: readOpenAiPromptCaching(environment),
   });
   return new ModelRequestHandler({
     providers: [provider],

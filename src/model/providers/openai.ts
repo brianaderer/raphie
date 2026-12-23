@@ -61,7 +61,7 @@ const STATUS_OF_A_COMPLETED_STREAM = 200;
 
 export class OpenAiProvider implements ModelProvider {
   readonly name = PROVIDER_NAME;
-  readonly models = MODELS;
+  readonly models: readonly string[] = MODELS;
   readonly limits: ProviderLimits;
   readonly promptCaching: boolean;
   readonly embeddingModels: readonly string[];

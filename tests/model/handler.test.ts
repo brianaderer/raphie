@@ -8,6 +8,7 @@ import { createLogger, type Logger } from "../../src/logger/logger.ts";
 import {
   FirstCandidateChooser,
   type ModelChooser,
+  ModelNotOfferedError,
   NoModelAvailableError,
 } from "../../src/model/chooser.ts";
 import {
@@ -24,6 +25,7 @@ import { logLinesIn } from "../support/log-lines.ts";
 import { eventsEndingIn, eventsOfAnAnswer } from "../support/openai-stream.ts";
 import { RememberingChannel } from "../support/remembering-channel.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
+import { FIRST_MODEL, SECOND_MODEL, TwoModelProvider } from "../support/two-models.ts";
 
 const KEY = "test-key-that-must-not-be-logged";
 const REQUEST = {
@@ -438,5 +440,52 @@ describe("a finished model call", () => {
       throw cannotKeep;
     };
     expect(await failureOf(handler.complete(REQUEST, { onCallFinished }))).toBe(cannotKeep);
+  });
+});
+
+describe("the model a run first used", () => {
+  async function handlerOfTwoModels() {
+    const local = await servers.answering(HELLO);
+    const provider = new TwoModelProvider({
+      apiKey: KEY,
+      limits: PROVIDER_LIMITS,
+      baseUrl: local.url,
+      promptCaching: true,
+    });
+    return { local, handler: handlerOver([provider]) };
+  }
+
+  test("is named by the handler without a request: the provider and the model it would choose", async () => {
+    const { handler } = await handlerOfTwoModels();
+    expect(handler.chosenModel()).toEqual({ provider: "openai", model: FIRST_MODEL });
+  });
+
+  test("kept to, every completion goes to it, whatever the chooser would choose", async () => {
+    const { handler, local } = await handlerOfTwoModels();
+    const kept = handler.keptTo({ provider: "openai", model: SECOND_MODEL });
+    const answer = await kept.complete(REQUEST);
+    expect(answer.model).toBe(SECOND_MODEL);
+    expect(JSON.parse(local.received[0]?.body ?? "{}").model).toBe(SECOND_MODEL);
+  });
+
+  test("kept to, the call is rebuilt for it", async () => {
+    const { handler } = await handlerOfTwoModels();
+    const kept = handler.keptTo({ provider: "openai", model: SECOND_MODEL });
+    expect(kept.callFor(REQUEST)).toMatchObject({ provider: "openai", model: SECOND_MODEL });
+  });
+
+  test("kept to, the handler it came from still chooses as before", async () => {
+    const { handler } = await handlerOfTwoModels();
+    handler.keptTo({ provider: "openai", model: SECOND_MODEL });
+    expect(handler.chosenModel().model).toBe(FIRST_MODEL);
+  });
+
+  test("that no provider offers any more is refused, naming it, before anything is sent", async () => {
+    const { handler, local } = await handlerOfTwoModels();
+    const kept = handler.keptTo({ provider: "openai", model: "a-model-since-withdrawn" });
+    const failure = await failureOf(kept.complete(REQUEST));
+    expect(failure).toBeInstanceOf(ModelNotOfferedError);
+    expect(String(failure)).toContain("a-model-since-withdrawn");
+    expect(local.received).toHaveLength(0);
   });
 });

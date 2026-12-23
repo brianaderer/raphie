@@ -1,11 +1,15 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Alerter, AlertKind } from "../../src/alerts/alerter.ts";
 import { LogLevel, type ProviderLimits } from "../../src/config/config.ts";
 import { AttemptOutcomeKind, EventName, type RequestEvent } from "../../src/events/events.ts";
 import { createLogger, type Logger } from "../../src/logger/logger.ts";
-import { FirstCandidateChooser, NoModelAvailableError } from "../../src/model/chooser.ts";
+import {
+  FirstCandidateChooser,
+  type ModelChooser,
+  NoModelAvailableError,
+} from "../../src/model/chooser.ts";
 import {
   type FinishedModelCall,
   ModelAnswerEmptyError,
@@ -16,6 +20,7 @@ import { ModelCallTally } from "../../src/model/tally.ts";
 import { createRequester, RequestBudgetSpentError } from "../../src/requester/requester.ts";
 import { failureOf } from "../support/failure-of.ts";
 import { LocalServers, replyAfter, replyWith, replyWithEvents } from "../support/local-server.ts";
+import { logLinesIn } from "../support/log-lines.ts";
 import { eventsEndingIn, eventsOfAnAnswer } from "../support/openai-stream.ts";
 import { RememberingChannel } from "../support/remembering-channel.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
@@ -144,6 +149,84 @@ describe("a completion", () => {
     expect(await failureOf(handlerOver([]).complete(REQUEST))).toBeInstanceOf(
       NoModelAvailableError,
     );
+  });
+});
+
+describe("prompt caching, switched on the provider the handler chose", () => {
+  const CACHED_TOKENS = 1_152;
+  const ANSWER_FROM_THE_CACHE = replyWithEvents(
+    eventsOfAnAnswer("m", ["Hello", " Jane."], { cachedTokens: CACHED_TOKENS }),
+  );
+  const CACHING_ON = true;
+  const CACHING_OFF = false;
+
+  function providerAt(url: string, promptCaching: boolean): OpenAiProvider {
+    return new OpenAiProvider({
+      apiKey: KEY,
+      limits: PROVIDER_LIMITS,
+      baseUrl: url,
+      promptCaching,
+    });
+  }
+
+  const choosingTheSecond: ModelChooser = {
+    choose: (candidates) => {
+      const [, second] = candidates;
+      if (!second) throw new NoModelAvailableError();
+      return second;
+    },
+  };
+
+  function handlerChoosingTheSecondOf(providers: OpenAiProvider[]): ModelRequestHandler {
+    return new ModelRequestHandler({
+      providers,
+      chooser: choosingTheSecond,
+      tally,
+      alerter: new Alerter([alerts], logger),
+      requester: createRequester({ logger, policy: REQUESTER_POLICY }),
+    });
+  }
+
+  function tallyEntries(): Record<string, unknown>[] {
+    const files = readdirSync(scratch).filter((name) => name.startsWith("model-calls-"));
+    return files.flatMap((name) => logLinesIn(join(scratch, name)));
+  }
+
+  test("switched on, the input tokens served from the cache are kept in the attempt's tally entry", async () => {
+    const server = await servers.answering(ANSWER_FROM_THE_CACHE);
+    await handlerOver([providerAt(server.url, CACHING_ON)]).complete(REQUEST);
+    expect(tallyEntries()).toEqual([expect.objectContaining({ cachedInputTokens: CACHED_TOKENS })]);
+  });
+
+  test("switched off, the tally entry holds no cached-token figure", async () => {
+    const server = await servers.answering(ANSWER_FROM_THE_CACHE);
+    await handlerOver([providerAt(server.url, CACHING_OFF)]).complete(REQUEST);
+    const [entry] = tallyEntries();
+    expect(entry).toBeDefined();
+    expect(entry).not.toHaveProperty("cachedInputTokens");
+  });
+
+  test("each attempt's entry holds that attempt's figure, and a failed attempt none", async () => {
+    const server = await servers.answering(UNAVAILABLE, ANSWER_FROM_THE_CACHE);
+    await handlerOver([providerAt(server.url, CACHING_ON)]).complete(REQUEST);
+    const [failed, answered] = tallyEntries();
+    expect(failed).not.toHaveProperty("cachedInputTokens");
+    expect(answered).toMatchObject({ cachedInputTokens: CACHED_TOKENS });
+  });
+
+  test("the switch is the chosen provider's: caching off on the chosen one keeps no figure", async () => {
+    const server = await servers.answering(ANSWER_FROM_THE_CACHE);
+    const providers = [providerAt(server.url, CACHING_ON), providerAt(server.url, CACHING_OFF)];
+    await handlerChoosingTheSecondOf(providers).complete(REQUEST);
+    expect(tallyEntries()[0]).not.toHaveProperty("cachedInputTokens");
+    expect(JSON.parse(server.received[0]?.body ?? "{}")).not.toHaveProperty("prompt_cache_key");
+  });
+
+  test("the switch is the chosen provider's: caching on on the chosen one keeps the figure", async () => {
+    const server = await servers.answering(ANSWER_FROM_THE_CACHE);
+    const providers = [providerAt(server.url, CACHING_OFF), providerAt(server.url, CACHING_ON)];
+    await handlerChoosingTheSecondOf(providers).complete(REQUEST);
+    expect(tallyEntries()[0]).toMatchObject({ cachedInputTokens: CACHED_TOKENS });
   });
 });
 

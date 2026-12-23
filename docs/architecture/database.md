@@ -15,7 +15,7 @@ full account for a person to read; the database is for the program.
 |---|---|---|
 | `openDatabase(settings, logDirectory)` | `src/database/open-database.ts` | The start-up hook. Brings the tool's own Postgres up, or reaches the one `DATABASE_URL` names, applies the migrations not yet applied, and returns the `Database` with a `close()` that also stops the server if this process started it. |
 | `Database` | `src/database/database.ts` | One pool of connections. `Database.connect(url)` proves the connection with one query; `close()` resolves once every connection has closed. `pool` is handed to a package that needs a `pg` pool of its own. |
-| `RunRecorder` | `src/database/recorder.ts` | `startRun(runKey, input)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`. |
+| `RunRecorder` | `src/database/recorder.ts` | Made with the database and the program's secret values (`log.secretValues`). `startRun(runKey, input)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`. |
 | `bringUpEmbeddedDatabase(options)` | `src/database/embedded-postgres.ts` | Starts the Postgres the `embedded-postgres` package installed, in a folder and on a port, or finds it already running there. |
 | `applyMigrations(database, folder?)`, `MIGRATIONS_FOLDER` | `src/database/migrations.ts` | Applies the SQL files in `migrations/` that are not yet applied. |
 | `pipelineRuns`, `apiResponses`, `emails` | `src/database/schema.ts` | The data model, declared once with `drizzle-orm`. |
@@ -37,7 +37,11 @@ script that exits first. The first start creates the folder (`initdb`) and a dat
 already running, and it is used and left running: only the process that started it stops it.
 If starting fails because another process started it a moment earlier, that one is used.
 Everything Postgres prints is appended to `logs/database.log`. A failure to start raises
-`DatabaseStartError` with Postgres's own words, the log's path, and the settings to check.
+`DatabaseStartError` with Postgres's own words, the log's path, and the settings to check. A
+server not ready within 60 seconds is stopped and raises `DatabaseNotReadyError`. The package
+spawns its process only after steps of its own, which on a busy machine can come after the wait
+has run out; stopping therefore first waits until the process exists or the start has failed,
+and then stops it, so a late start never leaves a server running.
 
 **Migrations.** `drizzle-kit` writes them: after a change to `src/database/schema.ts`,
 `npm run database:migration` compares the declaration with the last migration and writes the
@@ -49,8 +53,9 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
 
 **The tables.**
 - `pipeline_runs`: one row per run, keyed by `run_key`, with `status` (started, succeeded,
-  failed), `input`, `started_at`, `finished_at`, `failure`. Starting a run already recorded
-  marks it started again, for a resume, and keeps its first input.
+  failed), `input`, `started_at`, `finished_at` (UTC to the millisecond, from the program's
+  clock, like every other time the tool stores), `failure`. Starting a run already recorded
+  marks it started again, for a resume, and keeps its first input and its first start.
 - `api_responses`: one row per attempt on an outside service: the run, the step, the service,
   the request's idempotency key, the attempt's number, the request and the response whole,
   the status, the outcome, the duration, and `sent_at` and `answered_at`: UTC to the
@@ -58,9 +63,17 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
   the row was written. Unique on (request key, attempt), so storing the same attempt twice leaves
   one row. A response for a run never started is refused.
 - `emails`: one row per email the tool writes. The table exists; nothing writes to it yet.
+- The checkpointer's tables (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`,
+  `checkpoint_migrations`) are in the same database, but made and kept by LangGraph's own
+  package, not by these migrations ([agent.md](agent.md)).
 
-Secrets never reach a row: requests and responses pass through the same hiding the request log
-uses (`src/logger/secrets.ts`), so a key is stored as its length.
+Secrets are kept out of the recorder's rows by the same two guards as the request log
+(`src/logger/secrets.ts`): a field named as a secret is stored as its length, and each of the
+program's own secret values (the OpenAI key, `DATABASE_URL` and its password) is removed wherever it
+appears in a run's input, its failure text, and each request and response. So a key that a service
+repeats in an error text is stored as `[hidden, <n> characters]`. The checkpointer's tables are not
+covered: LangGraph writes them itself, and a model's answer that repeats the key is saved there in
+clear (OPEN-27 in `plans/90-open-questions.md`).
 
 **Closing.** `pg`'s pool says it has ended before its connections have closed. `close()` waits
 for each one, because a server stopped straight after would cut off a connection still closing.

@@ -128,7 +128,7 @@ Run `npm run cli` with nothing after it to see this list.
 | Command | What it does |
 |---|---|
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
-| `test-model [prompt] [--instructions '<text>']` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run in the database. |
+| `test-model [prompt] [--instructions '<text>'] [--resume <run key>]` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database. With `--resume` and a run's key, a finished run prints its saved answer without asking the model again. |
 | `show-log [file]` | Prints a log file in readable form: today's, unless you name one. |
 
 A command ends with exit code 0 when it worked, 1 when what it tried failed, and 2 when it was typed
@@ -189,7 +189,7 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | `OPENAI_SLOW_ALERT_MS` | `5000` | An attempt on the model that takes longer than this prints an alert |
 | `OPENAI_BASE_URL` | OpenAI's own address | Where OpenAI's API is, for a proxy |
 | `OPENAI_PROMPT_CACHING` | `on` | `on` or `off`. On, each request to OpenAI carries a cache key named for its kind, and the input tokens served from OpenAI's prompt cache are counted in the model call tally (`logs/model-calls-<day>.log`). Off, neither. OpenAI caches a prompt's opening on its own either way. |
-| `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. |
+| `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. It may carry a name and password; the address and its password are kept out of the log and out of every stored record of a run. |
 | `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
 | `DATABASE_PORT` | `54329` | The port the tool's own Postgres listens on |
 
@@ -216,7 +216,7 @@ npm run check
 
 This runs everything a change must pass: the linter, the type check, the tests with coverage, and the
 build. It takes about twenty seconds and needs no network and no key. You should see
-`Test Files  23 passed (23)`, a coverage summary, and no error after the build. The linter also prints
+`Test Files  28 passed (28)`, a coverage summary, and no error after the build. The linter also prints
 `Found 1 info`, which is not a failure. The tests run the same whatever is in your `.env`.
 
 The tests run against a real Postgres. Before they start, one is brought up in a temporary folder

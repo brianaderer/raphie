@@ -55,6 +55,9 @@ const INSTRUCTION_SEGMENTS: readonly Segment[] = [
 
 const SEGMENT_SEPARATOR = "\n\n";
 
+/** One kind for every draft of every run, so a caching provider groups them all together. */
+const EMAIL_REQUEST_KIND = "email-draft";
+
 export function buildEmailPrompt(state: EmailState, lines: ConfidenceLines): ModelRequest {
   const inputSegments: readonly Segment[] = [
     toneSegment,
@@ -63,6 +66,7 @@ export function buildEmailPrompt(state: EmailState, lines: ConfidenceLines): Mod
     alertSegment,
   ];
   return {
+    kind: EMAIL_REQUEST_KIND,
     instructions: joinSegments(INSTRUCTION_SEGMENTS, state),
     input: joinSegments(inputSegments, state),
   };

@@ -300,7 +300,28 @@ function readLogSettings(environment: Environment): LogSettings {
 
 function readSecretValues(environment: Environment): string[] {
   const values = SECRET_VARIABLES.map((variable) => environment[variable]?.trim() ?? "");
-  return values.filter((value) => value !== "");
+  const all = [...values, ...secretsInDatabaseUrl(environment[DATABASE_URL_VARIABLE])];
+  return [...new Set(all)].filter((value) => value !== "");
+}
+
+/**
+ * A database's address carries its password, so the whole address and the password are secret
+ * values too: the password as the address writes it, and as it reads once decoded.
+ */
+function secretsInDatabaseUrl(url: string | undefined): string[] {
+  if (url === undefined || !URL.canParse(url)) return [];
+  const { password } = new URL(url);
+  if (password === "") return [url];
+  return [url, password, decodedOrAsWritten(password)];
+}
+
+function decodedOrAsWritten(component: string): string {
+  try {
+    return decodeURIComponent(component);
+  } catch {
+    // A stray % that begins no escape: the password reads as it is written.
+    return component;
+  }
 }
 
 function readLogLevel(environment: Environment): LogLevel {

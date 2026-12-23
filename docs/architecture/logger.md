@@ -16,6 +16,7 @@ that outlives the run. It also turns those lines into text a person can read.
 | `renderLogLine(rawLine)` | `src/logger/render.ts` | One JSON line as readable text. |
 | `withSecretsHidden(value)` | `src/logger/secrets.ts` | A copy of the value in which every field named as a secret has its value replaced by its length. |
 | `withSecretValuesRemoved(line, secretValues)` | `src/logger/secrets.ts` | The line with each of the given values replaced by its length. |
+| `withSecretValuesRemovedFrom(value, secretValues)` | `src/logger/secrets.ts` | A copy of plain data (lists, objects, texts) with each of the given values replaced by its length in every text and every name. |
 
 ## How it works
 
@@ -32,7 +33,7 @@ still leaves everything up to that point.
 **Secrets** are kept out in two ways, both in `src/logger/secrets.ts`.
 
 - *By value.* The settings carry the values of the program's own secrets (`secretValues`, worked out
-  by [configuration](config.md); today the OpenAI key). Each finished line is searched for them just
+  by [configuration](config.md); today the OpenAI key, and `DATABASE_URL` with its password). Each finished line is searched for them just
   before it is written, and each one found becomes `[hidden, <n> characters]`. It does not matter
   what carried the value: a header, an error's text or an answer that repeats it.
 - *By name.* A secret that is not ours cannot be known in advance, so the value of any field named
@@ -82,6 +83,8 @@ run's id is left out. A line that is not a log event is shown as it is, after
 - [Alerts](alerts.md) records each alert, and each one that could not be delivered.
 - [The command line](cli.md): `test-endpoint` and `test-model` create a logger, and `show-log`
   reads a file through `renderLogLine`.
+- [The database](database.md)'s recorder hides secrets in what it stores with `withSecretsHidden`
+  and `withSecretValuesRemovedFrom`.
 
 ## Configuration and data
 

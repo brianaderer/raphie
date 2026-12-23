@@ -17,9 +17,13 @@ sign-off the program puts round the model's body.
 
 | Name | File | What it does |
 |---|---|---|
-| `runHello(run, parts)` | `src/agent/hello.ts` | Records the run under `run.runKey` as started, runs the graph on `run.request`, stores each model call under the step `hello`, marks the run succeeded or failed, and answers with the text, the provider, the model and the number of attempts. A failure is the handler's own error, after the run has been marked failed. |
-| `HandlerChatModel` | `src/agent/handler-chat-model.ts` | A chat model to LangChain's interface that hands each call to the model request handler. System messages become the instructions, human messages the input. It is made with the kind of request it asks (`requestKind`), one per step; the hello step's kind is its step name, `hello`. |
+| `runHello(run, parts)` | `src/agent/hello.ts` | Runs the graph under `run.runKey`, with `parts.checkpointer`. A key with no checkpoints starts a new run on `run.request`; a run that stopped part-way continues from its last checkpoint, without repeating the steps that finished; a finished run is not run again, and its saved answer is returned, its record untouched. The run is recorded as started, each model call stored under the step `hello`, and the run marked succeeded or failed. Answers with the text, the provider, the model and the number of attempts. A failure is the step's own error, after the run has been marked failed. |
+| `HandlerChatModel` | `src/agent/handler-chat-model.ts` | A chat model to LangChain's interface that hands each call to the model request handler. System messages become the instructions, human messages the input. |
 | `UnsupportedConversationError` | `src/agent/handler-chat-model.ts` | Thrown, before anything is sent, for a conversation the handler's request cannot carry (an answer from the model among the messages, or no human message). |
+| `checkpointerFor(database)` | `src/agent/checkpointer.ts` | LangGraph's Postgres saver on the database's pool, with its tables brought up to date. |
+| `Guard` | `src/agent/hello.ts` | The hook point for a guard: a name and `judge(state)`, whose verdict is added to the state under the guard's name. Each guard given is a step after `hello`. |
+| `helloHistory(runKey, parts)` | `src/agent/hello.ts` | The run's checkpoints, oldest first, each with the step whose result it holds, its time, and the state then. |
+| `timelineOf(runKey, parts)` | `src/agent/timeline.ts` | A finished run's timeline from its key alone: its start and end, each span between them with its duration (the durations add up to the run's), and each stored call with when it was sent and answered. |
 | `EmailState`, `EmailInputs`, `Tone`, `CompanyHints`, `HelperAnswer`, `RejectedDraft`, `DraftIssue` | `src/agent/email-state.ts` | The email graph's state: what the person typed, the helper's answer or that it failed and why, and the rejected drafts, oldest first, each with its number, its text and its issues. |
 | `buildEmailPrompt(state, lines)` | `src/agent/prompt/email-prompt.ts` | The email prompt for the state, as a `ModelRequest`: the fixed segments as its instructions, the varying ones as its input, in the order set by the caching decisions below. `lines` are the confidence lines from the settings. |
 | `identitySegment`, `voiceSegment`, `backgroundSegment`, `instructionSegment`, `toneSegment`, `companyInfoSegment(state, lines)`, `turnHistorySegment`, `alertSegment` | `src/agent/prompt/<segment>.ts` | One segment each, from the state alone. An empty string means the segment is left out. |
@@ -106,14 +110,29 @@ and "Warm regards," for the warm one, then "Raphie". It refuses a body whose fir
 last or second-to-last line, ends with a comma, or whose last line is the sender's name: the
 shapes a greeting and a sign-off take.
 
-**The graph.** `StateGraph` over a state of two fields, the request and the answer, with one node,
-`hello`, between `START` and `END`. It is built for each run and has no checkpointer yet
-(`plans/11-checkpointer.md`).
+**The graph.** `StateGraph` over a state of three fields, the request, the answer and the guards'
+verdicts, with the node `hello` after `START`, then one node per guard, then `END`. It is built
+for each run, because its chat model's listener is bound to the run's key, and compiled with the
+checkpointer.
+
+**Checkpoints** (`src/agent/checkpointed-run.ts`). The run's key is the checkpointer's thread.
+LangGraph saves a checkpoint for the input as given, one when its own first step (`START`) has
+written it into the state, and one after each step; a later one never replaces an earlier one.
+Each carries `ts`, the UTC time to the millisecond at which LangGraph made it; that is the time
+the timeline uses, so no time is added to the metadata. Whether a run has finished is read from
+its last checkpoint: nothing left to run. The state holds the request and the answer, never the
+model's key.
+
+**The timeline** (`src/agent/timeline.ts`) puts the run's start, its checkpoints and its end in
+order. The span up to the first checkpoint is `starting`; each later span is named for the step
+whose result the checkpoint at its end holds; the last, up to the run's end, is `finishing`.
+Every time is from the program's clock, so the spans add up to the run exactly.
 
 ## Uses
 
 - `@langchain/langgraph` for the graph, `@langchain/core` for messages and the chat model
-  interface; both are imported only in `src/agent/`.
+  interface, `@langchain/langgraph-checkpoint-postgres` for the saver; all are imported only in
+  `src/agent/`.
 - `mustache`, to fill the layouts; imported only in `src/agent/prompt/layout.ts`.
 - [Configuration](config.md): the `ConfidenceLines` type. [Model requests](model.md): the
   `ModelRequest` type the prompt is returned as.
@@ -122,7 +141,8 @@ shapes a greeting and a sign-off take.
 
 ## Used by
 
-- [The command line](cli.md): `src/cli/test-model.ts` runs `runHello` and prints its answer.
+- [The command line](cli.md): `src/cli/test-model.ts` makes the saver, runs `runHello` and prints
+  its answer.
 - `tests/agent/`. The prompt, the confidence treatment, the tool module and the salutation are
   used by nothing else yet; the email graph is to use them (`plans/10-agent.md`, rollout 5).
 
@@ -132,4 +152,4 @@ It reads no settings itself. `buildEmailPrompt` is given the confidence lines, w
 `readSettings` reads from `HELPER_CONFIDENCE_HIGH` and `HELPER_CONFIDENCE_LOW` (0.7 and 0.4 by
 default). It reads the files under `src/agent/prompts/` once, when each segment's module is
 loaded. What it writes goes through `RunRecorder` into `pipeline_runs` and
-`api_responses`.
+`api_responses`, and through the saver into the checkpointer's own tables.

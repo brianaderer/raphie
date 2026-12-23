@@ -83,6 +83,11 @@ describe("the order the segments are sent in", () => {
 });
 
 describe("the caching decisions", () => {
+  test("every email request names the same kind, the one a caching provider groups it by", () => {
+    expect(build(firstDraftState()).kind).toBe("email-draft");
+    expect(build(afterDrafts(FIRST)).kind).toBe("email-draft");
+  });
+
   test("the instructions sent for two different runs are byte-identical", () => {
     expect(build(afterDrafts(FIRST)).instructions).toBe(build(OTHER_COMPANY).instructions);
   });

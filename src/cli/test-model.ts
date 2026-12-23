@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { type HelloAnswer, type HelloRun, runHello } from "../agent/hello.ts";
+import { checkpointerFor } from "../agent/checkpointer.ts";
+import { type HelloAnswer, type HelloParts, type HelloRun, runHello } from "../agent/hello.ts";
 import { Alerter } from "../alerts/alerter.ts";
 import { TerminalChannel } from "../alerts/terminal-channel.ts";
 import {
@@ -31,16 +32,20 @@ const DEFAULT_INSTRUCTIONS = "Answer plainly and briefly.";
 
 export const testModel: Command = {
   name: "test-model",
-  usage: "test-model [prompt] [--instructions '<text>']",
+  usage: "test-model [prompt] [--instructions '<text>'] [--resume <run key>]",
   summary:
     "Send a prompt to the model through the request handler and print its answer as it arrives.",
   async run(commandArguments, context) {
     const logger = createLogger(context.settings.log);
     const handler = handlerFrom(context, logger);
-    const request = await modelRequestFrom(commandArguments);
+    const run = await runFrom(commandArguments);
     try {
-      return await context.withDatabase((database) =>
-        runAndPrint(request, handler, new RunRecorder(database)),
+      return await context.withDatabase(async (database) =>
+        runAndPrint(run, {
+          handler,
+          recorder: new RunRecorder(database, context.settings.log.secretValues ?? []),
+          checkpointer: await checkpointerFor(database),
+        }),
       );
     } finally {
       // The path of the log first: it is what a person needs if anything after it goes wrong.
@@ -50,19 +55,16 @@ export const testModel: Command = {
   },
 };
 
-/** One run of the hello graph under a new key, which is printed first. */
-async function runAndPrint(
-  request: HelloRun["request"],
-  handler: ModelRequestHandler,
-  recorder: RunRecorder,
-): Promise<number> {
-  const runKey = randomUUID();
-  console.log(`Run: ${runKey}`);
+/**
+ * One run of the hello graph under its key, which is printed first. A finished run is not run
+ * again: its saved answer is printed, since no text arrives as it is written.
+ */
+async function runAndPrint(run: HelloRun, parts: HelloParts): Promise<number> {
+  console.log(`Run: ${run.runKey}`);
+  const printer = new StatusPrinter();
   try {
-    const answer = await runHello(
-      { runKey, request },
-      { handler, recorder, onEvent: new StatusPrinter().print },
-    );
+    const answer = await runHello(run, { ...parts, onEvent: printer.print });
+    if (!printer.hasPrintedText) console.log(answer.text);
     printAnswer(answer);
     return EXIT_OK;
   } catch (error) {
@@ -89,12 +91,15 @@ function handlerFrom(context: CommandContext, logger: Logger): ModelRequestHandl
   });
 }
 
-async function modelRequestFrom(commandArguments: string[]) {
+/** The run asked for: a new key, or the one given to resume; and the request. */
+async function runFrom(commandArguments: string[]): Promise<HelloRun> {
   const { values, positionals } = parsedArguments(commandArguments, {
     instructions: { type: "string" },
+    resume: { type: "string" },
   });
   const input = positionals.join(" ") || (await askForPrompt());
-  return { instructions: values.instructions ?? DEFAULT_INSTRUCTIONS, input };
+  const request = { instructions: values.instructions ?? DEFAULT_INSTRUCTIONS, input };
+  return { runKey: values.resume ?? randomUUID(), request };
 }
 
 async function askForPrompt(): Promise<string> {
@@ -109,11 +114,17 @@ async function askForPrompt(): Promise<string> {
 /** Shows a request's events as they happen: a line per status, and the model's text as it comes. */
 class StatusPrinter {
   private isMidText = false;
+  private textPrinted = false;
+
+  get hasPrintedText(): boolean {
+    return this.textPrinted;
+  }
 
   readonly print = (event: RequestEvent): void => {
     if (event.name === EventName.Token) {
       process.stdout.write(event.text);
       this.isMidText = true;
+      this.textPrinted = true;
       return;
     }
     const line = statusLineOf(event);

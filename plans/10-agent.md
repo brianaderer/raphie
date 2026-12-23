@@ -384,6 +384,9 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The checkpointer attached (rollout step 3; `plans/11-checkpointer.md`), in the
+  commit that adds this entry. The hello graph also runs the guards it is given, as steps after
+  the model's, the hook point for `plans/12-guards.md`; with none given it is the one step.
 - 2026-12-23: Rollout stages 3 and 4 built, with the salutation, on branch `build/agent-prompt`:
   the email graph's state (`src/agent/email-state.ts`); one file per segment and the ordering
   file under `src/agent/prompt/`, with the caching decisions at the head of

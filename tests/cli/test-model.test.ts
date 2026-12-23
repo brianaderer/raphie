@@ -1,7 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { createTestDatabase, runQuery } from "../support/database.ts";
+import { createTestDatabase, runQuery, tableNamesIn } from "../support/database.ts";
 import { freePort } from "../support/free-port.ts";
 import { LocalServer, replyAfter, replyWith, replyWithEvents } from "../support/local-server.ts";
 import { eventsOfAnAnswer } from "../support/openai-stream.ts";
@@ -35,6 +36,7 @@ afterEach(async () => {
 async function testModel(
   replies: Parameters<typeof LocalServer.answering>,
   more: Record<string, string> = {},
+  commandArguments = ["Say hello to Jane."],
 ) {
   server = await LocalServer.answering(...replies);
   const environment = {
@@ -45,11 +47,29 @@ async function testModel(
     DATABASE_URL: databaseUrl,
     ...more,
   };
-  return runCli(["test-model", "Say hello to Jane."], { environment });
+  return runCli(["test-model", ...commandArguments], { environment });
 }
 
 function everythingPrinted(result: CliResult): string {
   return result.stdout + result.stderr;
+}
+
+/**
+ * Every row of every table the tool keeps, as one text, read straight from Postgres. Binary
+ * columns, where the checkpointer keeps a run's state, are read as the text they hold.
+ */
+async function everyRowOfTheDatabase(): Promise<string> {
+  const tables = await tableNamesIn(databaseUrl);
+  const rows = await Promise.all(
+    tables.map((table) => runQuery(databaseUrl, `select * from "${table}"`)),
+  );
+  return JSON.stringify(rows, binaryAsText);
+}
+
+function binaryAsText(_name: string, value: unknown): unknown {
+  const { type, data } = (value ?? {}) as { type?: unknown; data?: unknown };
+  if (type !== "Buffer" || !Array.isArray(data)) return value;
+  return Buffer.from(data).toString("utf8");
 }
 
 function runKeyPrinted(result: CliResult): string {
@@ -150,6 +170,14 @@ describe("test-model, when a service repeats the key back", () => {
     expect(logs.join("")).not.toContain(KEY);
   });
 
+  test("the key is in no row of the database, though the answer that held it is", async () => {
+    const runKey = runKeyPrinted(await testModel([REPEATS_THE_KEY]));
+    const stored = await everyRowOfTheDatabase();
+    expect(stored).toContain(runKey);
+    expect(stored).toContain("Incorrect API key provided");
+    expect(stored).not.toContain(KEY);
+  });
+
   test("a key with a line break in it is refused before any request, and not shown", async () => {
     const result = await testModel([HELLO], { OPENAI_API_KEY: "first-half-of-key\nsecond-half" });
     expect(result.exitCode).toBe(2);
@@ -190,6 +218,23 @@ describe("test-model's record in the database", () => {
       runKey,
     ]);
     expect(steps).toEqual([{ step: "hello" }]);
+  });
+
+  test("with --resume and a finished run's key, prints its saved answer and asks the model nothing", async () => {
+    const runKey = runKeyPrinted(await testModel([HELLO]));
+    await server?.close();
+    const resumed = await testModel([HELLO], {}, ["Say hello to Jane.", "--resume", runKey]);
+    expect(resumed.exitCode).toBe(0);
+    expect(resumed.stdout).toContain(`Run: ${runKey}`);
+    expect(resumed.stdout).toContain("Hello Jane.");
+    expect(server?.received).toHaveLength(0);
+  });
+
+  test("with --resume and a key no run has, starts a run under that key", async () => {
+    const runKey = randomUUID();
+    const result = await testModel([HELLO], {}, ["Say hello to Jane.", "--resume", runKey]);
+    expect(runKeyPrinted(result)).toBe(runKey);
+    expect(server?.received).toHaveLength(1);
   });
 
   test("records each attempt exactly as it was sent, and when it was sent and answered", async () => {

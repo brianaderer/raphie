@@ -251,6 +251,10 @@ same for a program. `evals/results/` is ignored by git.
 median and spread in the first run beside the second, so two versions of a prompt can be graded
 against each other. It calls nothing.
 
+Runs worth keeping are committed under [`performance/`](performance/README.md), each pinned to
+the commit it measured and the day it ran, with one row per case in
+[`performance/index.md`](performance/index.md).
+
 **What a suite run calls, at most.** Each pass asks the helper once (with its retries) and the
 model for up to three drafts (`GUARDS_MAX_DRAFTS`), each draft one request of up to
 `OPENAI_MAX_ATTEMPTS` attempts; then it makes one embedding request, or none when every text in it

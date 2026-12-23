@@ -513,6 +513,9 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: Smoke suite runs are kept in the repository, in a `performance` folder, each
+  pinned to its commit, its date and its figures, so that the emails' scores can be tracked
+  over time.
 - 2026-12-23: Cases that set the helper's answer (the confidence cases, a helper that fails,
   a rewrite) are left out for now, and `README.md` says so under "With more time".
 - 2026-12-23: Nothing limits the cost of a suite run's first pass, and that is left as it is
@@ -550,6 +553,9 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: `performance/` added, in the commit that adds this entry, with the first three
+  runs: the prompt before the three-paragraph form, with it, and with the closing paragraph
+  refined. Kept by hand; the suite does not write the entry itself.
 - 2026-12-23: The two items left out for now written into `README.md`, "With more time", and
   two stale lines of `README.md` corrected, in the commit that adds this entry.
 - 2026-12-23: Built, in commits e94dc5c, 12f73b8 and 1454a49, with the documentation in the

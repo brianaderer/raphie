@@ -513,6 +513,10 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: Cases that set the helper's answer (the confidence cases, a helper that fails,
+  a rewrite) are left out for now, and `README.md` says so under "With more time".
+- 2026-12-23: Nothing limits the cost of a suite run's first pass, and that is left as it is
+  for now: the overspend is at most one pass. `README.md` says so under "With more time".
 - 2026-12-23: Each generated email is cut into its paragraphs and each paragraph is embedded on
   its own, and the samples the same way, so the scores are taken paragraph by paragraph as well
   as for the whole body.
@@ -546,6 +550,8 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The two items left out for now written into `README.md`, "With more time", and
+  two stale lines of `README.md` corrected, in the commit that adds this entry.
 - 2026-12-23: Built, in commits e94dc5c, 12f73b8 and 1454a49, with the documentation in the
   commit that adds this entry: Rollout stages 3 and 4 without their live runs. The settings
   (`SMOKE_LIMIT_USD`, `SMOKE_PRICES`, `SMOKE_PASSES_PER_CASE`, `SMOKE_RESULTS_DIRECTORY`, in

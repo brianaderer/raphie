@@ -23,6 +23,7 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 15: the smoke suite's cases that set the helper's answer, and a limit on a suite run's first pass, are left out for now and noted in `README.md` under "With more time". | 2026-12-23 |
 | — | Plates 10 and 12: a body that arrives with its own greeting or sign-off is a rejected draft, rejected by the guards where that is possible, and the model is asked again within the limit of drafts. | 2026-12-23 |
 | — | Plate 09: the `emails` table has no subject column; the email has no subject line, so it was never used. | 2026-12-23 |
 | — | Plate 15: each generated email is cut into its paragraphs and each paragraph is embedded on its own, and the brief's samples the same way, so scores are taken paragraph by paragraph as well as for the whole body. | 2026-12-23 |

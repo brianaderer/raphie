@@ -314,7 +314,7 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | `OPENAI_SLOW_ALERT_MS` | `5000` | An attempt on the model that takes longer than this prints an alert |
 | `OPENAI_BASE_URL` | OpenAI's own address | Where OpenAI's API is, for a proxy |
 | `OPENAI_PROMPT_CACHING` | `on` | `on` or `off`. On, each request to OpenAI carries a cache key named for its kind, and the input tokens served from OpenAI's prompt cache are counted in the model call tally (`logs/model-calls-<day>.log`). Off, neither. OpenAI caches a prompt's opening on its own either way. |
-| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | The OpenAI model that turns text into vectors, for the scores. No command uses it yet |
+| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | The OpenAI model that turns text into vectors, for the scores. The smoke suite reads it. The email command does not read it yet and uses this default |
 | `SMOKE_LIMIT_USD` | the smoke suite will not start | The most, in dollars, one smoke suite run may spend; `--limit-usd` on its command line wins |
 | `SMOKE_PRICES` | the smoke suite will not start | Each model's price in dollars per million tokens, as `model=input/output` separated by commas; an embedding model has only an input price |
 | `SMOKE_PASSES_PER_CASE` | `5` | How many passes the smoke suite runs on each case; `--passes` wins |
@@ -345,8 +345,8 @@ npm run check
 ```
 
 This runs everything a change must pass: the linter, the type check, the tests with coverage, and the
-build. It takes about twenty seconds and needs no network and no key. You should see
-`Test Files  28 passed (28)`, a coverage summary, and no error after the build. The linter also prints
+build. It needs no network and no key. You should see a line such as
+`Test Files  61 passed (61)` with none failed, a coverage summary, and no error after the build. The linter also prints
 `Found 1 info`, which is not a failure. The tests run the same whatever is in your `.env`.
 
 The tests run against a real Postgres. Before they start, one is brought up in a temporary folder
@@ -537,7 +537,17 @@ Eastern on 2026-12-23.
 
 ## With more time
 
-Nothing recorded yet. Ideas are added here as the work turns them up.
+Left out on purpose, and what each would add:
+
+- **Smoke suite cases that set the helper's answer.** The suite asks the real helper on every
+  pass, so a case cannot choose the helper's confidence or make it fail. With an option that
+  plays a case's helper answer through the local stand-in, the suite could show the low, middle
+  and high confidence treatments side by side, a helper that fails, and a draft that is rejected
+  and rewritten. Today the real helper answers 503 to every request, so the suite shows only
+  the path with no hints.
+- **A limit on the first pass of a smoke suite run.** The spending limit is judged from the
+  calls already made, so nothing limits the first pass; the overspend is at most one pass. A
+  starting estimate, given as a setting, would close that.
 
 ## How agents work here
 

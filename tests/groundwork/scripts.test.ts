@@ -57,9 +57,9 @@ describe("the project's scripts", () => {
   test("npm start compiles first when there is no compiled copy", {
     timeout: SCRIPT_TIMEOUT_MS,
   }, () => {
-    const result = npm(project, "start");
+    const result = npm(project, "start", "--", "help");
     expect(existsSync(join(project, "dist", "cli.js"))).toBe(true);
-    expect(result.stderr).toContain("Usage: ");
+    expect(result.stdout).toContain("Usage: ");
   });
 
   test("npm start compiles again when the source is newer than the compiled copy", {

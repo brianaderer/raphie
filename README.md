@@ -4,10 +4,11 @@ A command-line tool that writes one cold outreach email at a time, from Raphie t
 might benefit from customer service automation. It is a solution to Raphie's code challenge; the
 brief is kept word for word in `docs/challenge-brief.md`.
 
-**Where it stands:** the parts that make requests, record them and report on them are built and can
-be run by hand: a command that calls an endpoint, a command that sends a prompt to the model, and a
-command that shows the log. The command that asks the four questions and writes the email is not
-built yet. The steps below run what exists.
+**Where it stands:** the command that asks the brief's four questions and writes the email is
+built: `npm run cli` with nothing after it starts it. So are the commands it is built on, which can
+be run by hand: one that calls an endpoint, one that sends a prompt to the model, and one that shows
+the log. A written email is stored with its run and checkpoints, but not yet as a row of the
+database's `emails` table.
 
 ## Getting started
 
@@ -17,7 +18,7 @@ built yet. The steps below run what exists.
 - **Node.js 24, or 26 or later**, which brings `npm`. Check with `node --version`; it should print a
   version that starts with `v24`, or with `v26` or higher. Get it from https://nodejs.org, or run `nvm install` in the clone if you use `nvm`. The
   test tool does not support Node 23 or 25.
-- An OpenAI API key, for `test-model` only. Everything else runs without one.
+- An OpenAI API key, to write an email and for `test-model`. Everything else runs without one.
 
 ### 1. Get the code and install
 
@@ -47,7 +48,60 @@ This prints nothing. To use the model, open `.env` and put your key after `OPENA
 from https://platform.openai.com/api-keys. Everything else in the file is optional. Git ignores
 `.env`. All the settings are explained under [Settings](#settings).
 
-### 3. Run it
+### 3. Write an email
+
+This needs the key from step 2, uses the network, and is charged to your OpenAI account. It asks a
+stand-in on your own machine in place of the go-to-market helper, which was answering only errors
+on 2026-12-23 (`docs/helper-endpoint-outage.md`):
+
+```bash
+npm run cli -- --helper-stub high-confidence
+```
+
+It asks four questions, one at a time. Type an answer to each and press Return; an empty answer is
+asked again, and the tone must be `direct` or `warm`:
+
+```
+Recipient's name: Jordan Quill
+Company name: Riverline Sportsbook
+A short description of the company: A sportsbook with many settlement questions on weekend fixtures
+Tone (direct or warm): direct
+```
+
+You should then see the run's progress, with your own key, figures and path (the first time, the
+tool also sets up its own Postgres in `data/postgres`, which takes a few seconds more):
+
+```
+Run: 2365169b-576b-4b24-94b5-c7e08cf64110
+Asking the helper about Riverline Sportsbook. Waiting up to 60 seconds in all, at most 20 for each attempt.
+Hints: confidence 0.85, so every hint is given as fact.
+Draft 1: writing
+Draft 1: checking
+Draft 1: passed
+```
+
+then the email, starting `Hi Jordan,` and ending `Best,` and `Raphie`, and after it:
+
+```
+Alignment, reported only and rejecting nothing: tone alignment <number>, input-output correlation <number> (text-embedding-3-small).
+Run: 2365169b-576b-4b24-94b5-c7e08cf64110
+Log: /path/to/raphie/logs/2026-12-23.log
+```
+
+A draft that breaks one of the brief's rules shows `Draft 1: rejected` and each rule it broke, and
+the model is asked again, three drafts at most. Only the email goes to standard output, so
+`npm run cli -- --helper-stub high-confidence > email.txt` saves the email alone, with the
+questions and the progress still on the screen. The four answers can be given as options instead:
+
+```bash
+npm run cli -- --helper-stub high-confidence write-email --recipient 'Jordan Quill' --company 'Riverline Sportsbook' --description 'A sportsbook with many settlement questions on weekend fixtures' --tone direct
+```
+
+A run that stopped part-way prints `To resume it:` and the command that continues it from its last
+checkpoint without paying again for a draft already written. Without a key it prints
+`OPENAI_API_KEY is not set. Put it in .env (see .env.example).` and asks nothing.
+
+### 4. Call the helper's stand-in
 
 This calls a stand-in for the go-to-market helper, on your own machine, so it needs no network and no
 key:
@@ -89,7 +143,7 @@ It prints each event of the request, starting with a line like
 `2026-12-23 20:36:38.661Z  INFO   request started  [815d72bd]` and ending with `request succeeded`.
 Times are UTC, and so is the date in the file's name.
 
-### 4. Ask the model something
+### 5. Ask the model something
 
 This needs the key from step 2, uses the network, and is charged to your OpenAI account:
 
@@ -106,7 +160,7 @@ Without a key it prints `OPENAI_API_KEY is not set. Put it in .env (see .env.exa
 If it prints `OPENAI_API_KEY is not in a form that can be used`, the key was not copied cleanly: see
 [Settings](#settings).
 
-### 5. Run the compiled copy
+### 6. Run the compiled copy
 
 The steps above run the TypeScript source. To compile it to JavaScript and run that instead, as a live
 install would:
@@ -118,15 +172,18 @@ npm start -- --helper-stub high-confidence test-endpoint --body '{"name":"Big Be
 
 The build prints only the command it runs. It compiles the code into `dist/` and copies the files
 under `src/` that are not TypeScript, the prompt texts, to the same places there. The second command asks for the URL and answers as in
-step 3. `npm start` takes the same commands as `npm run cli`, and compiles again by itself when the
+step 4. `npm start` takes the same commands as `npm run cli`, and compiles again by itself when the
 source is newer.
 
 ## Commands
 
-Run `npm run cli` with nothing after it to see this list.
+Run `npm run cli -- help` to see this list. `npm run cli` with nothing after it runs `write-email`.
 
 | Command | What it does |
 |---|---|
+| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions, leaving out any an option answered, writes the email through the agent, and prints it alone on standard output; the questions, the progress, the alignment score, the run's key and the log's path go to standard error. Ends with 1 when no email could be written, and 2 when an option is wrong or input ends before the four are answered. |
+| `write-email --resume <run key>` | Continues a run that stopped part-way from its last checkpoint, or prints a finished run's saved email and score (or its failure) without calling anything. A key with nothing saved under it starts a new run under that key. |
+| `help` | Prints this list. |
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
 | `test-model [prompt] [--instructions '<text>'] [--resume <run key>]` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database. With `--resume` and a run's key, a finished run prints its saved answer without asking the model again. |
 | `show-log [file]` | Prints a log file in readable form: today's, unless you name one. |

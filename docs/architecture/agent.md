@@ -20,9 +20,10 @@ the greeting and sign-off the program puts round the model's body.
 
 | Name | File | What it does |
 |---|---|---|
-| `writeEmail(run, parts)` | `src/agent/email-graph.ts` | Runs the email graph under `run.runKey` on `run.inputs` (the recipient's name, the company's name, its description, the tone). `parts` are the model request handler, the helper client, the recorder, the checkpointer, the settings (`maxDrafts`, `helperConfidenceLines`), optionally the guards (the brief's six conditions by default) and a listener. A new key starts a run; a run that stopped part-way continues from its last checkpoint, repeating no finished step; a finished run answers with what it saved and calls nothing. Answers with the email (greeting, body and sign-off), the run's key, how many drafts it took, what the helper gave (with the treatment its confidence earned, or that it gave nothing and why), the provider and the model. Raises `ModelFailedError`, `EveryDraftRejectedError`, `ConditionCouldNotRunError` or `SalutationInBodyError`, after the run has been recorded as failed. |
+| `writeEmail(run, parts)` | `src/agent/email-graph.ts` | Runs the email graph under `run.runKey` on `run.inputs` (the recipient's name, the company's name, its description, the tone). `parts` are the model request handler, the embedder (what makes the alignment score's one embeddings request; the command passes the handler), the helper client, the recorder, the checkpointer, the settings (`maxDrafts`, `helperConfidenceLines`), optionally the guards (by default the brief's six conditions and `no salutation in the body`) and a listener. A new key starts a run; a run that stopped part-way continues from its last checkpoint, repeating no finished step; a finished run answers with what it saved and calls nothing. Answers with the email (greeting, body and sign-off), the run's key, how many drafts it took, what the helper gave (with the treatment its confidence earned, or that it gave nothing and why), the provider, the model, and the alignment score (both numbers and the embedding model, or that there is none and why). Raises `ModelFailedError`, `EveryDraftRejectedError` or `ConditionCouldNotRunError`, after the run has been recorded as failed. A body with its own greeting or sign-off is a rejected draft, not a failure. |
+| `inputsSavedUnder(runKey, parts)` | `src/agent/email-graph.ts` | The inputs a run was started with, from its latest checkpoint, or none when nothing is saved under the key; the command reads them to resume. |
 | `emailHistory(runKey, parts)` | `src/agent/email-graph.ts` | The email run's checkpoints, oldest first, each with the step whose result it holds. |
-| `EmailParts`, `EmailRun`, `EmailSettings`, `WrittenEmail`, `EmailRunEvent`, `EmailStep` | `src/agent/email-graph.ts`, `src/agent/email-steps.ts` | What `writeEmail` takes, what it answers, what its listener is told (request, guards and hints events), and the names of its steps: `hints`, `prompt`, `write`, `guards`, and `rejected`, where a run whose every draft was rejected ends. |
+| `EmailParts`, `EmailRun`, `EmailSettings`, `WrittenEmail`, `EmailRunEvent`, `EmailStep` | `src/agent/email-graph.ts`, `src/agent/email-steps.ts` | What `writeEmail` takes, what it answers, what its listener is told (request, guards, hints and draft-requested events), and the names of its steps: `hints`, `prompt`, `write`, `guards`, `alignment`, and `rejected`, where a run whose every draft was rejected ends. |
 | `ModelFailedError`, `EveryDraftRejectedError` | `src/agent/email-errors.ts` | The model gave no draft after the requester's retries (carries the draft's number and every attempt); every draft allowed was rejected (carries the last draft, with its text and issues, and how many drafts were written). |
 | `runHello(run, parts)` | `src/agent/hello.ts` | Runs the graph under `run.runKey`, with `parts.checkpointer`. A key with no checkpoints starts a new run on `run.request`; a run that stopped part-way continues from its last checkpoint, without repeating the steps that finished; a finished run is not run again, and its saved answer is returned, its record untouched. The run is recorded as started, each model call stored under the step `hello`, and the run marked succeeded or failed. Answers with the text, the provider, the model and the number of attempts. A failure is the step's own error, after the run has been marked failed. |
 | `HandlerChatModel` | `src/agent/handler-chat-model.ts` | A chat model to LangChain's interface that hands each call to the model request handler. System messages become the instructions, human messages the input. |
@@ -34,9 +35,10 @@ the greeting and sign-off the program puts round the model's body.
 | `EmailState`, `EmailInputs`, `Tone`, `CompanyHints`, `HelperAnswer`, `RejectedDraft`, `DraftIssue` | `src/agent/email-state.ts` | The email graph's state: what the person typed, the helper's answer or that it failed and why, and the rejected drafts, oldest first, each with its number, its text and its issues. |
 | `buildEmailPrompt(state)` | `src/agent/prompt/email-prompt.ts` | The email prompt for the state, as a `ModelRequest`: the fixed segments as its instructions, the varying ones as its input, in the order set by the caching decisions below. |
 | `identitySegment`, `voiceSegment`, `emailFormSegment`, `backgroundSegment`, `instructionSegment`, `toneSegment`, `companyInfoSegment`, `turnHistorySegment`, `alertSegment` | `src/agent/prompt/<segment>.ts` | One segment each, from the state alone. An empty string means the segment is left out. |
+| `toneText(tone)` | `src/agent/prompt/tone.ts` | The `tone` segment's text for the tone named, as a run of that tone is sent it; the alignment score asks for both. |
 | `treatmentOf(confidence, lines)`, `HintTreatment`, `HINTS_GIVEN` | `src/agent/confidence.ts` | Turns the helper's confidence into one of three treatments, and says which hints each gives the model. The reasoning for the lines is at the head of the file. |
 | `AgentTool`, `ToolArgument`, `AVAILABLE_TOOLS`, `toolsSegment(tools)` | `src/agent/tools/tools.ts` | The tool module's stub: a tool's definition, the list of tools (empty), and the `tools` segment built from a list. |
-| `withSalutation(body, inputs)`, `salutationFrame(inputs)`, `SalutationInBodyError` | `src/agent/salutation.ts` | The email as a person sees it: the greeting, the body and the sign-off. A body that already opens with a greeting or closes with a sign-off is refused. `salutationFrame` is the greeting and the sign-off alone, as the guards' frame. |
+| `withSalutation(body, inputs)`, `salutationFrame(inputs)`, `SalutationInBodyError`, `SENDER` | `src/agent/salutation.ts` | The email as a person sees it: the greeting, the body and the sign-off. A body that already opens with a greeting or closes with a sign-off is refused, as the last line of defence: the guards reject such a draft first. `salutationFrame` is the greeting and the sign-off alone, as the guards' frame. |
 | `storeModelCall(recorder, where, call)`, `storeServiceCall(recorder, where, call)` | `src/agent/call-record.ts` | Stores every attempt of a finished call under a run and a step: exactly what was sent, the whole response, and when it was sent and answered. A model call is filed under its provider and model; any other call under the service it names, such as `helper`. |
 
 ## How it works
@@ -120,11 +122,12 @@ last or second-to-last line, ends with a comma, or whose last line is the sender
 shapes a greeting and a sign-off take.
 
 **The email graph** (`src/agent/email-graph.ts`, its steps in `src/agent/email-steps.ts`).
-`START`, then `hints`, `prompt`, `write`, `guards`; after `guards`, a passed draft goes to `END`,
+`START`, then `hints`, `prompt`, `write`, `guards`; after `guards`, a passed draft goes to
+`alignment` and then `END`,
 a rejected one back to `prompt` while fewer than `maxDrafts` drafts have been written, and
 otherwise to `rejected`. The state holds the inputs, the helper's answer, the rejected drafts
-(each step adds to the list), the request for the next draft, the draft written last and whether
-it passed. Each step is one function from the state to an addition to it:
+(each step adds to the list), the request for the next draft, the draft written last, the passed
+draft's number and email, and the alignment score. Each step is one function from the state to an addition to it:
 
 - `hints` tells the listener the helper is being asked, asks it through the helper client, and
   stores the call under `hints`. An answer is kept with the treatment `treatmentOf` gives its
@@ -133,15 +136,21 @@ it passed. Each step is one function from the state to an addition to it:
   is told what the step found.
 - `prompt` builds the request with `buildEmailPrompt` from the inputs, the helper's answer and the
   rejected drafts, nothing else, so a rewrite comes from the checkpointed state.
-- `write` sends that request through a `HandlerChatModel` made for the call, so the handler's
-  stream, limits, record and alerts apply, and stores the call under `write`. The request's text
-  events and its last event are kept in the state as the draft's stream; the body is the text
-  they carry. The body is put in its greeting and sign-off by `withSalutation`, which refuses a
-  body that already holds one. A request the requester gave up on becomes `ModelFailedError`.
+- `write` tells the listener the draft is requested, with its number, then sends that request
+  through a `HandlerChatModel` made for the call, so the handler's stream, limits, record and
+  alerts apply, and stores the call under `write`. The request's text events and its last event
+  are kept in the state as the draft's stream; the body is the text they carry. A request the
+  requester gave up on becomes `ModelFailedError`.
 - `guards` hands the guards the kept stream, replayed, with the greeting and the sign-off as the
-  frame, so the conditions count the email a person will see. Their four events go to the
-  listener. A rejected draft joins the state with its issues, each turned into the rule and the
-  part that broke it with what is wrong, as the prompt's `turn_history` and `alert` show them.
+  frame, so the brief's six count the email a person will see, while `no salutation in the body`
+  reads the body alone. Their four events go to the listener. A rejected draft joins the state
+  with its issues, each turned into the rule and the part that broke it with what is wrong, as
+  the prompt's `turn_history` and `alert` show them. A passed draft is put in its greeting and
+  sign-off by `withSalutation`.
+- `alignment` calls `scoreAlignment` (`src/guards/alignment.ts`) with the body, `toneText` of the
+  tone asked for and of the other, and the `company_info` segment as the model was given it. What
+  it answers, a score or no score and why, is kept in the state, so it is checkpointed and a
+  finished run run again returns it without a new request. It rejects nothing.
 - `rejected` raises `EveryDraftRejectedError` from the state. It is a step of its own so that the
   last draft and its issues are checkpointed first: run again, the run raises the same failure
   and calls nothing.
@@ -183,17 +192,18 @@ Every time is from the program's clock, so the spans add up to the run exactly.
 - [Model requests](model.md): the handler. [The database](database.md): `RunRecorder`.
   [Events](events.md): the listeners' types, the event names and the hints events.
 - [The helper client](helper.md): `GoToMarketHelper`, `HelperUnavailableError`, `CompanyHints`.
-- [The guards](guards.md): `Guards`, `BRIEF_CONDITIONS`, `EmailFrame`, `ConditionCouldNotRunError`.
+- [The guards](guards.md): `Guards`, `BRIEF_CONDITIONS`, `noSalutationInBody` and `salutationsIn`,
+  `EmailFrame`, `ConditionCouldNotRunError`, and `scoreAlignment` with its `Embedder`.
 - [The requester](requester.md): the three request failures, which the write step names as the
   model's.
 
 ## Used by
 
 - [The command line](cli.md): `src/cli/test-model.ts` makes the saver, runs `runHello` and prints
-  its answer.
-- `tests/agent/`, with `tests/support/email-graph.ts` for the email graph's tests. No command
-  calls `writeEmail` yet; the `write-email` command (`plans/02-command-line.md`) and the smoke
-  suite (`plans/15-smoke-and-evals.md`) are to.
+  its answer; `src/cli/write-email.ts` runs `writeEmail`, reads `inputsSavedUnder` to resume, and
+  prints from the events and the answer.
+- `tests/agent/`, with `tests/support/email-graph.ts` for the email graph's tests. The smoke suite
+  (`plans/15-smoke-and-evals.md`) is to call `writeEmail` too.
 
 ## Configuration and data
 

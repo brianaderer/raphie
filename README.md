@@ -311,9 +311,10 @@ What the brief requires of the tool here:
 
 This is the strategy the tool is built to (`plans/10-agent.md`). The code that applies it is
 built: `src/agent/confidence.ts` draws the lines, with this reasoning at its head, and
-`src/agent/prompt/company-info.ts` gives the model what each treatment allows. The step of the
-email graph that calls it is not built yet. The push chain checks that this section still says
-what the code does.
+`src/agent/prompt/company-info.ts` gives the model what each treatment allows. The email
+graph's hints step chooses the treatment once, when the helper answers, and keeps it with the
+answer, so a run resumed later builds the same prompt even if the lines have changed. The push
+chain checks that this section still says what the code does.
 
 **The program decides, not the model.** The helper's `confidence` is turned into one of three
 treatments in code, before the prompt is built. The model is never shown the number. It is told

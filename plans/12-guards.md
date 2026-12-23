@@ -346,6 +346,11 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Stage 3 built (`plans/10-agent.md`, 2ae906b): the guards are a step of the email
+  graph, handed a replay of the draft's stream kept in the state, with the greeting and the
+  sign-off as the frame; their four events reach the caller's listener; a rejection is
+  checkpointed and sent back to the prompt, up to `GUARDS_MAX_DRAFTS` drafts. The request log does
+  not record the guards' events yet.
 - 2026-12-23: The splitter ends a sentence after closing quotation marks and brackets that
   follow its punctuation. Built with its tests in `868dd4e`.
 - 2026-12-23: Built stages 1 and 2: the shared sentence and word splitting

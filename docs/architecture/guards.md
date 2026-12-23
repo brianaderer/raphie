@@ -79,8 +79,9 @@ A condition imports no model package and makes no request.
 
 ## Used by
 
-Nothing yet. The agent will use it once a step of the graph is guarded (`plans/12-guards.md`,
-Rollout, stage 3).
+- [The agent](agent.md): the email graph's guards step checks every draft with
+  `new Guards(BRIEF_CONDITIONS)`, handing it the draft's kept stream and the greeting and
+  sign-off as the frame.
 
 ## Configuration and data
 

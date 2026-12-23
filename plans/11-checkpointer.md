@@ -129,6 +129,13 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The email graph is compiled with the saver and run under the run's key, as the
+  hello graph is (`plans/10-agent.md`, 2ae906b). The run waits for each step's checkpoint to be
+  saved before the next step starts; LangGraph's default saved it while the next step ran. A
+  stopped email run continues from its last checkpoint and repeats no finished step; a finished
+  one answers with its saved email, or raises its saved failure, and calls nothing. Still not
+  built: requests' keys derived from the run's key; a named failure when a checkpoint cannot be
+  saved (OPEN-26); `show-run`.
 - 2026-12-23: Built, in the commit that adds this entry, on the proposed saver,
   `@langchain/langgraph-checkpoint-postgres` 1.2.0, pinned, on the database's pool
   (`src/agent/checkpointer.ts`, `src/agent/checkpointed-run.ts`). The hello graph is compiled

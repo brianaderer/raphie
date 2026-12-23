@@ -13,7 +13,7 @@ environment variable itself. `src/cli.ts` passes the process's environment in.
 | Name | What it does |
 |---|---|
 | `loadEnvironmentFile(path?)` | Copies the variables in `.env` into the process's environment. A variable that is already set wins over the file. A missing file is not an error. |
-| `readSettings(environment)` | Answers with `Settings`: the requester's four limits (`requestPolicy`), the log's folder, least level and the secret values it must hide (`log`), the database's settings (`database`: `url` when `DATABASE_URL` is set, and the tool's own Postgres's `embedded` folder and port) the helper's address (`helperUrl`), and the two lines between the helper's three confidence treatments (`helperConfidenceLines`: `high` and `low`, read by [the agent](agent.md)). |
+| `readSettings(environment)` | Answers with `Settings`: the requester's four limits (`requestPolicy`), the log's folder, least level and the secret values it must hide (`log`), the database's settings (`database`: `url` when `DATABASE_URL` is set, and the tool's own Postgres's `embedded` folder and port) the helper's address (`helperUrl`), and the two lines between the helper's three confidence treatments (`helperConfidenceLines`: `high` and `low`, read by [the agent](agent.md)), the slow limit of an attempt on the helper (`helperSlowAlertMs`, for [the helper client](helper.md)), and the most drafts of one email (`maxDrafts`, for the email graph). |
 | `readOpenAiKey(environment)` | Answers with the key, or raises `MissingSettingError` or `MalformedSecretError`. |
 | `readOpenAiBaseUrl(environment)` | Answers with the address in `OPENAI_BASE_URL`, or `undefined` when it is not set. |
 | `readOpenAiPromptCaching(environment)` | Answers whether the OpenAI provider's prompt caching is on: true when `OPENAI_PROMPT_CACHING` is unset, empty or `on`, false when it is `off`; anything else raises `InvalidSettingError`. |
@@ -42,8 +42,8 @@ the requester, with its own value ([requester.md](requester.md)).
 **What is refused.** A limit must be a whole number above zero. A limit that is present but empty
 is refused too, so a commented-out limit in `.env.example` must be given a value when it is
 uncommented. `LOG_LEVEL` must be one of the six levels. `HELPER_URL` and `OPENAI_BASE_URL` must be
-URLs, and an empty one counts as not set; so must `DATABASE_URL`. `DATABASE_PORT` must be a whole
-number above zero. `HELPER_CONFIDENCE_HIGH` and `HELPER_CONFIDENCE_LOW` must be numbers from 0 to 1
+URLs, and an empty one counts as not set; so must `DATABASE_URL`. `DATABASE_PORT`, `HELPER_SLOW_ALERT_MS` and `GUARDS_MAX_DRAFTS` must be whole
+numbers above zero. `HELPER_CONFIDENCE_HIGH` and `HELPER_CONFIDENCE_LOW` must be numbers from 0 to 1
 written in plain decimals, and the lower line may not be above the upper one. The message shows the refused value, except for `DATABASE_URL`, which can hold
 a password and is shown only by its length.
 
@@ -83,6 +83,8 @@ variable, and `README.md` explains each.
 | `HELPER_FIRST_BACKOFF_MS` | `500` |
 | `HELPER_CONFIDENCE_HIGH` | `0.7` |
 | `HELPER_CONFIDENCE_LOW` | `0.4` |
+| `HELPER_SLOW_ALERT_MS` | `5000` |
+| `GUARDS_MAX_DRAFTS` | `3` |
 | `LOG_DIRECTORY` | `logs` |
 | `LOG_LEVEL` | `debug` |
 | `OPENAI_BASE_URL` | the `openai` package's own address |

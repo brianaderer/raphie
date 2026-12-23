@@ -181,6 +181,11 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The email graph stores the helper's call under the run, one row per attempt,
+  with the step `hints` and the service `helper`, on every path, and each model call under the
+  step `write` (`plans/10-agent.md`, 2ae906b). The sentence above that a call to the helper is
+  not stored yet no longer holds. Not built: the email graph writes no row to `emails`, whose
+  `subject` column must hold a value while the email has no subject line.
 - 2026-12-23: In the commit that adds this entry: `DATABASE_URL` may carry a name and password,
   and the whole address and its password (as written and as decoded) join the values the log
   removes; `RunRecorder` removes the same values from a run's input, its failure text and every

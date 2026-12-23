@@ -21,6 +21,7 @@ command line that shows it all use the same name and the same type.
 | `GuardsIssue` | One way a draft broke one of the brief's rules: the condition, the rule, the part of the draft and what is wrong with it. |
 | `GuardsEvent` | The typed events of the guards on one draft. Each carries the draft's number. |
 | `GuardsEventListener` | A function that is told of each guards event. |
+| `HintsEvent` | The typed events of the email graph's hints step. |
 
 ## How it works
 
@@ -64,9 +65,21 @@ emit four of their own, about one draft of the model's text, as `GuardsEvent`:
 They come in that order, ending in reject or pass. A draft whose request fails or whose stream
 breaks off gets guards streaming at most, and no other. An issue (`GuardsIssue`) names the
 condition that found it, the rule in the brief's words, the sentence or sentences that broke it,
-and a plain sentence on what is wrong. Nothing yet listens to these events: the command line
-does not show them and the request log does not record them, until the guards are attached to
-a step of the agent (stage 3 of the plan).
+and a plain sentence on what is wrong. The email graph's guards step hands them to its caller's
+listener ([agent.md](agent.md)). The request log does not record them, and no command shows
+them yet.
+
+**The hints events** (`plans/10-agent.md`). The email graph's hints step reports on the helper,
+as `HintsEvent`:
+
+| Event | When | Carries |
+|---|---|---|
+| hints requested | the hints step starts | the company's name |
+| hints received | the helper answered | the treatment its confidence earned, and the confidence when it gave one |
+| hints unavailable | the helper failed after the requester's retries, or answered with something that is not hints | why |
+
+The helper's own request events come between hints requested and the one that ends the step.
+They are told to the caller's listener and not recorded in the request log.
 
 `RequestEvent` is a union told apart by `name`, so code that handles each event by a `switch`
 fails the type check when an event is added and not handled.
@@ -85,6 +98,9 @@ Nothing.
 - [The command line](cli.md): `test-model` prints them.
 - [The guards](guards.md) read a request's events and emit their own, and their conditions
   report issues in the shape defined here.
+- [The agent](agent.md): the email graph emits the hints events, keeps a draft's request
+  events for the guards, and passes every event to its caller.
+- [The helper client](helper.md) reads each attempt's event for the alerts.
 
 ## Configuration and data
 

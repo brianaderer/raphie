@@ -194,15 +194,42 @@ returns the text with the provider, model and attempts. As built it is
 `runHello({ runKey, request }, { handler, recorder, onEvent })`: the command makes the run's key
 and the parts, and the agent records the run and stores each model call under the step that
 made it (`plans/09-database.md`). The email graph is a new graph beside
-it *(proposed: `writeEmail(inputs, onEvent)`, returning the email or raising the failure)*.
+it *(proposed: `writeEmail(inputs, onEvent)`, returning the email or raising the failure)*. As
+built it is `writeEmail({ runKey, inputs }, parts)` in `src/agent/email-graph.ts`, shaped like
+`runHello`: `parts` are the handler, the helper's client, the recorder, the checkpointer, the
+settings (`maxDrafts`, the confidence lines), the guards (the brief's six by default) and a
+listener. It answers with the email, greeting and sign-off included, the run's key, how many
+drafts it took, what the helper gave, the provider and the model. It raises one named error for
+each way of failing: `ModelFailedError` (the model, after the requester's retries, with every
+attempt), `EveryDraftRejectedError` (with the last draft and its issues),
+`ConditionCouldNotRunError` (a condition's code raised) and `SalutationInBodyError` (the body
+arrived with a greeting or a sign-off in it). A checkpoint that cannot be saved fails the run with
+the saver's own error; it is not a named error yet (OPEN-26 of `plans/11-checkpointer.md`).
 
 **The steps** *(proposed)*: `hints`, `prompt`, `write`, `guards`, in the order of the flow.
-Each is one function from the state to an addition to the state.
+Each is one function from the state to an addition to the state. As built there is a fifth,
+`rejected`, that only raises the failure once every draft allowed was rejected, so the last
+draft and its issues are checkpointed before the run fails, and a run of the same key again
+raises the same failure and calls nothing *(proposed)*. Every step waits for its checkpoint to be
+saved before the next starts; LangGraph's default saves it while the next step runs, and a test
+found the rejected draft not yet saved when the rewrite was requested.
 
 **The hints step** calls the helper through the requester (`plans/01-requester.md`), with the
 company's name as the brief gives it. A helper that fails after the requester's retries does
 not fail the run: the brief says to use the helper when it responds successfully, so the
 email is written without hints and the state says why.
+
+As built, the client is `src/helper/helper-client.ts`: one `POST` of `{ "name": <company> }` to
+`HELPER_URL`, through the requester, each attempt reported to the alerter as `helper` and
+judged slow past `HELPER_SLOW_ALERT_MS`, 5000 by default *(proposed: no plan set the helper's slow
+limit)*, and the finished call stored under the step `hints`. An answer that is not an object
+counts as the helper failing, and a field of the wrong type is left out *(proposed)*. The step
+chooses the confidence's treatment when the helper answers and keeps it with the answer in the
+state, so a resumed run builds the same prompt even if the lines changed meanwhile; the prompt
+reads the treatment from the state, not the lines (this replaces the confidence lines passed
+beside the state, below). The step tells the listener three events of its own *(names
+proposed)*: hints requested, then hints received (the treatment and the confidence) or hints
+unavailable (why), for the command's waiting and hints lines (`plans/02-command-line.md`).
 
 **The model call inside a step** goes through the agentic request handler, as every model
 call does (the invariant of `plans/07-agentic-request-handler.md`). A graph step is given a
@@ -217,9 +244,10 @@ exporting a function from the state to that segment's text, and one file that or
 returns the instructions and the input. The fixed segments' texts are files of their own
 under `src/agent/prompts/`, so a prompt can be read and reviewed without reading code.
 
-As built: `buildEmailPrompt(state, lines)` in `src/agent/prompt/email-prompt.ts`, and
-`companyInfoSegment(state, lines)`, take the two confidence lines from the settings beside the
-state; every other segment takes the state alone. The layouts are filled with the `mustache`
+As built: `buildEmailPrompt(state)` in `src/agent/prompt/email-prompt.ts`, and every segment,
+take the state alone; `company_info` reads the treatment the hints step kept with the helper's
+answer. (Until the email graph was built, `buildEmailPrompt` and `companyInfoSegment` took the two
+confidence lines beside the state.) The layouts are filled with the `mustache`
 package, on single braces, behind `src/agent/prompt/layout.ts` *(package proposed)*. Two layouts
 gained section markers and no sent wording: each hint's line in `company-info.layout.md` sits in
 a block of its own, so a hint that is missing drops with its label, and `turn-history.layout.md`
@@ -236,10 +264,17 @@ two lines of the sign-off, as the brief's examples are laid out. A body whose fi
 whose last or second-to-last line, ends with a comma, or whose last line is "Raphie", is refused
 with `SalutationInBodyError` *(proposed: recognised by the shape of a salutation line, not by
 its words)*. Whether the email graph turns that refusal into an issue the model is asked to fix
-is for the graph's build.
+is for the graph's build. As built, it does not: the write step raises the refusal and the run
+fails *(proposed)*, before the draft is checkpointed, so a resume asks the model again.
 
 **The guards** (`plans/12-guards.md`) are a step: they take the write step's stream and
-report. What follows a rejection is decided here: the state is checkpointed, and while fewer
+report. As built, the write step keeps the request's text events and its last event in the state,
+and the guards step hands the guards a replay of them, with the greeting and the sign-off as the
+frame, so the draft is checkpointed before it is checked and a resumed run checks it without
+asking the model again. One consequence: the guards' streaming event comes once the draft has
+been written, not at its first token. A rejected draft's issues are kept as the rule in the
+brief's words and, as where, the sentence that broke it in quotation marks followed by what is
+wrong *(proposed)*. What follows a rejection is decided here: the state is checkpointed, and while fewer
 than three drafts have been written the graph returns to the prompt step. The number is an
 environment variable *(name proposed: `GUARDS_MAX_DRAFTS`)*, 3 by default. After the last
 draft is rejected the run fails and no email is output.
@@ -322,6 +357,11 @@ Written first, against a local server speaking the provider's wire format
   - with the limit set to 2 by its variable, the model is asked exactly twice;
   - the second draft is checked by every condition, not only those the first failed;
   - a model that fails after the requester's retries fails the run, with the attempts.
+- As built, the email graph's tests are `tests/agent/email-graph.test.ts` (the cases above, and
+  the four failures, the guards' frame, the hints events and the record) and
+  `tests/agent/email-checkpoints.test.ts` (the two below, a finished run and a run whose every
+  draft was rejected run again, the order of the checkpoints, a resume after the confidence lines
+  moved, and no model key in a checkpoint), driven by `tests/support/email-graph.ts`.
 - `tests/agent/checkpointer.test.ts` *(with `plans/11-checkpointer.md`)*:
   - a rejected draft and its issues are in the run's checkpoints before the second model
     request is made;
@@ -390,6 +430,22 @@ The items marked *(proposed)* await sign-off.
   command line's `test-model` is re-hooked to it.
 
 ## Change log
+
+- 2026-12-23: Rollout steps 5, 6 and 7 built on branch `build/email`: the email graph, its
+  guards step and the return of a rejected draft, with the checkpointer attached and the resume
+  tests. The settings `GUARDS_MAX_DRAFTS` and `HELPER_SLOW_ALERT_MS` (f5a5db3); the confidence
+  treatment kept with the helper's answer in the state (c7ed7f0); the greeting and sign-off as
+  the guards' frame (2af0b80); the helper's client, `src/helper/helper-client.ts` (0a359c6);
+  the graph, `src/agent/email-graph.ts` and `src/agent/email-steps.ts`, with its errors in
+  `src/agent/email-errors.ts` and the kept stream in `src/agent/draft-stream.ts` (2ae906b). The
+  checkpointed run, shared with the hello graph, now takes the state a new run starts from and
+  waits for each checkpoint to be saved. Departures, written into the edge contracts above:
+  `writeEmail`'s shape; the fifth step, `rejected`; the treatment kept in the state in place of
+  the lines passed beside it; the helper's slow limit; the three hints events; the salutation
+  refusal raised as a failure; the guards reading a replay of the stream; the shape of a kept
+  issue. Not built: no row is written to the `emails` table (its `subject` column must hold a
+  value, and the email has no subject line); the guards' and hints events are not written to the
+  request log. No live model or real helper was called; rollout step 8 is not done.
 
 - 2026-12-23: The `email_form` segment built, in the commit that adds this entry:
   `src/agent/prompts/email-form.md` and `src/agent/prompt/email-form.ts`, sent third, after

@@ -6,6 +6,7 @@ import {
   loadEnvironmentFile,
   MissingSettingError,
   readOpenAiKey,
+  readOpenAiPromptCaching,
   readSettings,
 } from "../../src/config/config.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
@@ -107,6 +108,23 @@ describe("the OpenAI key", () => {
       expect(read).toThrow(/\.env/);
     },
   );
+});
+
+describe("OpenAI's prompt caching switch", () => {
+  test.each([
+    [undefined, true],
+    ["", true],
+    ["on", true],
+    ["off", false],
+  ])("set to %j is %s", (value, isOn) => {
+    expect(readOpenAiPromptCaching({ OPENAI_PROMPT_CACHING: value })).toBe(isOn);
+  });
+
+  test("set to anything else raises an error naming the variable", () => {
+    const read = () => readOpenAiPromptCaching({ OPENAI_PROMPT_CACHING: "no" });
+    expect(read).toThrow(InvalidSettingError);
+    expect(read).toThrow(/OPENAI_PROMPT_CACHING/);
+  });
 });
 
 describe("the .env file", () => {

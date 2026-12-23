@@ -49,12 +49,13 @@ Unique on (`request_key`, `attempt`), so writing the same attempt twice changes 
 
 **`emails`**: one row per email the tool produced, written by the first migration with the
 other tables. `id`, `run_key` (references `pipeline_runs`; one run may produce more than one
-email if it is resumed or re-run), `sender_name`, `recipient_name`, `company_name`, `tone` (an
+email if it is resumed or re-run), `recipient_name`, `company_name`, `tone` (an
 enum: direct, warm), `company_description` (what the person typed), `hints` (the helper's
 answer as it was used, JSON, or null when the helper gave none), `hints_used` (whether the
-hints shaped the email, and the confidence that decided it), `subject`, `body`, `word_count`,
+hints shaped the email, and the confidence that decided it), `body`, `word_count`,
 `provider`, `model`, `created_at`. *(The columns are proposed; they follow from the four
-answers the brief asks a person for, the helper's hints and the email itself.)* An email is
+answers the brief asks a person for (the recipient's name, the company's name, a description
+and a tone), the helper's hints and the email itself.)* An email is
 never updated: a new attempt at the same run is a new row.
 
 **Checkpoint tables**: created and owned by the checkpointer's package, in the same database.
@@ -145,6 +146,8 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The `emails` table corrected against the brief: no sender's name, since every
+  email is from Raphie, and no subject, since the brief's emails are a body only.
 - 2026-12-23: Millisecond UTC times on stored calls and responses added to the data model.
 - 2026-12-23: OPEN-10 resolved: the embedded package. Nothing of this plate is built.
 - 2026-12-23: `drizzle-orm` and `drizzle-kit` decided. The `emails` table added to the data

@@ -25,7 +25,7 @@ flowchart TD
   Q -- the run failed --> E[list the error: the step, the reason, the attempts; exit 1]
   Q -- no email under that key --> N[say so, naming the key; exit 1]
   Q -- the database cannot be reached --> U[say so; exit 1]
-  Q -- an email --> S[show it: subject, then the body as written]
+  Q -- an email --> S[show it as written]
   S --> A{the person asks for a file?}
   A -- no --> X[exit 0]
   A -- yes --> W[reassemble the email from its rows and write emails/<name>.eml]
@@ -40,12 +40,17 @@ Nothing new is stored. The module reads `emails` and `pipeline_runs`
 
 **The file** *(proposed, each part)*:
 - A plain-text message in the standard mail format (RFC 5322), UTF-8, one part.
-- `Subject`: the email's subject as written. The body: the email's body as written, with
-  nothing added or reflowed.
+- The body: the email as written, with nothing added or reflowed.
+- `Subject`: the brief's emails have no subject line, only a body, so there is none to
+  store. A mail file without one opens with an empty subject. Either the model is asked for
+  a subject as well, or the person types one when they open the file; this is for the owner
+  to rule (see Open in this plan).
 - `Date`: when the email was written (its row's time), not when the file was made, so
   writing the file twice gives the same bytes.
-- `From` and `To`: the sender's and the recipient's names. The brief asks for names and no
-  addresses, so the headers carry names only, and the person fills the addresses in when
+- `To`: the recipient's name. `From`: Raphie, who every email is from. No address exists
+  anywhere in the tool: the brief asks a person for the recipient's name, the company's name,
+  a description and a tone; the helper's answer holds no contact details; and the email is
+  body text only. So the headers carry names, and the person fills the addresses in when
   they open the file.
 - `X-Unsent: 1`, which makes mail programs open the file as a draft ready to send.
 - A header naming the run's key, so a file can be traced back to its run.
@@ -78,13 +83,13 @@ returns an empty path.
 
 Written first, against the real database, with no model call:
 
-- `tests/email-file/email-file.test.ts`: a run with an email gives a file whose subject and
-  body are the stored ones, byte for byte; writing it twice gives identical bytes; names and
+- `tests/email-file/email-file.test.ts`: a run with an email gives a file whose
+  body is the stored one, byte for byte; writing it twice gives identical bytes; names and
   subjects with characters outside ASCII survive a round trip through a mail parser; the
   `Date` is the email's own time; a failed run, a key with no email and an unwritable folder
   each raise their named error; the file is under `emails/` and nowhere else, whatever the
   company is called.
-- `tests/cli/email.test.ts`: a finished run prints the subject and body; a failed run lists
+- `tests/cli/email.test.ts`: a finished run prints the email; a failed run lists
   the error and exits 1; `--save` prints the file's path; `save-email` with an unknown key
   exits 1 naming the key; with piped input nothing is asked.
 - `tests/groundwork/gitignore.test.ts`: `emails/` is ignored by git.
@@ -98,7 +103,15 @@ Written first, against the real database, with no model call:
 
 ## Open in this plan
 
-Nothing is logged as open. The items marked *(proposed)* await sign-off.
+- Whether the tool produces a subject line. The brief's two example emails are a body only,
+  and its rules on length and wording are about that body. A `.eml` file without a subject
+  opens with the subject empty. The options: leave it empty for the person to type, which
+  adds nothing the brief did not ask for; or ask the model for a subject with the body, which
+  makes the file ready to send but adds text the brief's rules do not cover and that would
+  need its own checks. Recommended: leave it empty for now. *(Not yet logged with a number:
+  the decision log's next number is being settled on another branch.)*
+
+The items marked *(proposed)* await sign-off.
 
 ## Decided
 
@@ -111,4 +124,6 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Corrected against the brief: no email address and no subject line exist in what
+  the tool asks, receives or writes, and every email is from Raphie.
 - 2026-12-23: Plate written. Nothing built.

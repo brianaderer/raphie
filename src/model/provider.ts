@@ -16,6 +16,8 @@ export interface ModelProvider {
   /** The models it offers, by the names the provider knows them by. */
   readonly models: readonly string[];
   readonly limits: ProviderLimits;
+  /** Exactly the body a call to the model with this request sends, built the same way each time. */
+  bodyFor(model: string, request: ModelRequest): unknown;
   /** One call to one of its models, for the requester to attempt, retry and record. */
   operationFor(model: string, request: ModelRequest): Operation;
   /** The text in the body of an answered attempt. Empty when it holds none. */

@@ -16,7 +16,9 @@ on; the command that writes the email does not exist yet.
 | Command | What it does |
 |---|---|
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the status, the attempts, the time and the answer; or, when it fails, each attempt's outcome. It asks for whichever of the two was not given, offering the helper's address and a sample body. |
-| `test-model [prompt] [--instructions '<text>'] [--resume <run key>]` | Sends the prompt to the model. With `--resume`, runs under that key instead of a new one: a finished run prints its saved answer and asks the model nothing; a run that stopped part-way continues; a key with no run starts one with the prompt. Prints the run's key, the request's events, the text as it arrives, then the provider, model and attempts, the log file's path and the tally's figures. It asks for a prompt when none is given. The run and every attempt are stored in the database. |
+| `test-model [prompt] [--instructions '<text>']` | Sends the prompt to the model, as a new run under a new key. Prints the run's key, the request's events, the text as it arrives, then the provider, model and attempts, the log file's path and the tally's figures. It asks for a prompt when none is given. The run and every attempt are stored in the database. |
+| `list-checkpoints <run key>` | Prints `Run: <key>`, then the run's checkpoints, oldest first, one line each: its id, the step whose result it holds, and its UTC time to the millisecond; a copy that a resumed run began with ends `resumed from <id>`. Reads only, with no model handler. |
+| `resume <run key> --from <checkpoint id>` | Runs the hello graph again from that checkpoint, under the run's key, and asks nothing. Prints what `test-model` prints. |
 | `show-log [file]` | Prints a log file in readable form; today's, unless a file is named. |
 | `show-email [run key]` | The email viewer. With no key, lists the recorded prompts, newest first, as a numbered list, and asks which one until the answer is a number on it; when the input ends first, exits 0. With a key, asks nothing. Prints the run's key, when it was asked and its state, then: for a run with an email, its recipient, company, tone and description, a blank line and the body exactly as stored, last; for a run that succeeded with no email (every `test-model` run), its prompt, a blank line and the answer saved in its last checkpoint; for a failed run, the step it stopped at and its error, exit 1; for an unfinished run, how to resume it, exit 1. It only reads. |
 
@@ -48,7 +50,13 @@ the end. An unknown command, or none, prints the usage. An error that a person m
 printed as its message alone, with exit code 2. The database's start-up errors are printed as their
 message alone, with exit code 1. Any other error is left to stop the program.
 
-**`test-model`** makes a run key, prints `Run: <key>`, and runs the agent's hello graph under it
+**`test-model`** and **`resume`** share `HelloRunPrinter` (`src/cli/hello-run.ts`). It is made
+before anything is asked, so a missing key is said first; it puts the model request handler
+together, opens the database, makes the recorder and the saver, prints `Run: <key>`, and runs what
+the command hands it: `runHello` for a new run, `resumeHello` for a resume. An error for the person
+to fix (`isForThePersonToFix`, `src/cli/command.ts`: a usage error, a bad setting, a run key or
+checkpoint id that names nothing) is passed up to end with exit 2; any other failure of the run is
+printed with its attempts and ends with exit 1. **`test-model`** makes a run key and runs the agent's hello graph under it
 ([agent.md](agent.md)), which records the run, stores each attempt of the model call with what was
 sent, what came back, and when it was sent and answered, and marks the run succeeded or failed.
 

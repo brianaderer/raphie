@@ -212,21 +212,15 @@ describe("test-model's record in the database", () => {
     expect(steps).toEqual([{ step: "hello" }]);
   });
 
-  test("with --resume and a finished run's key, prints its saved answer and asks the model nothing", async () => {
-    const runKey = runKeyPrinted(await testModel([HELLO]));
-    await server?.close();
-    const resumed = await testModel([HELLO], {}, ["Say hello to Jane.", "--resume", runKey]);
-    expect(resumed.exitCode).toBe(0);
-    expect(resumed.stdout).toContain(`Run: ${runKey}`);
-    expect(resumed.stdout).toContain("Hello Jane.");
-    expect(server?.received).toHaveLength(0);
-  });
-
-  test("with --resume and a key no run has, starts a run under that key", async () => {
+  test("has no --resume: it is refused with exit 2, no run is started and nothing is sent", async () => {
     const runKey = randomUUID();
     const result = await testModel([HELLO], {}, ["Say hello to Jane.", "--resume", runKey]);
-    expect(runKeyPrinted(result)).toBe(runKey);
-    expect(server?.received).toHaveLength(1);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("--resume");
+    expect(server?.received).toHaveLength(0);
+    expect(
+      await runQuery(databaseUrl, "select 1 from pipeline_runs where run_key = $1", [runKey]),
+    ).toEqual([]);
   });
 
   test("records each attempt exactly as it was sent, and when it was sent and answered", async () => {

@@ -77,8 +77,25 @@ the same `pg` pool.
 **Attaching**: the graph is compiled with the saver; a run is invoked with its key as the
 thread. Nothing in a step knows it is being checkpointed.
 
-**The command line**: a command that runs the pipeline prints the run's key, and accepts
-`--resume <key>` *(spelling proposed)* to continue or re-read a run.
+**The command line**: a command that runs the pipeline prints the run's key. *(Superseded: it
+accepted `--resume <key>` to continue or re-read a run; removed by OPEN-25.)* Two commands
+*(names proposed)*, both built:
+- `list-checkpoints <run key>`: the run's checkpoints, oldest first, one line each: its id,
+  the step whose result it holds, and its UTC time to the millisecond. The copy of a checkpoint
+  that a resumed run begins with (LangGraph's own) is named for the step of the checkpoint it
+  copies and says which one it was resumed from.
+- `resume <run key> --from <checkpoint id>`: runs the steps after that checkpoint again, under
+  the same key, asking for nothing. Its new checkpoints are added beside the old, which are
+  kept. From a checkpoint with nothing left to run it prints the saved answer and sends nothing.
+- A run key or checkpoint id that names nothing is an error naming it, with exit code 2.
+
+**Rebuilding a call**: from any checkpoint, the prompt is the request the state holds, or, in
+the first checkpoint, the input as given, which LangGraph keeps under its first step (START);
+the call is what the model request handler would send for that prompt (`callFor`). The body is
+equal to the first, byte for byte. Two things in a resent call are not the first's: the
+request's id and its idempotency key, which the requester makes fresh for every request until
+requests' keys are derived from the run's key (rollout step 3); and the model, which is the
+handler's choice at the time of the resume and not read from the checkpoint (OPEN-28).
 
 **History** (`src/agent/`): `historyOf(runKey)` returns the run's checkpoints in order, for
 an evaluation to read. `show-run <key>` on the command line prints it *(proposed)*.
@@ -99,8 +116,11 @@ Written first, against a real Postgres:
   - a guard's verdict is in the checkpoint after the guard;
   - when the checkpoint cannot be written, the run stops with an error naming the step;
   - no checkpoint holds the model's key.
-- `tests/cli/test-model.test.ts`: the key is printed; `--resume` with it prints the saved
-  answer and the model's service receives no second request.
+- `tests/cli/test-model.test.ts`: the key is printed; `--resume` is refused. *(Superseded:
+  `--resume` with the key printed the saved answer and sent no second request.)*
+- `tests/cli/resume.test.ts`: `list-checkpoints` lists each checkpoint's id, step and time, in
+  order; `resume` from an early checkpoint sends the identical call and asks nothing; unknown
+  keys and ids exit 2 naming them.
 
 - `tests/checkpointer/rebuild.test.ts`: from any checkpoint of a run, the prompt and the call
   that followed it are rebuilt and equal, byte for byte, what was first sent; a run resumed
@@ -139,6 +159,16 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry: `list-checkpoints <run key>` and
+  `resume <run key> --from <checkpoint id>`, on the proposed names (`src/cli/list-checkpoints.ts`,
+  `src/cli/resume.ts`); `resumeHello` and `rebuiltHelloCall` in `src/agent/hello.ts`, over
+  `resumeCheckpointed` and `savedChannelsAt` in `src/agent/checkpointed-run.ts`; the handler's
+  `callFor`, which says what it would send without sending it. `test-model --resume` removed
+  (OPEN-25). Checkpoints in the history now carry their id, and the step each holds is read
+  from the checkpoint it was made from, so a resumed run's branch is named right. Tested first in
+  `tests/checkpointer/rebuild.test.ts` and `tests/cli/resume.test.ts`. A resent call's body is
+  the first's, byte for byte; its request id and idempotency key are new (rollout step 3 not
+  built), and its model is chosen again (OPEN-28, logged).
 - 2026-12-23: Resuming from a chosen checkpoint decided; the commands are in
   `plans/13-email-viewer.md` and `plans/02-command-line.md`. Not built: what exists resumes a
   run by its key alone.

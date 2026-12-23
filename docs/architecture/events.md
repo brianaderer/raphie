@@ -61,7 +61,7 @@ Nothing.
 - [Alerts](alerts.md) uses the names of its two log events.
 - [Model requests](model.md) reads each attempt's event for the tally and the alerts, and passes
   every event on. The OpenAI provider uses the outcomes.
-- [The command line](cli.md): `test-model` prints them.
+- [The command line](cli.md): `test-model` and `resume` print them.
 
 ## Configuration and data
 

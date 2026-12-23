@@ -63,6 +63,10 @@ export class OpenAiProvider implements ModelProvider {
     });
   }
 
+  bodyFor(model: string, request: ModelRequest) {
+    return bodyFor(model, request);
+  }
+
   operationFor(model: string, request: ModelRequest): Operation {
     return {
       // Exactly what goes out, but for the key and the headers the package adds of its own.

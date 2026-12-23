@@ -82,7 +82,7 @@ in its response, which the attempt's line holds.
 
 ## Used by
 
-- [The command line](cli.md): `test-endpoint` calls `send`; `test-model` creates the requester for
+- [The command line](cli.md): `test-endpoint` calls `send`; `test-model` and `resume` create the requester for
   the model request handler; `src/cli/attempts.ts` prints the attempts of a failure.
 - [Model requests](model.md): the handler calls `run`, and the OpenAI provider supplies the
   operation.

@@ -2,14 +2,17 @@ import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import type { RunRecorder } from "../database/recorder.ts";
 import type { RequestEventListener } from "../events/events.ts";
-import type { ModelRequestHandler } from "../model/handler.ts";
+import type { DescribedCall, ModelRequestHandler } from "../model/handler.ts";
 import type { ModelRequest } from "../model/provider.ts";
 import { storeModelCall } from "./call-record.ts";
 import {
   type Checkpointed,
   historyOf,
   lastStateOf,
+  type RunCheckpoint,
+  resumeCheckpointed,
   runCheckpointed,
+  savedChannelsAt,
   stepAheadOf,
 } from "./checkpointed-run.ts";
 import type { Checkpointer } from "./checkpointer.ts";
@@ -78,6 +81,46 @@ export async function runHello(run: HelloRun, parts: HelloParts): Promise<HelloA
   const graph = helloGraph(run.runKey, parts);
   const state = await runCheckpointed(graph, run, parts.recorder);
   return state.answer;
+}
+
+/**
+ * Runs the graph again from one of the run's checkpoints, asking for nothing: what the steps
+ * after it need is in the checkpoint. A checkpoint after the last step answers with what it saved.
+ */
+export async function resumeHello(from: RunCheckpoint, parts: HelloParts): Promise<HelloAnswer> {
+  const state = await resumeCheckpointed(helloGraph(from.runKey, parts), from, parts.recorder);
+  return state.answer;
+}
+
+/** The prompt a checkpoint holds, and the call that follows it, rebuilt without sending it. */
+export interface RebuiltCall extends DescribedCall {
+  request: ModelRequest;
+}
+
+/** From any checkpoint of a run, its prompt and the model call made with it, as it was sent. */
+export async function rebuiltHelloCall(
+  from: RunCheckpoint,
+  parts: Pick<HelloParts, "checkpointer" | "handler">,
+): Promise<RebuiltCall> {
+  const request = await promptAt(from, parts.checkpointer);
+  return { request, ...parts.handler.callFor(request) };
+}
+
+/** The request the run was given: in the state from LangGraph's first step on, its input before. */
+async function promptAt(from: RunCheckpoint, checkpointer: Checkpointer): Promise<ModelRequest> {
+  const saved = await savedChannelsAt(checkpointer, from);
+  const asGiven = saved[START] as Partial<HelloState> | undefined;
+  const request = (saved.request as ModelRequest | undefined) ?? asGiven?.request;
+  if (request === undefined) throw new NoSavedPromptError(from);
+  return request;
+}
+
+/** The checkpoint holds no prompt, which only a checkpoint not written by this graph could be. */
+export class NoSavedPromptError extends Error {
+  constructor(from: RunCheckpoint) {
+    super(`The checkpoint ${from.checkpointId} of the run ${from.runKey} holds no prompt.`);
+    this.name = "NoSavedPromptError";
+  }
 }
 
 /** The run's checkpoints, oldest first, each with the step whose result it holds. */

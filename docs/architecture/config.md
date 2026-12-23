@@ -58,7 +58,7 @@ a name and password, since that is how a database is reached.
 
 - `src/cli.ts` loads the file, reads the settings, and turns the three errors into exit code 2.
 - `src/cli/test-endpoint.ts` checks a URL it is given with `hasCredentials`.
-- `src/cli/test-model.ts` reads the key, the OpenAI address and the provider's limits.
+- `src/cli/hello-run.ts`, for `test-model` and `resume`, reads the key, the OpenAI address and the provider's limits.
 - `src/database/open-database.ts` takes `DatabaseSettings`.
 - `src/cli/command.ts`, [the request log](logger.md), [the requester](requester.md) and
   [model requests](model.md) import its types; the log also uses the `LogLevel` enum.
@@ -70,7 +70,7 @@ variable, and `README.md` explains each.
 
 | Variable | Default |
 |---|---|
-| `OPENAI_API_KEY` | none; needed only by `test-model` |
+| `OPENAI_API_KEY` | none; needed only by `test-model` and `resume` |
 | `HELPER_URL` | the endpoint in the brief |
 | `HELPER_ATTEMPT_TIMEOUT_MS` | `20000` |
 | `HELPER_MAX_ATTEMPTS` | `3` |

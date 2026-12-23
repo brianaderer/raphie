@@ -103,6 +103,10 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Built, in the commit that adds this entry: `list-checkpoints <run key>` and
+  `resume <run key> --from <checkpoint id>` (`plans/11-checkpointer.md`); `test-model` loses
+  `--resume`. A checkpoint id that names nothing ends with exit code 2, like a run key. The
+  printing shared by `test-model` and `resume` is in `src/cli/hello-run.ts`.
 - 2026-12-23: Built, in the commit that adds this entry: `show-email [run key]`, the email viewer of
   `plans/13-email-viewer.md`, its options read through `parsedArguments`. A run key no run has is a
   person's mistake and ends with exit code 2, for every command. Tests in `tests/cli/show-email.test.ts`.

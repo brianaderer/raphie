@@ -132,7 +132,8 @@ async function printFailure(
 
 function printUnfinished(runKey: string): number {
   console.error(
-    `The run ${runKey} has not finished. Resume it with: npm run cli -- test-model --resume ${runKey}`,
+    `The run ${runKey} has not finished. List its checkpoints with: npm run cli -- list-checkpoints ${runKey}\n` +
+      `and resume it from one with: npm run cli -- resume ${runKey} --from <checkpoint id>`,
   );
   return EXIT_FAILED;
 }

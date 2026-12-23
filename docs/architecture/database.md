@@ -98,7 +98,8 @@ to close, so no line reaches the log after the caller has moved on.
 ## Used by
 
 - [The command line](cli.md): `src/cli.ts` opens the database for a command that asks for it;
-  `src/cli/test-model.ts` makes the `RunRecorder` it hands to the agent.
+  `src/cli/hello-run.ts` makes the `RunRecorder` it hands to the agent; `src/cli/list-checkpoints.ts`
+  reads a run with `runOf`, to name a key no run has.
 - [The command line](cli.md): `src/cli/show-email.ts` reads `recordedPrompts` and `resultOf`.
 - [The agent](agent.md): `src/agent/hello.ts` records the run, and `src/agent/call-record.ts`
   stores each attempt.

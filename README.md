@@ -17,7 +17,7 @@ built yet. The steps below run what exists.
 - **Node.js 24, or 26 or later**, which brings `npm`. Check with `node --version`; it should print a
   version that starts with `v24`, or with `v26` or higher. Get it from https://nodejs.org, or run `nvm install` in the clone if you use `nvm`. The
   test tool does not support Node 23 or 25.
-- An OpenAI API key, for `test-model` only. Everything else runs without one.
+- An OpenAI API key, for `test-model` and `resume` only. Everything else runs without one.
 
 ### 1. Get the code and install
 
@@ -121,6 +121,17 @@ it was stored. No command writes an email yet, so today every run is from `test-
 `npm run cli -- show-email <run key>`, and it is shown with nothing asked. A failed run prints the
 step it failed at and why, and ends with exit code 1; a key no run has ends with exit code 2.
 
+To see a run's checkpoints, and to run it again from one of them:
+
+```bash
+npm run cli -- list-checkpoints <run key>
+npm run cli -- resume <run key> --from <checkpoint id>
+```
+
+The first prints `Run: ` and the key, then a line per checkpoint: its id, its step and its time,
+such as `1f1ff1e5-e30e-6340-ffff-8154da805397  input      2026-12-23T22:15:31.956Z`. The second asks
+nothing, and prints what `test-model` prints; it needs the key from step 2, as it asks the model again.
+
 ### 6. Run the compiled copy
 
 The steps above run the TypeScript source. To compile it to JavaScript and run that instead, as a live
@@ -142,12 +153,14 @@ Run `npm run cli` with nothing after it to see this list.
 | Command | What it does |
 |---|---|
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
-| `test-model [prompt] [--instructions '<text>'] [--resume <run key>]` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database. With `--resume` and a run's key, a finished run prints its saved answer without asking the model again. |
+| `test-model [prompt] [--instructions '<text>']` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database under a new run key, which it prints first. |
+| `list-checkpoints <run key>` | Lists the run's checkpoints, oldest first: each one's id, the step whose result it holds (`input`, `__start__`, `hello`), and its time in UTC to the millisecond. Needs no key and calls no model. |
+| `resume <run key> --from <checkpoint id>` | Runs the run again from that checkpoint and asks nothing: the checkpoint holds the prompt, so the call to the model goes out with the same body as the first time. From the last checkpoint there is nothing left to run, and it prints the saved answer. Needs the OpenAI key. |
 | `show-log [file]` | Prints a log file in readable form: today's, unless you name one. |
 | `show-email [run key]` | Lists the recorded prompts, newest first, and asks which one to show; with a run's key, shows that one without asking. Shows the email's body exactly as stored or, for a `test-model` run, the model's saved answer; a failed run's step and error; or that the run has not finished. Only reads: no model, no file written, no row changed. |
 
 A command ends with exit code 0 when it worked, 1 when what it tried failed, and 2 when it was typed
-wrong or a setting is wrong or missing.
+wrong, a setting is wrong or missing, or a run key or checkpoint id names nothing.
 
 **The helper's stand-in.** Put `--helper-stub <scenario>` before the command to have a small server on
 your machine answer in place of the real helper for that run:

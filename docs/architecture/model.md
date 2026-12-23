@@ -11,9 +11,9 @@ a model, has the requester make the request, and keeps figures on how each model
 
 | Name | File | What it does |
 |---|---|---|
-| `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, listeners?)` answers with the text, the provider, the model, the request's id and the attempts. `listeners.onEvent` is told of each event; `listeners.onCallFinished` is handed the `FinishedModelCall` once the request has ended, answered or not, before `complete` answers or fails. `figures()` gives the tally's figures for every model that could be chosen. |
+| `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, listeners?)` answers with the text, the provider, the model, the request's id and the attempts. `listeners.onEvent` is told of each event; `listeners.onCallFinished` is handed the `FinishedModelCall` once the request has ended, answered or not, before `complete` answers or fails. `figures()` gives the tally's figures for every model that could be chosen. `callFor(request)` says what `complete` would send now, without sending it: the provider and model it would choose, and the body. |
 | `FinishedModelCall` | `src/model/handler.ts` | The provider, the model, the request, exactly what was sent (`sent`, as the provider describes it) and every attempt. |
-| `ModelRequest`, `ModelProvider` | `src/model/provider.ts` | What is asked (`instructions` and `input`), and what a provider must supply: its name, models, limits, the operation for one call, and how to read the text out of an answer. |
+| `ModelRequest`, `ModelProvider` | `src/model/provider.ts` | What is asked (`instructions` and `input`), and what a provider must supply: its name, models, limits, the body a call sends (`bodyFor`), the operation for one call, and how to read the text out of an answer. |
 | `OpenAiProvider`, `OPENAI_LIMIT_SETTINGS` | `src/model/providers/openai.ts` | The one provider, and the variables that set its limits. |
 | `ModelChooser`, `FirstCandidateChooser` | `src/model/chooser.ts` | How a model is chosen. The installed chooser takes the first candidate. |
 | `ModelCallTally` | `src/model/tally.ts` | `record(call)` and `figuresFor(provider, model)`. |
@@ -83,9 +83,10 @@ proves that rule bites.
 
 ## Used by
 
-- [The command line](cli.md): `test-model` puts the handler together and hands it to
-  [the agent](agent.md), whose chat model calls it and stores each finished call in
-  [the database](database.md).
+- [The command line](cli.md): `src/cli/hello-run.ts`, for `test-model` and `resume`, puts the
+  handler together and hands it to [the agent](agent.md), whose chat model calls it and stores
+  each finished call in [the database](database.md); `rebuiltHelloCall` in the agent asks it
+  `callFor`.
 
 ## Configuration and data
 

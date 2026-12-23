@@ -171,7 +171,8 @@ describe("show-email <run key>", () => {
     const result = await showEmail([runKey]);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("has not finished");
-    expect(result.stderr).toContain(`--resume ${runKey}`);
+    expect(result.stderr).toContain(`list-checkpoints ${runKey}`);
+    expect(result.stderr).toContain(`resume ${runKey} --from`);
   });
 
   test("refuses an option it does not have, with exit 2", async () => {

@@ -37,6 +37,13 @@ export interface ModelRequestHandlerParts {
   requester: Requester;
 }
 
+/** A call as it would go out: to which provider and model, with exactly which body. */
+export interface DescribedCall {
+  provider: string;
+  model: string;
+  body: unknown;
+}
+
 /** One model request once it has ended, answered or not, with every attempt it made. */
 export interface FinishedModelCall {
   provider: string;
@@ -90,6 +97,15 @@ export class ModelRequestHandler {
     const text = provider.textOf(answer.body);
     if (text === "") throw new ModelAnswerEmptyError(chosen);
     return { text, provider: provider.name, model, requestId, attempts };
+  }
+
+  /**
+   * What complete would send for the request, without sending it: the provider and model it
+   * would choose now, and the body. Rebuilding a call from a run's record uses it.
+   */
+  callFor(request: ModelRequest): DescribedCall {
+    const { provider, model } = this.parts.chooser.choose(this.candidates(), this.parts.tally);
+    return { provider: provider.name, model, body: provider.bodyFor(model, request) };
   }
 
   /** Speed and failures of every model that could be chosen, for whoever decides between them. */

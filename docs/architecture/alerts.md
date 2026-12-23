@@ -42,7 +42,7 @@ when there is one, such as the reason OpenAI gave for ending an answer early.
 ## Used by
 
 - [Model requests](model.md): the handler reports each attempt.
-- [The command line](cli.md): `test-model` creates the alerter with the terminal channel.
+- [The command line](cli.md): `test-model` and `resume` create the alerter with the terminal channel (`src/cli/hello-run.ts`).
 
 Requests to the helper are not reported to it.
 

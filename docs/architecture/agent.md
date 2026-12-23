@@ -17,7 +17,9 @@ command to the model and the database is exercised before any real step exists.
 | `UnsupportedConversationError` | `src/agent/handler-chat-model.ts` | Thrown, before anything is sent, for a conversation the handler's request cannot carry (an answer from the model among the messages, or no human message). |
 | `checkpointerFor(database)` | `src/agent/checkpointer.ts` | LangGraph's Postgres saver on the database's pool, with its tables brought up to date. |
 | `Guard` | `src/agent/hello.ts` | The hook point for a guard: a name and `judge(state)`, whose verdict is added to the state under the guard's name. Each guard given is a step after `hello`. |
-| `helloHistory(runKey, reading)` | `src/agent/hello.ts` | The run's checkpoints, oldest first, each with the step whose result it holds, its time, and the state then. `reading` is the saver and the guards the run had (`HelloReading`); no model is needed. |
+| `resumeHello(from, parts)` | `src/agent/hello.ts` | Runs the graph again from one checkpoint (`from`: the run's key and the checkpoint's id) and asks for nothing. The run's record is marked started again, then succeeded or failed. From a checkpoint with nothing left to run, answers with the saved answer and calls nothing. `RunNotFoundError` for a key no run has; `CheckpointNotFoundError` for an id the run does not have. |
+| `rebuiltHelloCall(from, parts)` | `src/agent/hello.ts` | From any checkpoint, the prompt it holds and the call made with it (`provider`, `model`, `body`), as the handler would send it, without sending it. |
+| `helloHistory(runKey, reading)` | `src/agent/hello.ts` | The run's checkpoints, oldest first, each with its id, the step whose result it holds, its time, the state then, and, on the copy a resumed run begins with, `resumedFrom`. `reading` is the saver and the guards the run had (`HelloReading`); no model is needed. |
 | `helloAnswerOf(runKey, reading)` | `src/agent/hello.ts` | The answer text a run saved in its last checkpoint; `NoSavedAnswerError` when there is none. |
 | `helloStoppedAt(runKey, reading)` | `src/agent/hello.ts` | The step a run's last checkpoint had still to run: where a failed run stopped. `NothingLeftToRunError` when nothing was left. |
 | `savedCheckpointsIn(database)` | `src/agent/checkpointer.ts` | The saver on the database's pool, for reading only: it sets up no table, so opening it writes nothing. |
@@ -49,7 +51,15 @@ LangGraph saves a checkpoint for the input as given, one when its own first step
 written it into the state, and one after each step; a later one never replaces an earlier one.
 Each carries `ts`, the UTC time to the millisecond at which LangGraph made it; that is the time
 the timeline uses, so no time is added to the metadata. Whether a run has finished is read from
-its last checkpoint: nothing left to run. The state holds the request and the answer, never the
+its last checkpoint: nothing left to run.
+
+**Resuming from a checkpoint** invokes the graph with no input and the checkpoint's id beside the
+thread. LangGraph then begins a new branch under the same thread: a copy of that checkpoint, marked
+`fork` in its metadata, then one after each step that runs. The older checkpoints are kept. Because
+the history holds both branches, the step a checkpoint holds is read from its parent (the
+checkpoint it was made from), and a copy takes the step of the checkpoint it copies. The prompt of
+the first checkpoint is not yet in the state: LangGraph keeps the input under its first step
+(`START`), and `rebuiltHelloCall` reads it there. The state holds the request and the answer, never the
 model's key.
 
 **The timeline** (`src/agent/timeline.ts`) puts the run's start, its checkpoints and its end in
@@ -68,7 +78,8 @@ Every time is from the program's clock, so the spans add up to the run exactly.
 ## Used by
 
 - [The command line](cli.md): `src/cli/test-model.ts` makes the saver, runs `runHello` and prints
-  its answer; `src/cli/show-email.ts` reads a run's saved answer and where it stopped.
+  its answer; `src/cli/resume.ts` runs `resumeHello`; `src/cli/list-checkpoints.ts` reads
+  `helloHistory`; `src/cli/show-email.ts` reads a run's saved answer and where it stopped.
 - `tests/agent/`.
 
 ## Configuration and data

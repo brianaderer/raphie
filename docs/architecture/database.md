@@ -20,6 +20,8 @@ full account for a person to read; the database is for the program.
 | `applyMigrations(database, folder?)`, `MIGRATIONS_FOLDER` | `src/database/migrations.ts` | Applies the SQL files in `migrations/` that are not yet applied. |
 | `pipelineRuns`, `apiResponses`, `emails` | `src/database/schema.ts` | The data model, declared once with `drizzle-orm`. |
 | `DatabaseStartError`, `DatabaseUnreachableError`, `MigrationFailedError` | as above | The three ways the start-up hook fails. Each message says what happened and what to do. |
+| `recordedPrompts(database)` | `src/database/recorded-prompts.ts` | Every run's prompt, newest first: its key, when it was asked (the run's start), its state (`unfinished`, `succeeded`, `failed`) and its input as recorded. Reads only. |
+| `resultOf(database, runKey)` | `src/database/recorded-prompts.ts` | The run's prompt and what became of it: the last email it wrote, with the brief's answers it was written from, or `no email`, `failed` with the reason, or `unfinished`. `RunNotFoundError` for a key no run has. Reads only. |
 | `RunNotFoundError`, `UnknownRunError` | `src/database/recorder.ts` | No run under that key; a response offered for a run that was never started. |
 
 ## How it works
@@ -97,6 +99,7 @@ to close, so no line reaches the log after the caller has moved on.
 
 - [The command line](cli.md): `src/cli.ts` opens the database for a command that asks for it;
   `src/cli/test-model.ts` makes the `RunRecorder` it hands to the agent.
+- [The command line](cli.md): `src/cli/show-email.ts` reads `recordedPrompts` and `resultOf`.
 - [The agent](agent.md): `src/agent/hello.ts` records the run, and `src/agent/call-record.ts`
   stores each attempt.
 - `tests/support/database-cluster.ts`: the tests' one Postgres, started before the tests run.

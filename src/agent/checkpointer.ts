@@ -17,3 +17,11 @@ export async function checkpointerFor(database: Database): Promise<Checkpointer>
   await saver.setup();
   return saver;
 }
+
+/**
+ * The saver, for reading what is already saved. It brings no table up to date, so opening it
+ * writes nothing; a run's checkpoints exist only where a saver from checkpointerFor made them.
+ */
+export function savedCheckpointsIn(database: Database): Checkpointer {
+  return new PostgresSaver(database.pool);
+}

@@ -5,6 +5,7 @@ import {
   EXIT_USAGE_ERROR,
   UsageError,
 } from "./cli/command.ts";
+import { showEmail } from "./cli/show-email.ts";
 import { showLog } from "./cli/show-log.ts";
 import {
   checkedScenario,
@@ -25,11 +26,12 @@ import {
 } from "./config/config.ts";
 import type { Database } from "./database/database.ts";
 import { openDatabase } from "./database/open-database.ts";
+import { RunNotFoundError } from "./database/recorder.ts";
 import { DatabaseStartUpError } from "./database/start-up-error.ts";
 import { type HelperStub, startHelperStub } from "./helper-stub/helper-stub.ts";
 
 /** Every command the program has. A new command is added here and nowhere else. */
-const COMMANDS: readonly Command[] = [testEndpoint, testModel, showLog];
+const COMMANDS: readonly Command[] = [testEndpoint, testModel, showLog, showEmail];
 
 const COMMAND_NAMES = COMMANDS.map((command) => command.name);
 
@@ -54,7 +56,8 @@ function isTheUsersToFix(error: unknown): error is Error {
     error instanceof UsageError ||
     error instanceof InvalidSettingError ||
     error instanceof MalformedSecretError ||
-    error instanceof MissingSettingError
+    error instanceof MissingSettingError ||
+    error instanceof RunNotFoundError
   );
 }
 

@@ -18,6 +18,7 @@ on; the command that writes the email does not exist yet.
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the status, the attempts, the time and the answer; or, when it fails, each attempt's outcome. It asks for whichever of the two was not given, offering the helper's address and a sample body. |
 | `test-model [prompt] [--instructions '<text>'] [--resume <run key>]` | Sends the prompt to the model. With `--resume`, runs under that key instead of a new one: a finished run prints its saved answer and asks the model nothing; a run that stopped part-way continues; a key with no run starts one with the prompt. Prints the run's key, the request's events, the text as it arrives, then the provider, model and attempts, the log file's path and the tally's figures. It asks for a prompt when none is given. The run and every attempt are stored in the database. |
 | `show-log [file]` | Prints a log file in readable form; today's, unless a file is named. |
+| `show-email [run key]` | The email viewer. With no key, lists the recorded prompts, newest first, as a numbered list, and asks which one until the answer is a number on it; when the input ends first, exits 0. With a key, asks nothing. Prints the run's key, when it was asked and its state, then: for a run with an email, its recipient, company, tone and description, a blank line and the body exactly as stored, last; for a run that succeeded with no email (every `test-model` run), its prompt, a blank line and the answer saved in its last checkpoint; for a failed run, the step it stopped at and its error, exit 1; for an unfinished run, how to resume it, exit 1. It only reads. |
 
 `--helper-stub [scenario]` or `--helper-stub=<scenario>`, before the command, answers for the helper
 from a stand-in during this run ([helper-stub.md](helper-stub.md)). With no scenario it plays
@@ -29,7 +30,7 @@ from a stand-in during this run ([helper-stub.md](helper-stub.md)). With no scen
 | 1 | It was understood, and what it tried failed; or the database it needs could not be made ready. |
 | 2 | It was written wrong, or a setting is wrong or missing. |
 
-An option that the command does not have, such as `--bogus`, is a 2, and the message names it. So is
+A run key that no run has is a 2, and the message names it. An option that the command does not have, such as `--bogus`, is a 2, and the message names it. So is
 `--helper-stub` written after the command. A URL that carries a name and password is a 2 as well, given to
 `test-endpoint` or in a setting, and so is a malformed OpenAI key when `test-model` needs it. Neither
 message repeats the value.
@@ -51,6 +52,12 @@ message alone, with exit code 1. Any other error is left to stop the program.
 ([agent.md](agent.md)), which records the run, stores each attempt of the model call with what was
 sent, what came back, and when it was sent and answered, and marks the run succeeded or failed.
 
+**`show-email`** (`src/cli/show-email.ts`) reads through the database's two viewer queries
+([database.md](database.md)) and, for what only a run's checkpoints hold, through the agent's readers
+(`helloAnswerOf`, `helloStoppedAt`, on a saver opened with `savedCheckpointsIn`, which sets up no
+table), so it writes nothing. It makes no model handler and reads no OpenAI key. The body is written
+with `process.stdout.write`, so no line end is added after it.
+
 **A command** is an object with a name, its usage, a summary and a `run` function that answers with
 the exit code (`src/cli/command.ts`). A new command is added to the list in `src/cli.ts`.
 Its options are read through `parsedArguments`, in the same file, which turns an option the command
@@ -61,7 +68,9 @@ command line: a word after it is the scenario, unless it is a command's name. `c
 refuses a name that is not a scenario and lists those that are.
 
 **Questions** are asked by the `Terminal` class in `src/cli/ask.ts`, with Node's `readline`. Pressing
-Return takes the default shown in square brackets. Lines that are piped in all at once are kept
+Return takes the default shown in square brackets. `answer(question)` takes no default: it gives the
+line as typed, trimmed, and raises `InputEndedError` when the input ends before one comes, which
+`show-email` takes as the person leaving. Lines that are piped in all at once are kept
 until they are asked for, and a question asked after the input has ended takes its default.
 
 **Output.** Results go to standard output; failures and alerts go to standard error. The two

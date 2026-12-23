@@ -1,0 +1,158 @@
+import { savedCheckpointsIn } from "../agent/checkpointer.ts";
+import { helloAnswerOf, helloStoppedAt } from "../agent/hello.ts";
+import type { Database } from "../database/database.ts";
+import {
+  type RecordedPrompt,
+  type RunResult,
+  recordedPrompts,
+  resultOf,
+  type WrittenEmail,
+} from "../database/recorded-prompts.ts";
+import { InputEndedError, Terminal } from "./ask.ts";
+import { type Command, EXIT_FAILED, EXIT_OK, parsedArguments, UsageError } from "./command.ts";
+
+/**
+ * The email viewer (plans/13-email-viewer.md): the recorded prompts, newest first, and what the
+ * chosen one produced. It only reads: it calls no model, writes no file and changes no row.
+ *
+ * No command writes an email yet, so the runs there are come from test-model's hello graph.
+ * For a run that succeeded and wrote no email, the answer its graph saved is shown instead.
+ */
+
+const NOTHING_RECORDED = "Nothing has been recorded yet: no prompt has been given to the tool.";
+// Long enough to tell prompts apart on one line of a terminal.
+const LONGEST_LISTED_PROMPT = 60;
+const CUT_SHORT = "…";
+
+export const showEmail: Command = {
+  name: "show-email",
+  usage: "show-email [run key]",
+  summary:
+    "List the recorded prompts and show the email one produced (for test-model's runs, the answer).",
+  async run(commandArguments, context) {
+    const runKey = runKeyGiven(commandArguments);
+    return context.withDatabase((database) =>
+      runKey === undefined ? chooseAndShow(database) : show(runKey, database),
+    );
+  },
+};
+
+function runKeyGiven(commandArguments: string[]): string | undefined {
+  const { positionals } = parsedArguments(commandArguments, {});
+  if (positionals.length > 1) throw new UsageError("show-email takes one run key at most.");
+  return positionals[0];
+}
+
+async function chooseAndShow(database: Database): Promise<number> {
+  const prompts = await recordedPrompts(database);
+  if (prompts.length === 0) {
+    console.log(NOTHING_RECORDED);
+    return EXIT_OK;
+  }
+  const terminal = new Terminal();
+  try {
+    return await show(await chosenFrom(prompts, terminal), database);
+  } catch (error) {
+    if (!(error instanceof InputEndedError)) throw error;
+    process.stdout.write("\n");
+    return EXIT_OK;
+  } finally {
+    terminal.close();
+  }
+}
+
+/** Shows the list and asks until the answer is a number on it. */
+async function chosenFrom(prompts: RecordedPrompt[], terminal: Terminal): Promise<string> {
+  for (;;) {
+    printList(prompts);
+    const answer = await terminal.answer(`Which one? (1-${prompts.length})`);
+    const chosen = /^\d+$/.test(answer) ? prompts[Number(answer) - 1] : undefined;
+    if (chosen) return chosen.runKey;
+    console.log(`Expected a number from 1 to ${prompts.length}; "${answer}" is not on the list.`);
+  }
+}
+
+function printList(prompts: RecordedPrompt[]): void {
+  console.log("Recorded prompts, newest first:");
+  prompts.forEach((prompt, index) => {
+    const when = prompt.askedAt.toISOString();
+    console.log(`${index + 1}. ${when}  ${prompt.state.padEnd(10)}  ${listedPromptOf(prompt)}`);
+  });
+}
+
+async function show(runKey: string, database: Database): Promise<number> {
+  const result = await resultOf(database, runKey);
+  printHeading(result.prompt);
+  const { outcome } = result;
+  switch (outcome.kind) {
+    case "email":
+      return printEmail(outcome);
+    case "no email":
+      return printSavedAnswer(result, database);
+    case "failed":
+      return printFailure(result, outcome.failure, database);
+    case "unfinished":
+      return printUnfinished(runKey);
+  }
+}
+
+function printHeading(prompt: RecordedPrompt): void {
+  console.log(`Run: ${prompt.runKey}`);
+  console.log(`Asked: ${prompt.askedAt.toISOString()}`);
+  console.log(`State: ${prompt.state}`);
+}
+
+/** The body goes out last and exactly as stored: nothing added after it, nothing trimmed. */
+function printEmail(email: WrittenEmail): number {
+  console.log(`To: ${email.recipientName}, ${email.companyName}`);
+  console.log(`Tone: ${email.tone}`);
+  console.log(`Description: ${email.companyDescription}`);
+  process.stdout.write(`\n${email.body}`);
+  return EXIT_OK;
+}
+
+async function printSavedAnswer(result: RunResult, database: Database): Promise<number> {
+  const answer = await helloAnswerOf(result.prompt.runKey, readingOf(database));
+  console.log(`Prompt: ${promptTextOf(result.prompt.input)}`);
+  process.stdout.write(`\n${answer}`);
+  return EXIT_OK;
+}
+
+async function printFailure(
+  result: RunResult,
+  failure: string,
+  database: Database,
+): Promise<number> {
+  const { runKey } = result.prompt;
+  const step = await helloStoppedAt(runKey, readingOf(database));
+  console.log(`Prompt: ${promptTextOf(result.prompt.input)}`);
+  console.error(`The run ${runKey} failed at the step ${step}: ${failure}`);
+  return EXIT_FAILED;
+}
+
+function printUnfinished(runKey: string): number {
+  console.error(
+    `The run ${runKey} has not finished. Resume it with: npm run cli -- test-model --resume ${runKey}`,
+  );
+  return EXIT_FAILED;
+}
+
+function readingOf(database: Database) {
+  return { checkpointer: savedCheckpointsIn(database) };
+}
+
+function listedPromptOf(prompt: RecordedPrompt): string {
+  const oneLine = promptTextOf(prompt.input).replaceAll(/\s+/g, " ");
+  if (oneLine.length <= LONGEST_LISTED_PROMPT) return oneLine;
+  return `${oneLine.slice(0, LONGEST_LISTED_PROMPT - CUT_SHORT.length)}${CUT_SHORT}`;
+}
+
+/**
+ * What a run was asked, as text. A hello run was asked a model request, whose input is the
+ * prompt; any other run's input is shown as it was recorded. An email run's own answers are
+ * shown with its email.
+ */
+function promptTextOf(input: unknown): string {
+  const prompt = (input as { input?: unknown } | null)?.input;
+  return typeof prompt === "string" ? prompt : JSON.stringify(input);
+}

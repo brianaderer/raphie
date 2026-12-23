@@ -106,7 +106,22 @@ Without a key it prints `OPENAI_API_KEY is not set. Put it in .env (see .env.exa
 If it prints `OPENAI_API_KEY is not in a form that can be used`, the key was not copied cleanly: see
 [Settings](#settings).
 
-### 5. Run the compiled copy
+### 5. Look back at what was asked
+
+```bash
+npm run cli -- show-email
+```
+
+It needs no key and calls no model. You should see `Recorded prompts, newest first:`, then one
+numbered line per run (when it was asked, in UTC, whether it `succeeded`, `failed` or is
+`unfinished`, and the start of its prompt), then `Which one? (1-2)`. Type a number and press Return.
+For a run that wrote an email you see `To:`, `Tone:` and `Description:`, a blank line and the body as
+it was stored. No command writes an email yet, so today every run is from `test-model`: you see
+`Prompt:`, a blank line and the model's saved answer. Name a run instead,
+`npm run cli -- show-email <run key>`, and it is shown with nothing asked. A failed run prints the
+step it failed at and why, and ends with exit code 1; a key no run has ends with exit code 2.
+
+### 6. Run the compiled copy
 
 The steps above run the TypeScript source. To compile it to JavaScript and run that instead, as a live
 install would:
@@ -129,6 +144,7 @@ Run `npm run cli` with nothing after it to see this list.
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
 | `test-model [prompt] [--instructions '<text>'] [--resume <run key>]` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database. With `--resume` and a run's key, a finished run prints its saved answer without asking the model again. |
 | `show-log [file]` | Prints a log file in readable form: today's, unless you name one. |
+| `show-email [run key]` | Lists the recorded prompts, newest first, and asks which one to show; with a run's key, shows that one without asking. Shows the email's body exactly as stored or, for a `test-model` run, the model's saved answer; a failed run's step and error; or that the run has not finished. Only reads: no model, no file written, no row changed. |
 
 A command ends with exit code 0 when it worked, 1 when what it tried failed, and 2 when it was typed
 wrong or a setting is wrong or missing.

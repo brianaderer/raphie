@@ -103,6 +103,9 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Built, in the commit that adds this entry: `show-email [run key]`, the email viewer of
+  `plans/13-email-viewer.md`, its options read through `parsedArguments`. A run key no run has is a
+  person's mistake and ends with exit code 2, for every command. Tests in `tests/cli/show-email.test.ts`.
 - 2026-12-23: Checkpoint listing, resume from a checkpoint, and the email's showing and
   saving decided. Not built.
 - 2026-12-23: Built (`660890c`): `test-endpoint` refuses a URL that carries a name and password, and

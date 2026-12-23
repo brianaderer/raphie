@@ -5,7 +5,13 @@ import type { RequestEventListener } from "../events/events.ts";
 import type { ModelRequestHandler } from "../model/handler.ts";
 import type { ModelRequest } from "../model/provider.ts";
 import { storeModelCall } from "./call-record.ts";
-import { type Checkpointed, historyOf, runCheckpointed } from "./checkpointed-run.ts";
+import {
+  type Checkpointed,
+  historyOf,
+  lastStateOf,
+  runCheckpointed,
+  stepAheadOf,
+} from "./checkpointed-run.ts";
 import type { Checkpointer } from "./checkpointer.ts";
 import { HandlerChatModel } from "./handler-chat-model.ts";
 
@@ -16,12 +22,16 @@ import { HandlerChatModel } from "./handler-chat-model.ts";
  * to end before the real steps exist.
  */
 
-export interface HelloParts {
-  handler: ModelRequestHandler;
-  recorder: RunRecorder;
+/** What reading a run's checkpoints needs: no model, no recorder. */
+export interface HelloReading {
   checkpointer: Checkpointer;
   /** Steps after the model's, each adding its verdict to the state (plans/12-guards.md). */
   guards?: Guard[];
+}
+
+export interface HelloParts extends HelloReading {
+  handler: ModelRequestHandler;
+  recorder: RunRecorder;
   onEvent?: RequestEventListener;
 }
 
@@ -71,14 +81,47 @@ export async function runHello(run: HelloRun, parts: HelloParts): Promise<HelloA
 }
 
 /** The run's checkpoints, oldest first, each with the step whose result it holds. */
-export async function helloHistory(runKey: string, parts: HelloParts): Promise<Checkpointed[]> {
-  return historyOf(helloGraph(runKey, parts), runKey);
+export async function helloHistory(runKey: string, reading: HelloReading): Promise<Checkpointed[]> {
+  return historyOf(readingGraph(reading), runKey);
+}
+
+/** The text a finished run saved as its answer. */
+export async function helloAnswerOf(runKey: string, reading: HelloReading): Promise<string> {
+  const state = (await lastStateOf(readingGraph(reading), runKey)) as Partial<HelloState>;
+  if (state.answer === undefined) throw new NoSavedAnswerError(runKey);
+  return state.answer.text;
+}
+
+/** The step a run that stopped part-way was on: the next one its last checkpoint had to run. */
+export async function helloStoppedAt(runKey: string, reading: HelloReading): Promise<string> {
+  return stepAheadOf(readingGraph(reading), runKey);
+}
+
+/** The run has no answer saved: it has not finished, or no run has its key. */
+export class NoSavedAnswerError extends Error {
+  constructor(runKey: string) {
+    super(`The run ${runKey} has no saved answer.`);
+    this.name = "NoSavedAnswerError";
+  }
 }
 
 function helloGraph(runKey: string, parts: HelloParts) {
-  const askTheModel = modelStep(runKey, parts);
+  return compiledHello(modelStep(runKey, parts), parts);
+}
+
+/** The same graph, for reading what was saved; reading runs no step, so it is given no model. */
+function readingGraph(reading: HelloReading) {
+  return compiledHello(async () => {
+    throw new Error("A graph opened to read a run's checkpoints runs no step.");
+  }, reading);
+}
+
+function compiledHello(
+  askTheModel: (state: HelloState) => Promise<Partial<HelloState>>,
+  reading: HelloReading,
+) {
   const graph = new StateGraph(HelloStateShape).addNode(HELLO_STEP, askTheModel);
-  const guards = parts.guards ?? [];
+  const guards = reading.guards ?? [];
   const order = [HELLO_STEP, ...guards.map((guard) => guard.name)];
   for (const guard of guards) graph.addNode(guard.name, guardStep(guard));
   // LangGraph types each edge by the nodes added before it; the names here are those nodes.
@@ -91,7 +134,7 @@ function helloGraph(runKey: string, parts: HelloParts) {
   [START, ...order].forEach((from, index) => {
     edges.addEdge(from, order[index] ?? END);
   });
-  return edges.compile({ checkpointer: parts.checkpointer });
+  return edges.compile({ checkpointer: reading.checkpointer });
 }
 
 function modelStep(runKey: string, parts: HelloParts) {
@@ -107,7 +150,8 @@ function modelStep(runKey: string, parts: HelloParts) {
       new SystemMessage(request.instructions),
       new HumanMessage(request.input),
     ]);
-    const { provider, model, attempts } = message.response_metadata;
+    // HandlerChatModel puts these three in every answer's metadata.
+    const { provider, model, attempts } = message.response_metadata as Omit<HelloAnswer, "text">;
     return { answer: { text: message.text, provider, model, attempts } };
   };
 }

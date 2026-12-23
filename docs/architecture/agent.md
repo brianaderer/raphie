@@ -17,7 +17,10 @@ command to the model and the database is exercised before any real step exists.
 | `UnsupportedConversationError` | `src/agent/handler-chat-model.ts` | Thrown, before anything is sent, for a conversation the handler's request cannot carry (an answer from the model among the messages, or no human message). |
 | `checkpointerFor(database)` | `src/agent/checkpointer.ts` | LangGraph's Postgres saver on the database's pool, with its tables brought up to date. |
 | `Guard` | `src/agent/hello.ts` | The hook point for a guard: a name and `judge(state)`, whose verdict is added to the state under the guard's name. Each guard given is a step after `hello`. |
-| `helloHistory(runKey, parts)` | `src/agent/hello.ts` | The run's checkpoints, oldest first, each with the step whose result it holds, its time, and the state then. |
+| `helloHistory(runKey, reading)` | `src/agent/hello.ts` | The run's checkpoints, oldest first, each with the step whose result it holds, its time, and the state then. `reading` is the saver and the guards the run had (`HelloReading`); no model is needed. |
+| `helloAnswerOf(runKey, reading)` | `src/agent/hello.ts` | The answer text a run saved in its last checkpoint; `NoSavedAnswerError` when there is none. |
+| `helloStoppedAt(runKey, reading)` | `src/agent/hello.ts` | The step a run's last checkpoint had still to run: where a failed run stopped. `NothingLeftToRunError` when nothing was left. |
+| `savedCheckpointsIn(database)` | `src/agent/checkpointer.ts` | The saver on the database's pool, for reading only: it sets up no table, so opening it writes nothing. |
 | `timelineOf(runKey, parts)` | `src/agent/timeline.ts` | A finished run's timeline from its key alone: its start and end, each span between them with its duration (the durations add up to the run's), and each stored call with when it was sent and answered. |
 | `storeModelCall(recorder, where, call)` | `src/agent/call-record.ts` | Stores every attempt of a finished model call under a run and a step: exactly what was sent, the whole response, and when it was sent and answered. |
 
@@ -37,7 +40,9 @@ whole, before the step goes on, and a failure to store it fails the step.
 **The graph.** `StateGraph` over a state of three fields, the request, the answer and the guards'
 verdicts, with the node `hello` after `START`, then one node per guard, then `END`. It is built
 for each run, because its chat model's listener is bound to the run's key, and compiled with the
-checkpointer.
+checkpointer. To read a run, the same graph is compiled with a step in place of the model's that
+raises if it is ever run: LangGraph needs the graph's shape to say which step a checkpoint had still
+to run, and reading needs no model, so no key.
 
 **Checkpoints** (`src/agent/checkpointed-run.ts`). The run's key is the checkpointer's thread.
 LangGraph saves a checkpoint for the input as given, one when its own first step (`START`) has
@@ -63,7 +68,7 @@ Every time is from the program's clock, so the spans add up to the run exactly.
 ## Used by
 
 - [The command line](cli.md): `src/cli/test-model.ts` makes the saver, runs `runHello` and prints
-  its answer.
+  its answer; `src/cli/show-email.ts` reads a run's saved answer and where it stopped.
 - `tests/agent/`.
 
 ## Configuration and data

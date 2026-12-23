@@ -69,6 +69,32 @@ export async function historyOf<State>(
   }));
 }
 
+/** The state the run's last checkpoint holds. */
+export async function lastStateOf<State>(
+  graph: CheckpointedGraph<State>,
+  runKey: string,
+): Promise<unknown> {
+  return (await graph.getState(threadOf(runKey))).values;
+}
+
+/** The step the run's last checkpoint had still to run; the run stopped there, or was stopped. */
+export async function stepAheadOf<State>(
+  graph: CheckpointedGraph<State>,
+  runKey: string,
+): Promise<string> {
+  const [ahead] = (await graph.getState(threadOf(runKey))).next;
+  if (ahead === undefined) throw new NothingLeftToRunError(runKey);
+  return ahead;
+}
+
+/** The run's last checkpoint has nothing left to run: it finished, or no run has its key. */
+export class NothingLeftToRunError extends Error {
+  constructor(runKey: string) {
+    super(`The run ${runKey} has no step left to run.`);
+    this.name = "NothingLeftToRunError";
+  }
+}
+
 function threadOf(runKey: string): RunnableConfig {
   return { configurable: { thread_id: runKey } };
 }

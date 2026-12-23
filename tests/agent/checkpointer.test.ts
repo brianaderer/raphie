@@ -6,12 +6,19 @@ import { START } from "@langchain/langgraph";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { THE_INPUT } from "../../src/agent/checkpointed-run.ts";
 import { type Checkpointer, checkpointerFor } from "../../src/agent/checkpointer.ts";
-import { type Guard, type HelloParts, helloHistory, runHello } from "../../src/agent/hello.ts";
+import {
+  type Guard,
+  type HelloParts,
+  helloAnswerOf,
+  helloHistory,
+  helloStoppedAt,
+  runHello,
+} from "../../src/agent/hello.ts";
 import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
 import { RunRecorder } from "../../src/database/recorder.ts";
 import { createTestDatabase, runQuery } from "../support/database.ts";
-import { LocalServer, replyWithEvents } from "../support/local-server.ts";
+import { LocalServer, replyWith, replyWithEvents } from "../support/local-server.ts";
 import { handlerAgainst, TEST_KEY } from "../support/model-handler.ts";
 import { eventsOfAnAnswer } from "../support/openai-stream.ts";
 
@@ -144,5 +151,28 @@ describe("a checkpointed run", () => {
     );
     expect(String(saved?.everything)).toContain("Hello Jane.");
     expect(String(saved?.everything)).not.toContain(TEST_KEY);
+  });
+});
+
+describe("a checkpointed run, read with the checkpointer alone", () => {
+  test("once finished, answers with its saved text", async () => {
+    const runKey = randomUUID();
+    await ran(runKey, partsWith());
+    expect(await helloAnswerOf(runKey, { checkpointer })).toBe("Hello Jane.");
+  });
+
+  test("once failed, names the step it stopped at", async () => {
+    await server.close();
+    server = await LocalServer.answering(replyWith(503, { error: { message: "overloaded" } }));
+    const runKey = randomUUID();
+    await ran(runKey, partsWith()).catch(() => undefined);
+    expect(await helloStoppedAt(runKey, { checkpointer })).toBe("hello");
+  });
+
+  test("gives the history without the parts that make a call", async () => {
+    const runKey = randomUUID();
+    await ran(runKey, partsWith());
+    const steps = (await helloHistory(runKey, { checkpointer })).map((saved) => saved.after);
+    expect(steps).toEqual([THE_INPUT, START, "hello"]);
   });
 });

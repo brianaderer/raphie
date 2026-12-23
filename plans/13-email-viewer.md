@@ -41,6 +41,20 @@ text is shown with the body.
 
 **The body** is printed exactly as stored: nothing added, trimmed or reflowed.
 
+**Runs that wrote no email** *(proposed)*. No command writes an email yet, so the only runs
+recorded are `test-model`'s hello runs (`plans/10-agent.md`). Their prompt is the input of the
+model request they were given, and that is what the list shows for them. A run that succeeded and
+wrote no email is shown with its prompt and the answer its graph saved in its last checkpoint
+(`plans/11-checkpointer.md`), printed as stored, as a body is. The emails path does not change
+for it: a run that has an email row is always shown through that row, and the query that reads a
+run's result says "succeeded, no email" rather than guessing at a body. As built, a run with an
+email shows the brief's answers from its email row (the recipient, the company, the tone, the
+description); a run with none shows its recorded input. When the email command exists, its input
+is shown in the list the same way the email row is.
+
+**The step a failed run stopped at** is read from its checkpoints: the step its last checkpoint
+had still to run. Today that is read with the hello graph, the one graph there is.
+
 ## Edge contracts
 
 **The command** *(name proposed)*: `show-email`.
@@ -49,6 +63,10 @@ text is shown with the body.
   and with input that is not a terminal.
 - Exit 0 when a body was printed or there was nothing to show; 1 when the chosen run failed
   or the database could not be reached; 2 for a key no run has.
+  As built, a run that has not finished is a 1 as well *(proposed)*: there is no body to
+  show, so a script that asked for one is told no.
+- With no argument and an input that ends before a number is given, it exits 0 without
+  showing anything, so input that is not a terminal never leaves it waiting.
 
 **The queries** live in the data layer, `src/database/`: one that lists recorded prompts and
 one that reads a run's result by its key. The command depends on those two functions and on
@@ -91,6 +109,17 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry: the two queries,
+  `recordedPrompts` and `resultOf` (`src/database/recorded-prompts.ts`), and `show-email`
+  (`src/cli/show-email.ts`), with every path of the flow, tested in
+  `tests/database/recorded-prompts.test.ts` and `tests/cli/show-email.test.ts` against the real
+  Postgres. Built on the proposals: the command's name; the list's line (when asked, the state,
+  the start of the prompt, cut at 60 characters); runs that wrote no email shown with their saved
+  answer; an unfinished run exiting 1. The step of a failed run, and a hello run's answer, are
+  read from the run's checkpoints by the agent (`helloStoppedAt`, `helloAnswerOf` in
+  `src/agent/hello.ts`), with a saver opened only to read, so the viewer writes nothing, not even
+  the checkpointer's own set-up. Until a resume command exists, an unfinished run is told to use
+  `test-model --resume`.
 - 2026-12-23: Rewritten as a viewer and renamed from `plans/13-email-file.md`. The `.eml`
   file, its module and the `emails/` folder are dropped. Nothing built.
 - 2026-12-23: Corrected against the brief: no email address and no subject line exist in what

@@ -4,7 +4,7 @@
 # the chain, the chain's worktree and landing step, the hook git runs before a
 # push (.githooks/pre-push), the notice an agent session gets when that hook is not
 # turned on (.claude/hooks/push-gate-status.sh), and the list of branches the chain
-# may gather (.claude/hooks/finished-branches.sh).
+# may gather (.claude/hooks/mark-ready.sh and .claude/hooks/finished-branches.sh).
 # Every test builds its own throwaway git repositories, so one failure cannot
 # cause another. Every function named test_* is run.
 # Run: tests/hooks/test_push_checks.sh
@@ -252,6 +252,22 @@ test_chain_worktree_parks_docs_when_their_files_have_local_edits() {
   in_repo "$repo" "$HOOKS/chain-worktree.sh" remove "$worktree"
 }
 
+test_chain_worktree_parks_docs_when_more_files_have_local_edits_than_a_pipe_holds() {
+  local repo base worktree docs file_number files_beyond_one_pipe_buffer=2000
+  repo=$(new_repo); commit_files "$repo" "code" src/a.py
+  mkdir -p "$repo/docs"
+  for file_number in $(seq 1 "$files_beyond_one_pipe_buffer"); do echo "first" > "$repo/docs/page-$file_number.md"; done
+  git -C "$repo" add docs; git -C "$repo" commit -q -m "many pages"
+  base=$(git -C "$repo" rev-parse HEAD)
+  worktree=$(in_repo "$repo" "$HOOKS/chain-worktree.sh" create "$base")
+  for file_number in $(seq 1 "$files_beyond_one_pipe_buffer"); do echo "documented" >> "$worktree/docs/page-$file_number.md"; done
+  git -C "$worktree" commit -q -a -m "docs: sync" -m "Docs-Sync: $base"
+  docs=$(git -C "$worktree" rev-parse HEAD)
+  for file_number in $(seq 1 "$files_beyond_one_pipe_buffer"); do echo "someone else is editing" >> "$repo/docs/page-$file_number.md"; done
+  expect_exit 3 "landing is refused when two thousand of the docs' files have local edits" in_repo "$repo" "$HOOKS/chain-worktree.sh" land "$base" "$docs"
+  in_repo "$repo" "$HOOKS/chain-worktree.sh" remove "$worktree"
+}
+
 test_chain_worktree_lands_a_docs_commit_made_outside_a_chain_worktree() {
   local repo base docs
   repo=$(new_repo); commit_files "$repo" "code" src/a.py docs/a.md
@@ -353,6 +369,12 @@ test_terminal_hook_refuses_a_push_holding_unreviewed_code() {
   repo=$(repo_with_unreviewed_code)
   expect_exit 1 "a push holding an unreviewed code commit is refused" git -C "$repo" push -q origin HEAD
   expect_error_message "  $(short_sha "$repo" HEAD)" "the refusal lists the commit" git -C "$repo" push -q origin HEAD
+}
+
+test_terminal_hook_says_how_to_have_the_commits_reviewed_without_pushing() {
+  local repo
+  repo=$(repo_with_unreviewed_code)
+  expect_error_message "/push-chain origin/" "the refusal names the form of the chain that only reviews" git -C "$repo" push -q origin HEAD
 }
 
 test_terminal_hook_honours_the_owners_skip() {
@@ -555,7 +577,7 @@ test_pre_push_runs_no_project_check_when_only_a_branch_is_deleted() {
   expect_exit 0 "deleting a remote branch runs no check" git -C "$repo" push -q origin :doomed
 }
 
-# ---- finished-branches.sh, which branches the chain may gather ----------------
+# ---- mark-ready.sh and finished-branches.sh, which branches the chain may gather ----
 
 # A repository whose first branch holds one commit and ignores the chain's worktrees, as this one does.
 new_repo_with_a_base() {
@@ -577,70 +599,156 @@ add_branch_in_a_worktree() {
   echo "$worktree"
 }
 
+# The same, and then marked ready as the agent that finished it would.
+add_branch_marked_ready() {
+  local repo=$1 branch=$2 worktree
+  worktree=$(add_branch_in_a_worktree "$repo" "$branch")
+  mark_ready "$repo" "$branch"
+  echo "$worktree"
+}
+
+mark_ready() { in_repo "$1" "$HOOKS/mark-ready.sh" "$2" >/dev/null; }
+
 finished_branches() { in_repo "$1" "$HOOKS/finished-branches.sh" "$(base_branch_of "$1")"; }
 
-line_for_branch() { finished_branches "$1" | awk -F'\t' -v branch="$2" '$2 == branch'; }
+# Tabs are shown as @, so that an expected line can be read.
+finished_branches_readable() { finished_branches "$1" | tr '\t' '@'; }
 
-test_finished_branches_calls_a_clean_branch_in_a_worktree_ready() {
+line_for_branch() { finished_branches_readable "$1" | awk -F'@' -v branch="$2" '$2 == branch'; }
+
+# A folder to put first on the PATH: its git fails at one subcommand and is the real git otherwise.
+tools_where_git_fails_at() {
+  local failing_subcommand=$1 broken_tools
+  broken_tools=$(mktemp -d "$SCRATCH_ROOT/tools.XXXXXX")
+  printf '#!/bin/sh\ncase " $* " in *" %s "*) exit 128 ;; esac\nexec "%s" "$@"\n' \
+    "$failing_subcommand" "$(command -v git)" > "$broken_tools/git"
+  chmod +x "$broken_tools/git"
+  echo "$broken_tools"
+}
+
+test_mark_ready_records_the_tip_of_the_branch_it_is_given() {
   local repo
   repo=$(new_repo_with_a_base); add_branch_in_a_worktree "$repo" build/package >/dev/null
-  expect_output "ready	build/package	1" "a committed branch in a clean worktree is ready, with its count of new commits" \
+  expect_output "build/package $(short_sha "$repo" build/package)" "marking a branch ready prints the branch and the commit marked" \
+    in_repo "$repo" "$HOOKS/mark-ready.sh" build/package
+}
+
+test_mark_ready_marks_the_current_branch_when_none_is_named() {
+  local repo worktree
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_in_a_worktree "$repo" build/package)
+  in_repo "$worktree" "$HOOKS/mark-ready.sh" >/dev/null
+  expect_output "ready@build/package@1" "a branch marked from inside its own worktree is ready" \
     line_for_branch "$repo" build/package
+}
+
+test_mark_ready_reports_an_unknown_branch_as_an_error() {
+  local repo
+  repo=$(new_repo_with_a_base)
+  expect_exit 2 "marking a branch that does not exist is an error" in_repo "$repo" "$HOOKS/mark-ready.sh" no-such-branch
+}
+
+test_finished_branches_calls_a_marked_clean_branch_ready() {
+  local repo
+  repo=$(new_repo_with_a_base); add_branch_marked_ready "$repo" build/package >/dev/null
+  expect_output "ready@build/package@1" "a marked branch in a clean worktree is ready, with its count of new commits" \
+    line_for_branch "$repo" build/package
+}
+
+test_finished_branches_holds_a_branch_no_agent_has_marked_ready() {
+  local repo
+  repo=$(new_repo_with_a_base); add_branch_in_a_worktree "$repo" build/package >/dev/null
+  expect_stdout_holding "held@build/package@no agent has marked it ready" "a clean branch nobody marked is held" \
+    line_for_branch "$repo" build/package
+}
+
+test_finished_branches_holds_a_branch_that_moved_after_it_was_marked() {
+  local repo worktree
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
+  commit_files "$worktree" "more work" src/later.py
+  expect_stdout_holding "held@build/package@it has moved since it was marked ready" "a branch with a commit newer than its mark is held" \
+    line_for_branch "$repo" build/package
+}
+
+test_finished_branches_offers_a_marked_branch_no_worktree_has_checked_out() {
+  local repo
+  repo=$(new_repo_with_a_base)
+  git -C "$repo" checkout -q -b build/parked; commit_files "$repo" "finished work" src/parked.py
+  git -C "$repo" checkout -q -
+  mark_ready "$repo" build/parked
+  expect_output "ready@build/parked@1" "a marked branch needs no worktree to be ready" \
+    line_for_branch "$repo" build/parked
 }
 
 test_finished_branches_holds_a_branch_with_uncommitted_work() {
   local repo worktree
-  repo=$(new_repo_with_a_base); worktree=$(add_branch_in_a_worktree "$repo" build/package)
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
   echo "half done" > "$worktree/src/unfinished.py"
-  expect_stdout_holding "held	build/package	uncommitted work" "a branch with uncommitted work is held" \
+  expect_stdout_holding "held@build/package@uncommitted work" "a marked branch with uncommitted work is held" \
     line_for_branch "$repo" build/package
-}
-
-test_finished_branches_holds_a_branch_with_a_push_chain_open() {
-  local repo worktree
-  repo=$(new_repo_with_a_base); worktree=$(add_branch_in_a_worktree "$repo" build/package)
-  in_repo "$worktree" "$HOOKS/chain-worktree.sh" create HEAD >/dev/null
-  expect_stdout_holding "held	build/package	a push chain is open" "a branch with a push chain open on it is held" \
-    line_for_branch "$repo" build/package
-}
-
-test_finished_branches_holds_a_branch_no_worktree_has_checked_out() {
-  local repo
-  repo=$(new_repo_with_a_base)
-  git -C "$repo" checkout -q -b build/abandoned; commit_files "$repo" "old work" src/old.py
-  git -C "$repo" checkout -q -
-  expect_stdout_holding "held	build/abandoned	not checked out in any worktree" "a branch nobody has checked out is held" \
-    line_for_branch "$repo" build/abandoned
-}
-
-test_finished_branches_never_offers_a_branch_named_local() {
-  local repo
-  repo=$(new_repo_with_a_base); add_branch_in_a_worktree "$repo" local/private-history >/dev/null
-  expect_stdout_holding "held	local/private-history	its name starts with local/" "a clean branch under local/ is held all the same" \
-    line_for_branch "$repo" local/private-history
 }
 
 test_finished_branches_holds_a_branch_with_more_uncommitted_files_than_a_pipe_holds() {
-  local repo worktree file_number
-  repo=$(new_repo_with_a_base); worktree=$(add_branch_in_a_worktree "$repo" build/package)
-  for file_number in $(seq 1 2000); do : > "$worktree/src/unfinished-$file_number.py"; done
-  expect_stdout_holding "held	build/package	uncommitted work" "a branch with two thousand uncommitted files is held" \
+  local repo worktree file_number files_beyond_one_pipe_buffer=2000
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
+  for file_number in $(seq 1 "$files_beyond_one_pipe_buffer"); do : > "$worktree/src/unfinished-$file_number.py"; done
+  expect_stdout_holding "held@build/package@uncommitted work" "a marked branch with two thousand uncommitted files is held" \
     line_for_branch "$repo" build/package
 }
 
 test_finished_branches_holds_a_branch_whose_worktree_folder_is_gone() {
   local repo worktree
-  repo=$(new_repo_with_a_base); worktree=$(add_branch_in_a_worktree "$repo" build/package)
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
   rm -rf "$worktree"
-  expect_stdout_holding "held	build/package	git cannot read its worktree" "a branch whose worktree folder was deleted is held" \
+  expect_stdout_holding "held@build/package@git cannot read its worktree" "a marked branch whose worktree folder was deleted is held" \
     line_for_branch "$repo" build/package
+}
+
+# The scratch worktrees sit inside this repository, in a folder it ignores. Without its own
+# .git file, git answers for this repository instead, and finds nothing uncommitted.
+test_finished_branches_holds_a_branch_whose_worktree_is_no_longer_a_checkout() {
+  local repo worktree
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
+  rm "$worktree/.git"; echo "half done" > "$worktree/src/unfinished.py"
+  expect_stdout_holding "held@build/package@git cannot read its worktree" "a marked branch whose worktree lost its .git file is held" \
+    line_for_branch "$repo" build/package
+}
+
+test_finished_branches_holds_a_branch_with_a_push_chain_open() {
+  local repo worktree
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
+  in_repo "$worktree" "$HOOKS/chain-worktree.sh" create HEAD >/dev/null
+  expect_stdout_holding "held@build/package@a push chain is open" "a marked branch with a push chain open on it is held" \
+    line_for_branch "$repo" build/package
+}
+
+test_finished_branches_holds_a_branch_with_more_open_chains_than_a_pipe_holds() {
+  local repo worktree chain_number chains_beyond_one_pipe_buffer=1000
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
+  for chain_number in $(seq 1 "$chains_beyond_one_pipe_buffer"); do mkdir -p "$worktree/.chain-worktrees/abandoned-chain-$chain_number"; done
+  expect_stdout_holding "held@build/package@a push chain is open" "a marked branch with a thousand chain folders is held" \
+    line_for_branch "$repo" build/package
+}
+
+test_finished_branches_never_offers_a_branch_named_local() {
+  local repo
+  repo=$(new_repo_with_a_base); add_branch_marked_ready "$repo" local/private-history >/dev/null
+  expect_stdout_holding "held@local/private-history@its name starts with local/" "a marked, clean branch under local/ is held all the same" \
+    line_for_branch "$repo" local/private-history
 }
 
 test_finished_branches_never_offers_a_release_branch_an_earlier_run_made() {
   local repo
-  repo=$(new_repo_with_a_base); add_branch_in_a_worktree "$repo" release/2026-01-01-abc1234 >/dev/null
-  expect_stdout_holding "held	release/2026-01-01-abc1234	it is a release branch" "a clean release branch left by an earlier run is held" \
+  repo=$(new_repo_with_a_base); add_branch_marked_ready "$repo" release/2026-01-01-abc1234 >/dev/null
+  expect_stdout_holding "held@release/2026-01-01-abc1234@it is a release branch" "a marked, clean release branch left by an earlier run is held" \
     line_for_branch "$repo" release/2026-01-01-abc1234
+}
+
+test_finished_branches_names_a_branch_plainly_when_a_tag_shares_its_name() {
+  local repo
+  repo=$(new_repo_with_a_base); add_branch_marked_ready "$repo" shared-name >/dev/null
+  git -C "$repo" tag shared-name "$(base_branch_of "$repo")"
+  expect_output "ready@shared-name@1" "a tag of the same name does not change the branch's line" \
+    finished_branches_readable "$repo"
 }
 
 test_finished_branches_reports_a_branch_it_cannot_count_as_an_error() {
@@ -648,6 +756,32 @@ test_finished_branches_reports_a_branch_it_cannot_count_as_an_error() {
   repo=$(new_repo_with_a_base)
   echo "$commit_that_does_not_exist" > "$repo/.git/refs/heads/broken"
   expect_exit 2 "a branch naming a commit that does not exist is an error" finished_branches "$repo"
+}
+
+test_finished_branches_reports_a_failed_listing_as_an_error() {
+  local repo broken_tools
+  repo=$(new_repo_with_a_base); add_branch_marked_ready "$repo" build/package >/dev/null
+  broken_tools=$(tools_where_git_fails_at for-each-ref)
+  expect_exit 2 "a listing git cannot make is an error, not an empty list" \
+    in_repo "$repo" env PATH="$broken_tools:$PATH" "$HOOKS/finished-branches.sh" "$(base_branch_of "$repo")"
+}
+
+test_finished_branches_holds_a_branch_when_git_cannot_list_the_worktrees() {
+  local repo worktree broken_tools
+  repo=$(new_repo_with_a_base); worktree=$(add_branch_marked_ready "$repo" build/package)
+  echo "half done" > "$worktree/src/unfinished.py"
+  broken_tools=$(tools_where_git_fails_at worktree)
+  expect_stdout_holding "held@build/package@git cannot list the worktrees" "a marked branch is held when its worktree cannot be looked up" \
+    eval "PATH='$broken_tools':\$PATH line_for_branch '$repo' build/package"
+}
+
+test_mark_ready_says_so_when_an_old_mark_is_in_the_way() {
+  local repo
+  repo=$(new_repo_with_a_base)
+  git -C "$repo" update-ref refs/chain/ready/topic HEAD
+  add_branch_in_a_worktree "$repo" topic/part >/dev/null
+  expect_exit 2 "a mark that cannot be written is an error with the script's own exit code" in_repo "$repo" "$HOOKS/mark-ready.sh" topic/part
+  expect_error_message "an old mark may be in the way" "and the message says what to look for" in_repo "$repo" "$HOOKS/mark-ready.sh" topic/part
 }
 
 test_finished_branches_leaves_out_the_base_and_a_branch_with_nothing_new() {

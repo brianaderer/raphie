@@ -49,7 +49,9 @@ refuse_push() {
   {
     echo "pre-push: these commits have not been through the push chain:"
     sed 's/^/  /' <<<"$1"
-    echo "Run /push-chain in an agent session (or: claude -p \"/push-chain\"), then push again."
+    echo "Have them documented and reviewed, then push again. In an agent session, run"
+    echo "  /push-chain $remote_name/main..HEAD"
+    echo "That form reviews and records and pushes nothing. /push-chain alone is the owner's release."
     echo "To push without it, once: SKIP_PUSH_CHAIN=1 git push ..."
   } >&2
   exit "$refused_exit_code"

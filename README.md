@@ -263,6 +263,9 @@ code is built is described in `docs/architecture/README.md`.
 
 ## Primary objective
 
+This section states what the finished tool must do, taken from the brief. None of the email
+behaviour it describes is built yet; [Getting started](#getting-started) covers what runs today.
+
 Build a Node.js command-line tool that asks four questions, calls OpenAI's API, and prints an
 email that reads as if a person who understands the recipient's business wrote it.
 
@@ -431,7 +434,8 @@ prints yours), `bash` and `python3` on the machine. The check before a push also
 `npm run check`, so it needs a Node version named under
 [What you need](#what-you-need) and the packages installed by `npm ci`.
 
-To turn on the check that runs before a push, once per clone, from its root:
+Only if you will push from this clone: to turn on the check that runs before a push, once per
+clone, from its root:
 
 ```bash
 git config core.hooksPath .githooks
@@ -445,13 +449,15 @@ git config core.hooksPath
 
 You should see `.githooks`. From then on, `git push` is refused with a list of commits while it
 holds code that has not been documented and reviewed (`AGENTS.md`, rule 12). A refused push
-prints these four lines, with one line for each commit held back, and then git's own line saying
+prints these lines, with one line for each commit held back, and then git's own line saying
 it failed to push:
 
 ```
 pre-push: these commits have not been through the push chain:
   43abb14
-Run /push-chain in an agent session (or: claude -p "/push-chain"), then push again.
+Have them documented and reviewed, then push again. In an agent session, run
+  /push-chain origin/main..HEAD
+That form reviews and records and pushes nothing. /push-chain alone is the owner's release.
 To push without it, once: SKIP_PUSH_CHAIN=1 git push ...
 ```
 
@@ -459,7 +465,9 @@ When no commit is held back, the hook runs `npm run check` and shows its output.
 pushes as usual. If it fails, or if the packages are not installed, the push is refused with a line
 that says which.
 
-To see the refusal without sending anything, add `--dry-run` to the push. On a new branch git
+To see the refusal without sending anything, add `--dry-run` to the push. It shows a refusal
+only once you have made a commit that changes code; on a fresh clone git says
+`Everything up-to-date`. On a new branch git
 wants `git push -u origin <branch>`; a bare `git push` stops earlier, with git's own message about
 a missing upstream. The one-push skip shown in the message is for the repository's owner only, and it
 does not skip `npm run check`.
@@ -467,9 +475,10 @@ does not skip `npm run check`.
 Clearing a refusal means running the push chain, which needs Claude Code installed and signed in.
 How far it goes depends on how it is started:
 
-- **`/push-chain` typed by the owner goes all the way to GitHub.** It gathers the finished branches
-  into one release branch, builds and tests it, documents and reviews it, pushes it to `main`,
-  watches the run on GitHub and checks a fresh clone. No second `git push` is needed. It also
+- **`/push-chain` typed by the owner goes all the way to GitHub.** It gathers the branches their
+  agents have marked ready into one release branch, builds and tests it, documents and reviews
+  it, pushes that branch and watches its run on GitHub, moves `main` only when the run is green,
+  and checks a fresh clone. No second `git push` is needed. It also
   needs GitHub's `gh` tool, signed in, and the right to push to this repository. Do not type it
   only to clear a refusal.
 - **`/push-chain <from>..<to>`**, for example `/push-chain origin/main..HEAD`, documents and reviews

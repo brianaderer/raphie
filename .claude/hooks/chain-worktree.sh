@@ -34,8 +34,10 @@ create_worktree() {
   echo "$path"
 }
 
+# The list is kept whole before it is judged: a reader that stops at its first line
+# ends git early, which would read as "no local edits".
 has_local_edits() {
-  git status --porcelain -- "$@" | grep -q .
+  [ -n "$(git status --porcelain -- "$@")" ]
 }
 
 park_on_branch_and_exit() {

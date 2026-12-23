@@ -266,7 +266,7 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   (`src/guards/sentences.ts`, commit 864c298); the six conditions, one file each under
   `src/guards/conditions/`, and the issue type (commit 552b37a); the wrapper
   (`src/guards/guards.ts`), the list of the brief's conditions and the four guards events in
-  `src/events/events.ts` (the commit that adds this line). `docs/architecture/events.md`
+  `src/events/events.ts` (commit 6c967d1). `docs/architecture/events.md`
   brought from planned to built, and `docs/architecture/guards.md` added. Recorded how the
   build fills what the plan left open: the shape of an issue, how first words are compared,
   how "fantastic" is matched, the input as an async iterable, the failure of a draft with no

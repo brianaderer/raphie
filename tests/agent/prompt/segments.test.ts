@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { HintTreatment } from "../../../src/agent/confidence.ts";
 import { type EmailState, Tone } from "../../../src/agent/email-state.ts";
 import { alertSegment } from "../../../src/agent/prompt/alert.ts";
 import { backgroundSegment } from "../../../src/agent/prompt/background.ts";
@@ -11,17 +12,18 @@ import { voiceSegment } from "../../../src/agent/prompt/voice.ts";
 import { AVAILABLE_TOOLS, toolsSegment } from "../../../src/agent/tools/tools.ts";
 import {
   afterDrafts,
+  answered,
   BROAD_HINT_WORDS,
-  CONFIDENCE_LINES,
   draft,
   firstDraftState,
   HINT_WORDS,
+  HINTS,
   issue,
   SPECIFIC_HINT_WORDS,
   withConfidence,
 } from "./email-states.ts";
 
-const companyInfo = (state: EmailState) => companyInfoSegment(state, CONFIDENCE_LINES);
+const companyInfo = (state: EmailState) => companyInfoSegment(state);
 
 const SEGMENTS_FROM_STATE: [string, (state: EmailState) => string][] = [
   ["identity", identitySegment],
@@ -143,6 +145,11 @@ describe("company_info", () => {
     expect(companyInfo(withConfidence(0.39))).toBe(companyInfo(withConfidence(0.1)));
   });
 
+  test("follows the treatment stored with the hints, not the lines of the moment", () => {
+    const helper = { kind: "answered" as const, hints: HINTS, treatment: HintTreatment.LikelyKind };
+    expect(companyInfo(firstDraftState({ helper }))).toBe(companyInfo(withConfidence(0.5)));
+  });
+
   test("the three treatments give three different texts", () => {
     const texts = new Set([0.85, 0.5, 0.1].map((value) => companyInfo(withConfidence(value))));
     expect(texts.size).toBe(3);
@@ -165,7 +172,7 @@ describe("company_info", () => {
 
   test("a hint the helper did not return is left out together with its label", () => {
     const { supportMotion: _left, ...withoutIt } = firstDraftStateHints();
-    const text = companyInfo(firstDraftState({ helper: { kind: "answered", hints: withoutIt } }));
+    const text = companyInfo(firstDraftState({ helper: answered(withoutIt) }));
     const full = companyInfo(withConfidence(0.85));
     expect(text).not.toContain(HINT_WORDS.supportMotion);
     expect(full.split("\n").length - text.split("\n").length).toBe(1);
@@ -174,14 +181,14 @@ describe("company_info", () => {
   test("a hint the helper says is unknown is left out as one it did not return", () => {
     const hints = { ...firstDraftStateHints(), supportMotion: "unknown" };
     const { supportMotion: _left, ...withoutIt } = firstDraftStateHints();
-    expect(companyInfo(firstDraftState({ helper: { kind: "answered", hints } }))).toBe(
-      companyInfo(firstDraftState({ helper: { kind: "answered", hints: withoutIt } })),
+    expect(companyInfo(firstDraftState({ helper: answered(hints) }))).toBe(
+      companyInfo(firstDraftState({ helper: answered(withoutIt) })),
     );
   });
 
   test("a treatment left with no hint to give says nothing else is known", () => {
     const hints = { vertical: "unknown", companyType: "unknown", confidence: 0.5 };
-    expect(companyInfo(firstDraftState({ helper: { kind: "answered", hints } }))).toBe(
+    expect(companyInfo(firstDraftState({ helper: answered(hints) }))).toBe(
       companyInfo(withConfidence(0.1)),
     );
   });

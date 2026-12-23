@@ -10,11 +10,11 @@ import { instructionSegment } from "../../../src/agent/prompt/instruction.ts";
 import { toneSegment } from "../../../src/agent/prompt/tone.ts";
 import { turnHistorySegment } from "../../../src/agent/prompt/turn-history.ts";
 import { voiceSegment } from "../../../src/agent/prompt/voice.ts";
-import { afterDrafts, CONFIDENCE_LINES, draft, firstDraftState, issue } from "./email-states.ts";
+import { afterDrafts, answered, draft, firstDraftState, issue } from "./email-states.ts";
 
 /** The caching decisions of plans/10-agent.md, one test each, and the order they rest on. */
 
-const build = (state: EmailState) => buildEmailPrompt(state, CONFIDENCE_LINES);
+const build = (state: EmailState) => buildEmailPrompt(state);
 
 const OTHER_COMPANY: EmailState = firstDraftState({
   inputs: {
@@ -68,7 +68,7 @@ describe("the order the segments are sent in", () => {
     const { input } = build(state);
     const parts = [
       toneSegment(state),
-      companyInfoSegment(state, CONFIDENCE_LINES),
+      companyInfoSegment(state),
       turnHistorySegment(state),
       alertSegment(state),
     ];
@@ -78,9 +78,7 @@ describe("the order the segments are sent in", () => {
 
   test("an empty segment leaves no trace: a first draft's input ends with company_info", () => {
     const state = firstDraftState();
-    expect(build(state).input.endsWith(companyInfoSegment(state, CONFIDENCE_LINES).trim())).toBe(
-      true,
-    );
+    expect(build(state).input.endsWith(companyInfoSegment(state).trim())).toBe(true);
   });
 
   test("the empty tools segment leaves no trace: the instructions end with instruction", () => {
@@ -106,9 +104,7 @@ describe("the caching decisions", () => {
 
   test("two runs of the same tone share everything before company_info", () => {
     const state = firstDraftState();
-    const companyStart = build(state).input.indexOf(
-      companyInfoSegment(state, CONFIDENCE_LINES).trim(),
-    );
+    const companyStart = build(state).input.indexOf(companyInfoSegment(state).trim());
     expect(companyStart).toBeGreaterThan(0);
     expect(build(OTHER_COMPANY_DIRECT).input.slice(0, companyStart)).toBe(
       build(state).input.slice(0, companyStart),
@@ -141,7 +137,7 @@ describe("the caching decisions", () => {
       kycAmlIntensity: "severe_grade",
       confidence: 0.9,
     };
-    const state = { ...afterDrafts(FIRST), helper: { kind: "answered" as const, hints } };
+    const state = { ...afterDrafts(FIRST), helper: answered(hints) };
     const { instructions } = build(state);
     const { recipientName, companyName, companyDescription } = state.inputs;
     const values = [

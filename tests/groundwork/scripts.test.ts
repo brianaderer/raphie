@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { buildEmailPrompt } from "../../src/agent/prompt/email-prompt.ts";
-import { CONFIDENCE_LINES, firstDraftState } from "../agent/prompt/email-states.ts";
+import { firstDraftState } from "../agent/prompt/email-states.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
 
 const PROJECT_ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -78,9 +78,7 @@ describe("the project's scripts", () => {
     rmSync(join(project, "src", "agent", "prompts"), { recursive: true });
     const compiled = promptFromTheCompiledCopy(project);
     expect(compiled.stderr).toBe("");
-    expect(JSON.parse(compiled.stdout)).toEqual(
-      buildEmailPrompt(firstDraftState(), CONFIDENCE_LINES),
-    );
+    expect(JSON.parse(compiled.stdout)).toEqual(buildEmailPrompt(firstDraftState()));
   });
 });
 
@@ -89,8 +87,7 @@ function promptFromTheCompiledCopy(project: string) {
   const script = [
     'import { buildEmailPrompt } from "./dist/agent/prompt/email-prompt.js";',
     `const state = ${JSON.stringify(firstDraftState())};`,
-    `const lines = ${JSON.stringify(CONFIDENCE_LINES)};`,
-    "process.stdout.write(JSON.stringify(buildEmailPrompt(state, lines)));",
+    "process.stdout.write(JSON.stringify(buildEmailPrompt(state)));",
   ].join("\n");
   return spawnSync("node", ["--input-type=module", "--eval", script], {
     cwd: project,

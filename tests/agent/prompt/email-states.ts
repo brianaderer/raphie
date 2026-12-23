@@ -1,7 +1,9 @@
+import { treatmentOf } from "../../../src/agent/confidence.ts";
 import {
   type CompanyHints,
   type DraftIssue,
   type EmailState,
+  type HelperAnswer,
   type RejectedDraft,
   Tone,
 } from "../../../src/agent/email-state.ts";
@@ -44,14 +46,19 @@ export function firstDraftState(overrides: Partial<EmailState> = {}): EmailState
       companyDescription: "An exchange with many settlement questions on weekend fixtures",
       tone: Tone.Direct,
     },
-    helper: { kind: "answered", hints: HINTS },
+    helper: answered(HINTS),
     drafts: [],
     ...overrides,
   };
 }
 
 export function withConfidence(confidence: number | undefined): EmailState {
-  return firstDraftState({ helper: { kind: "answered", hints: { ...HINTS, confidence } } });
+  return firstDraftState({ helper: answered({ ...HINTS, confidence }) });
+}
+
+/** The helper's answer as the hints step keeps it: with the treatment its confidence earns. */
+export function answered(hints: CompanyHints): HelperAnswer {
+  return { kind: "answered", hints, treatment: treatmentOf(hints.confidence, CONFIDENCE_LINES) };
 }
 
 export function issue(rule: string, location: string): DraftIssue {

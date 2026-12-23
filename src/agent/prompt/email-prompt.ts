@@ -1,4 +1,3 @@
-import type { ConfidenceLines } from "../../config/config.ts";
 import type { ModelRequest } from "../../model/provider.ts";
 import type { EmailState } from "../email-state.ts";
 import { AVAILABLE_TOOLS, toolsSegment } from "../tools/tools.ts";
@@ -60,17 +59,18 @@ const SEGMENT_SEPARATOR = "\n\n";
 /** One kind for every draft of every run, so a caching provider groups them all together. */
 const EMAIL_REQUEST_KIND = "email-draft";
 
-export function buildEmailPrompt(state: EmailState, lines: ConfidenceLines): ModelRequest {
-  const inputSegments: readonly Segment[] = [
-    toneSegment,
-    (stateNow) => companyInfoSegment(stateNow, lines),
-    turnHistorySegment,
-    alertSegment,
-  ];
+const INPUT_SEGMENTS: readonly Segment[] = [
+  toneSegment,
+  companyInfoSegment,
+  turnHistorySegment,
+  alertSegment,
+];
+
+export function buildEmailPrompt(state: EmailState): ModelRequest {
   return {
     kind: EMAIL_REQUEST_KIND,
     instructions: joinSegments(INSTRUCTION_SEGMENTS, state),
-    input: joinSegments(inputSegments, state),
+    input: joinSegments(INPUT_SEGMENTS, state),
   };
 }
 

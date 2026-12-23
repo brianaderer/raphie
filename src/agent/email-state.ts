@@ -1,3 +1,5 @@
+import type { HintTreatment } from "./confidence.ts";
+
 /**
  * The email graph's state (plans/10-agent.md, Data model): what is carried from step to step and
  * what the checkpointer saves. Every segment of the prompt is built from it alone, so a prompt
@@ -28,9 +30,14 @@ export interface CompanyHints {
   confidence?: number;
 }
 
-/** The helper answered, or failed after the requester's retries and the run goes on without it. */
+/**
+ * The helper answered, with the treatment its confidence earned when it answered; or it failed
+ * after the requester's retries and the run goes on without it. The treatment is kept so that a
+ * resumed run builds the same prompt even if the confidence lines have changed since.
+ */
 export type HelperAnswer =
-  { kind: "answered"; hints: CompanyHints } | { kind: "failed"; reason: string };
+  | { kind: "answered"; hints: CompanyHints; treatment: HintTreatment }
+  | { kind: "failed"; reason: string };
 
 /** One rule a draft broke, and the part of the draft that broke it (plans/12-guards.md). */
 export interface DraftIssue {

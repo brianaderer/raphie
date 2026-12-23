@@ -25,8 +25,8 @@ sign-off the program puts round the model's body.
 | `helloHistory(runKey, parts)` | `src/agent/hello.ts` | The run's checkpoints, oldest first, each with the step whose result it holds, its time, and the state then. |
 | `timelineOf(runKey, parts)` | `src/agent/timeline.ts` | A finished run's timeline from its key alone: its start and end, each span between them with its duration (the durations add up to the run's), and each stored call with when it was sent and answered. |
 | `EmailState`, `EmailInputs`, `Tone`, `CompanyHints`, `HelperAnswer`, `RejectedDraft`, `DraftIssue` | `src/agent/email-state.ts` | The email graph's state: what the person typed, the helper's answer or that it failed and why, and the rejected drafts, oldest first, each with its number, its text and its issues. |
-| `buildEmailPrompt(state, lines)` | `src/agent/prompt/email-prompt.ts` | The email prompt for the state, as a `ModelRequest`: the fixed segments as its instructions, the varying ones as its input, in the order set by the caching decisions below. `lines` are the confidence lines from the settings. |
-| `identitySegment`, `voiceSegment`, `emailFormSegment`, `backgroundSegment`, `instructionSegment`, `toneSegment`, `companyInfoSegment(state, lines)`, `turnHistorySegment`, `alertSegment` | `src/agent/prompt/<segment>.ts` | One segment each, from the state alone. An empty string means the segment is left out. |
+| `buildEmailPrompt(state)` | `src/agent/prompt/email-prompt.ts` | The email prompt for the state, as a `ModelRequest`: the fixed segments as its instructions, the varying ones as its input, in the order set by the caching decisions below. |
+| `identitySegment`, `voiceSegment`, `emailFormSegment`, `backgroundSegment`, `instructionSegment`, `toneSegment`, `companyInfoSegment`, `turnHistorySegment`, `alertSegment` | `src/agent/prompt/<segment>.ts` | One segment each, from the state alone. An empty string means the segment is left out. |
 | `treatmentOf(confidence, lines)`, `HintTreatment`, `HINTS_GIVEN` | `src/agent/confidence.ts` | Turns the helper's confidence into one of three treatments, and says which hints each gives the model. The reasoning for the lines is at the head of the file. |
 | `AgentTool`, `ToolArgument`, `AVAILABLE_TOOLS`, `toolsSegment(tools)` | `src/agent/tools/tools.ts` | The tool module's stub: a tool's definition, the list of tools (empty), and the `tools` segment built from a list. |
 | `withSalutation(body, inputs)`, `SalutationInBodyError` | `src/agent/salutation.ts` | The email as a person sees it: the greeting, the body and the sign-off. A body that already opens with a greeting or closes with a sign-off is refused. |
@@ -57,8 +57,10 @@ draft holding braces reaches the model unchanged; the layout's opening HTML comm
 source and `dist/agent/prompts/` from the compiled copy, into which `npm run build` copies every
 file under `src/` that is not TypeScript (`scripts/copy-non-typescript-files.js`).
 
-**The helper's confidence.** `companyInfoSegment` asks `treatmentOf` for the treatment and sends
-one of the layout's three blocks: every hint as fact at or above the upper line, only the
+**The helper's confidence.** The treatment is chosen once, by `treatmentOf`, when the helper
+answers, and kept with the answer in the state, so a resumed run builds the same prompt even if
+the lines have changed since. `companyInfoSegment` sends the block of the layout the stored
+treatment names: every hint as fact at or above the upper line, only the
 industry and the kind of company as likely from the lower line up to the upper, and nothing else
 known below the lower line, for a confidence that is missing, not a number, below 0 or above 1,
 or when the helper failed. Hints are written in plain words (`src/agent/prompt/hint-words.ts`):
@@ -148,8 +150,8 @@ Every time is from the program's clock, so the spans add up to the run exactly.
 
 ## Configuration and data
 
-It reads no settings itself. `buildEmailPrompt` is given the confidence lines, which
-`readSettings` reads from `HELPER_CONFIDENCE_HIGH` and `HELPER_CONFIDENCE_LOW` (0.7 and 0.4 by
+It reads no settings itself. The treatment kept with the helper's answer is drawn from the
+confidence lines, which `readSettings` reads from `HELPER_CONFIDENCE_HIGH` and `HELPER_CONFIDENCE_LOW` (0.7 and 0.4 by
 default). It reads the files under `src/agent/prompts/` once, when each segment's module is
 loaded. What it writes goes through `RunRecorder` into `pipeline_runs` and
 `api_responses`, and through the saver into the checkpointer's own tables.

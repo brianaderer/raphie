@@ -270,7 +270,8 @@ Decision E said OpenAI's evaluation product is used if OpenAI offers one. It no 
   to grade outputs already made, with `--model-outputs` (`https://www.promptfoo.dev/docs/configuration/expected-outputs/`).
 
 So the condition of decision E is not met, and nothing of OpenAI's evaluation product is used.
-Whether Promptfoo, its named successor, takes its place is OPEN-38.
+Promptfoo, its named successor, is not used either (OPEN-38): the suite is the project's own
+code, so that every call it makes goes through the request handler.
 
 ## The guard-side alignment score
 
@@ -296,10 +297,13 @@ The smoke suite computes the same two scores the same way, by the same code, and
 
 ## Edge contracts
 
-**The embedding model** *(decision J; the choice is OPEN-37)*. The tool needs one. The same
+**The embedding model** is `text-embedding-3-small` (decision J; OPEN-37). The same
 model serves both uses, the suite's scores and the guards' alignment score, so a score from one
-can be read beside a score from the other. It is set by `OPENAI_EMBEDDING_MODEL`, with the
-recommended model as its default, like the provider's other settings. Candidates, from OpenAI's
+can be read beside a score from the other. It is set by `OPENAI_EMBEDDING_MODEL`, with that
+model as its default, like the provider's other settings. It is written into the OpenAI
+provider's module as a model definition, beside the model that writes, and an embedding
+request goes through the handler like every model call
+(`plans/07-agentic-request-handler.md`, Invariant). The candidates considered, from OpenAI's
 documentation and the installed package
 (`node_modules/openai/resources/embeddings.d.ts` lists exactly `text-embedding-ada-002`,
 `text-embedding-3-small`, `text-embedding-3-large`):
@@ -419,14 +423,15 @@ Written first, under `tests/evals/`, offline: no live model, played back from re
 
 ## Open in this plan
 
-- OPEN-37: which embedding model the tool uses.
-- OPEN-38: OpenAI's evaluation product is shut down; whether Promptfoo, its named successor, is
-  used in its place.
-
-The items marked *(proposed)* await sign-off.
+Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: OPEN-38: the suite stays the project's own code, with every call through the
+  request handler. Promptfoo is not used.
+- 2026-12-23: OPEN-37: the embedding model is `text-embedding-3-small`.
+- 2026-12-23: The embedding model is added to the OpenAI provider's module as a model
+  definition, and embedding requests go through the model handler, as every model call does.
 - 2026-12-23: The tool needs an embedding model. The same model serves the smoke suite's scores
   and the guards' alignment score.
 - 2026-12-23: The embedding check in the guards is a stub, and `README.md` says so.
@@ -449,6 +454,7 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: OPEN-37 and OPEN-38 resolved and written into the edge contracts.
 - 2026-12-23: Plate written. Nothing of it is built. It depends on changes to
   `plans/07-agentic-request-handler.md` (the embedding call) and `plans/09-database.md` (where
   scores and reference vectors are kept), which are listed here and not made. OPEN-37 and

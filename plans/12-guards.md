@@ -165,8 +165,8 @@ else.
 - one embedding request, through the handler, with two inputs: the body and the `company_info`
   text. The tone texts' vectors are computed once and kept, keyed by the embedding model and a
   hash of the text, and computed again when either changes (`plans/15-smoke-and-evals.md`);
-- the embedding model is the tool's one embedding model, set by `OPENAI_EMBEDDING_MODEL`
-  (OPEN-37);
+- the embedding model is the tool's one embedding model, set by `OPENAI_EMBEDDING_MODEL`,
+  `text-embedding-3-small` by default;
 - the two numbers are returned with the email, shown on a line after it, and stored under the
   run key; the embedding call is stored whole, like every call (`plans/09-database.md`,
   `plans/11-checkpointer.md`);
@@ -261,16 +261,15 @@ when that step is scoped.
 3. The guards attached to a step of the graph, and the handling of a rejection. After the
    agentic system's handling is scoped.
 4. The alignment score, as a stub. After the handler can make an embedding call
-   (`plans/15-smoke-and-evals.md`, Rollout 1) and OPEN-37 is ruled.
+   (`plans/15-smoke-and-evals.md`, Rollout 1).
 
 ## Open in this plan
 
-- OPEN-37: which embedding model the tool uses, for the alignment score and the smoke suite.
-
-The items marked *(proposed)* await sign-off.
+Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: OPEN-37: the embedding model for the alignment score is `text-embedding-3-small`.
 - 2026-12-23: The tool needs an embedding model, and the same one serves the alignment score
   and the smoke suite (`plans/15-smoke-and-evals.md`).
 - 2026-12-23: The alignment score is a stub, and `README.md` says so.
@@ -318,6 +317,7 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: OPEN-37 resolved.
 - 2026-12-23: The alignment score added to the goal, the flow, the data model, the edge
   contracts, the tests and the rollout, as a stub that rejects nothing; the statement that no
   guard asks a model is superseded for it alone. Not built. OPEN-37 logged.

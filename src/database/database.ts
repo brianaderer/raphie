@@ -1,12 +1,13 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as schema from "./schema.ts";
+import { DatabaseStartUpError } from "./start-up-error.ts";
 
 /** The connection pool, for a package that needs one of its own kind (the checkpointer's saver). */
 export type DatabasePool = pg.Pool;
 
 /** The database could not be reached at its address. */
-export class DatabaseUnreachableError extends Error {
+export class DatabaseUnreachableError extends DatabaseStartUpError {
   constructor(url: string, cause: unknown) {
     super(
       `The database at ${whereItIs(url)} could not be reached: ${String(cause)}. ` +

@@ -7,15 +7,17 @@ const ENTRY_FILE = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 
 // A test that forgets to say where the helper or the model is must not reach the real ones,
 // least of all with a real key from the developer's environment. Port 9 answers nothing.
+// The same holds for the database: a test that names none must not start the tool's own.
 const NOWHERE_OFF_THIS_MACHINE = {
   HELPER_URL: "http://127.0.0.1:9/",
   OPENAI_BASE_URL: "http://127.0.0.1:9/",
+  DATABASE_URL: "postgres://nobody@127.0.0.1:9/nowhere",
 };
 
 // The program reads `.env` from the folder it runs in and settings from its environment. A
 // test's result must not depend on the developer's own, so the child runs in an empty folder
 // and inherits none of the program's settings.
-const PROGRAM_SETTING = /^(HELPER|OPENAI|LOG)_/;
+const PROGRAM_SETTING = /^(HELPER|OPENAI|LOG|DATABASE)_/;
 
 function environmentWithoutTheProgramsSettings(): NodeJS.ProcessEnv {
   const inherited = Object.entries(process.env).filter(([name]) => !PROGRAM_SETTING.test(name));

@@ -16,7 +16,7 @@ on; the command that writes the email does not exist yet.
 | Command | What it does |
 |---|---|
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the status, the attempts, the time and the answer; or, when it fails, each attempt's outcome. It asks for whichever of the two was not given, offering the helper's address and a sample body. |
-| `test-model [prompt] [--instructions '<text>']` | Sends the prompt to the model. Prints the request's events, the text as it arrives, then the provider, model and attempts, the log file's path and the tally's figures. It asks for a prompt when none is given. |
+| `test-model [prompt] [--instructions '<text>']` | Sends the prompt to the model. Prints the run's key, the request's events, the text as it arrives, then the provider, model and attempts, the log file's path and the tally's figures. It asks for a prompt when none is given. The run and every attempt are stored in the database. |
 | `show-log [file]` | Prints a log file in readable form; today's, unless a file is named. |
 
 `--helper-stub [scenario]` or `--helper-stub=<scenario>`, before the command, answers for the helper
@@ -26,7 +26,7 @@ from a stand-in during this run ([helper-stub.md](helper-stub.md)). With no scen
 | Exit code | Meaning |
 |---|---|
 | 0 | The command did what was asked. |
-| 1 | It was understood, and what it tried failed. |
+| 1 | It was understood, and what it tried failed; or the database it needs could not be made ready. |
 | 2 | It was written wrong, or a setting is wrong or missing. |
 
 An option that the command does not have, such as `--bogus`, is a 2, and the message names it. So is
@@ -39,10 +39,17 @@ message repeats the value.
 **`src/cli.ts`** takes the flag off the front, through `src/cli/stub-flag.ts`, looks the command up in its list, loads `.env`, reads
 the settings and starts the stand-in when it was asked for. It hands the command a
 `CommandContext`: the settings, with the helper's address already the stand-in's when there is
-one, the environment, for settings that only some commands need, and the name of the scenario being
-played, if any. It closes the stand-in at the
-end. An unknown command, or none, prints the usage. An error that a person must correct is printed
-as its message alone; any other is left to stop the program.
+one, the environment, for settings that only some commands need, the name of the scenario being
+played, if any, and `withDatabase(work)`, which opens the database ([database.md](database.md)),
+does the work with it and closes it, stopping the tool's own Postgres if this run started it. Only a
+command that uses the database calls it, so no other waits for Postgres. It closes the stand-in at
+the end. An unknown command, or none, prints the usage. An error that a person must correct is
+printed as its message alone, with exit code 2. The database's start-up errors are printed as their
+message alone, with exit code 1. Any other error is left to stop the program.
+
+**`test-model`** makes a run key, records the run as started, and prints `Run: <key>`. Each attempt
+of the model request is stored with what was sent, what came back, and when it was sent and
+answered; the run is then marked succeeded or failed.
 
 **A command** is an object with a name, its usage, a summary and a `run` function that answers with
 the exit code (`src/cli/command.ts`). A new command is added to the list in `src/cli.ts`.
@@ -66,7 +73,7 @@ person the path. When the stand-in is answering, `test-endpoint` says so before 
 
 ## Uses
 
-- [Configuration](config.md), [the request log](logger.md), [the requester](requester.md),
+- [Configuration](config.md), [the database](database.md), [the request log](logger.md), [the requester](requester.md),
   [events](events.md), [alerts](alerts.md), [model requests](model.md) and
   [the helper stand-in](helper-stub.md).
 - Node's `readline`, for questions, and `parseArgs`, for options.

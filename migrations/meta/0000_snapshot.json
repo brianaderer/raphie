@@ -1,5 +1,5 @@
 {
-  "id": "379c063d-2104-4d34-96e8-89f05939390b",
+  "id": "4341fb66-c9f8-4d01-bbe4-04679a850ae9",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -85,12 +85,17 @@
           "primaryKey": false,
           "notNull": true
         },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp (3) with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
+          "notNull": true
+        },
+        "answered_at": {
+          "name": "answered_at",
+          "type": "timestamp (3) with time zone",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {},

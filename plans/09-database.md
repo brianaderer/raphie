@@ -116,6 +116,12 @@ with a flag, and `runOf(runKey)`. Each migration is applied in a transaction of 
 one that fails is the one named and rolled back.
 The requester's events (`src/events/events.ts`) are what it listens to *(proposed)*: an
 attempt that is answered or fails becomes a row, so nothing in the requester changes.
+As built it is not fed by the events, which carry only a summary of each attempt and not the
+whole request and response. The model request handler hands its caller each finished call,
+with exactly what was sent and every attempt whole, before it answers or fails; the caller
+stores one row per attempt. The requester changed in one way: each attempt's record now
+carries the marks it went out with and its two times. A call to the helper is not stored yet:
+no pipeline run calls it.
 
 ## Tests
 
@@ -175,6 +181,15 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry, on top of `215fb71`: the program opens
+  the database for a command that uses it, and its start-up errors end the program with exit
+  code 1 and their message; `test-model` records its run under a new key, which it prints, and
+  every attempt with exactly what was sent, the whole response, and `sent_at` and `answered_at`
+  to the millisecond. The first migration was written again with those two columns in place of
+  `created_at`: it had been applied only to throwaway test databases, and a second migration
+  adding `NOT NULL` columns and dropping one would fail on any table with rows. The recorder is
+  fed by the model request handler, not the requester's events (above).
+- 2026-12-23: Millisecond UTC times on stored calls and responses added to the data model.
 - 2026-12-23: Built, in the commit that adds this entry: the tool's own Postgres from
   `embedded-postgres` 19.0.0-beta.20, `DATABASE_URL`, `DATABASE_DIRECTORY` and `DATABASE_PORT`,
   the data model in `src/database/schema.ts` with its first migration

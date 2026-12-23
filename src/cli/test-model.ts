@@ -1,10 +1,18 @@
+import { randomUUID } from "node:crypto";
 import { Alerter } from "../alerts/alerter.ts";
 import { TerminalChannel } from "../alerts/terminal-channel.ts";
 import { readOpenAiBaseUrl, readOpenAiKey, readProviderLimits } from "../config/config.ts";
+import { RunRecorder } from "../database/recorder.ts";
 import { EventName, type RequestEvent } from "../events/events.ts";
 import { createLogger, type Logger } from "../logger/logger.ts";
 import { FirstCandidateChooser } from "../model/chooser.ts";
-import { type CandidateFigures, type ModelAnswer, ModelRequestHandler } from "../model/handler.ts";
+import {
+  type CandidateFigures,
+  type FinishedModelCall,
+  type ModelAnswer,
+  ModelRequestHandler,
+} from "../model/handler.ts";
+import type { ModelRequest } from "../model/provider.ts";
 import { OPENAI_LIMIT_SETTINGS, OpenAiProvider } from "../model/providers/openai.ts";
 import { ModelCallTally } from "../model/tally.ts";
 import { createRequester } from "../requester/requester.ts";
@@ -31,11 +39,9 @@ export const testModel: Command = {
     const handler = handlerFrom(context, logger);
     const request = await modelRequestFrom(commandArguments);
     try {
-      printAnswer(await handler.complete(request, new StatusPrinter().print));
-      return EXIT_OK;
-    } catch (error) {
-      printFailure(error);
-      return EXIT_FAILED;
+      return await context.withDatabase((database) =>
+        completeAndRecord(request, handler, new RunRecorder(database)),
+      );
     } finally {
       // The path of the log first: it is what a person needs if anything after it goes wrong.
       console.log(`Log: ${logger.filePath}`);
@@ -43,6 +49,57 @@ export const testModel: Command = {
     }
   },
 };
+
+/** The name the run's responses are filed under, for the one step this command takes. */
+const STEP = "test-model";
+
+/** One run of the request: recorded as started, each attempt stored, then marked as it ended. */
+async function completeAndRecord(
+  request: ModelRequest,
+  handler: ModelRequestHandler,
+  recorder: RunRecorder,
+): Promise<number> {
+  const runKey = randomUUID();
+  await recorder.startRun(runKey, request);
+  console.log(`Run: ${runKey}`);
+  try {
+    const answer = await handler.complete(request, {
+      onEvent: new StatusPrinter().print,
+      onCallFinished: (call) => storeAttempts(recorder, runKey, call),
+    });
+    await recorder.finishRun(runKey);
+    printAnswer(answer);
+    return EXIT_OK;
+  } catch (error) {
+    await recorder.failRun(runKey, String(error));
+    printFailure(error);
+    return EXIT_FAILED;
+  }
+}
+
+async function storeAttempts(
+  recorder: RunRecorder,
+  runKey: string,
+  call: FinishedModelCall,
+): Promise<void> {
+  const { provider, model, sent } = call;
+  for (const attempt of call.attempts) {
+    await recorder.storeResponse({
+      runKey,
+      step: STEP,
+      service: `${provider} ${model}`,
+      requestKey: attempt.idempotencyKey,
+      attempt: attempt.attempt,
+      request: sent,
+      status: attempt.status,
+      response: attempt.body ?? attempt.error,
+      outcome: attempt.kind,
+      durationMs: attempt.durationMs,
+      sentAt: attempt.sentAt,
+      answeredAt: attempt.answeredAt,
+    });
+  }
+}
 
 /** Puts the handler together from its parts: the one provider, its limits, the tally, the alerts. */
 function handlerFrom(context: CommandContext, logger: Logger): ModelRequestHandler {

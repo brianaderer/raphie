@@ -27,11 +27,16 @@ export {
   type Operation,
   type OutgoingRequest,
   type ReceivedResponse,
+  type RequestMarks,
 } from "./attempt.ts";
 
-/** One attempt as it is kept in a failure and in the log. */
-export interface AttemptRecord extends AttemptOutcome {
+/** One attempt as it is kept in a failure and in the log, with the marks it was sent under. */
+export interface AttemptRecord extends AttemptOutcome, RequestMarks {
   attempt: number;
+  /** When the attempt began, to the millisecond. */
+  sentAt: Date;
+  /** When it ended: answered, or given up on. */
+  answeredAt: Date;
   durationMs: number;
 }
 
@@ -229,14 +234,16 @@ class RequestRun {
 
   private async attempt(signal: AbortSignal): Promise<AttemptOutcome> {
     const attempt = this.attempts.length + 1;
-    const startedAt = Date.now();
+    const sentAt = new Date();
     this.tokensHandedOnThisAttempt = 0;
     this.record("debug", { name: EventName.AttemptStarted, attempt });
     const handOnToken = (text: string) => this.handOn(text);
     const outcome = this.asItEnded(
       await this.operation.attempt({ ...this.marks, signal, handOnToken }),
     );
-    const record = { attempt, durationMs: Date.now() - startedAt, ...outcome };
+    const answeredAt = new Date();
+    const durationMs = answeredAt.getTime() - sentAt.getTime();
+    const record = { ...this.marks, attempt, sentAt, answeredAt, durationMs, ...outcome };
     this.attempts.push(record);
     this.recordAttempt(record);
     if (record.kind !== AttemptOutcomeKind.Answered)

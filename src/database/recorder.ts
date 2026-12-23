@@ -33,6 +33,9 @@ export interface StoredResponse {
   response?: unknown;
   outcome: string;
   durationMs: number;
+  /** When the attempt was sent, and when it was answered or given up on. */
+  sentAt: Date;
+  answeredAt: Date;
 }
 
 export class RunNotFoundError extends Error {
@@ -130,7 +133,7 @@ function rowOf(response: StoredResponse): typeof apiResponses.$inferInsert {
 }
 
 function responseOf(row: typeof apiResponses.$inferSelect): StoredResponse {
-  const { id: _id, createdAt: _createdAt, status, response, ...always } = row;
+  const { id: _id, status, response, ...always } = row;
   return {
     ...always,
     ...(status === null ? {} : { status }),

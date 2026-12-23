@@ -1,4 +1,10 @@
-import { type Command, type CommandContext, EXIT_USAGE_ERROR, UsageError } from "./cli/command.ts";
+import {
+  type Command,
+  type CommandContext,
+  EXIT_FAILED,
+  EXIT_USAGE_ERROR,
+  UsageError,
+} from "./cli/command.ts";
 import { showLog } from "./cli/show-log.ts";
 import {
   checkedScenario,
@@ -15,7 +21,11 @@ import {
   MalformedSecretError,
   MissingSettingError,
   readSettings,
+  type Settings,
 } from "./config/config.ts";
+import type { Database } from "./database/database.ts";
+import { openDatabase } from "./database/open-database.ts";
+import { DatabaseStartUpError } from "./database/start-up-error.ts";
 import { type HelperStub, startHelperStub } from "./helper-stub/helper-stub.ts";
 
 /** Every command the program has. A new command is added here and nowhere else. */
@@ -27,10 +37,16 @@ async function main(programArguments: string[]): Promise<number> {
   try {
     return await runCommand(withoutStubFlag(programArguments, COMMAND_NAMES));
   } catch (error) {
+    if (error instanceof DatabaseStartUpError) return refuseToRunWithoutTheDatabase(error);
     if (!isTheUsersToFix(error)) throw error;
     console.error(error.message);
     return EXIT_USAGE_ERROR;
   }
+}
+
+function refuseToRunWithoutTheDatabase(error: DatabaseStartUpError): number {
+  console.error(error.message);
+  return EXIT_FAILED;
 }
 
 function isTheUsersToFix(error: unknown): error is Error {
@@ -58,11 +74,16 @@ async function runCommand({ stubScenario, commandLine }: ProgramArguments): Prom
 }
 
 function contextWith(
-  settings: CommandContext["settings"],
+  settings: Settings,
   stub: HelperStub | undefined,
   stubScenario: string | undefined,
 ): CommandContext {
-  const context = { settings, environment: process.env };
+  const context = {
+    settings,
+    environment: process.env,
+    withDatabase: <Result>(work: (database: Database) => Promise<Result>) =>
+      withOpenDatabase(settings, work),
+  };
   // The flag wins over HELPER_URL for this run.
   return stub
     ? {
@@ -71,6 +92,18 @@ function contextWith(
         helperStubScenario: stubScenario,
       }
     : context;
+}
+
+async function withOpenDatabase<Result>(
+  settings: Settings,
+  work: (database: Database) => Promise<Result>,
+): Promise<Result> {
+  const opened = await openDatabase(settings.database, settings.log.directory);
+  try {
+    return await work(opened.database);
+  } finally {
+    await opened.close();
+  }
 }
 
 function refuseUnknownCommand(name: string | undefined): number {

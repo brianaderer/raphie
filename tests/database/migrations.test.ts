@@ -39,6 +39,19 @@ describe("the migrations", () => {
     expect(await tableNamesIn(url)).toEqual(["api_responses", "emails", "pipeline_runs"]);
   });
 
+  test("keep the times of a stored call to the millisecond, in UTC", async () => {
+    await applyMigrations(database);
+    const columns = await runQuery(
+      url,
+      `select column_name, data_type, datetime_precision from information_schema.columns
+       where table_name = 'api_responses' and data_type like 'timestamp%' order by column_name`,
+    );
+    expect(columns).toEqual([
+      { column_name: "answered_at", data_type: "timestamp with time zone", datetime_precision: 3 },
+      { column_name: "sent_at", data_type: "timestamp with time zone", datetime_precision: 3 },
+    ]);
+  });
+
   test("applied twice, change nothing the second time", async () => {
     await applyMigrations(database);
     const appliedOnce = await appliedMigrations();

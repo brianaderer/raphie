@@ -97,9 +97,12 @@ This needs the key from step 2, uses the network, and is charged to your OpenAI 
 npm run cli -- test-model "Say hello in one sentence."
 ```
 
-You should see lines starting with `·` as the request is made, the model's answer as it is written,
-and then the provider, the model, the number of attempts, the log's path, and a line of figures
-starting `Tally`. Without a key it prints `OPENAI_API_KEY is not set. Put it in .env (see .env.example).`
+You should see `Run: ` and the run's key, then lines starting with `·` as the request is made, the
+model's answer as it is written, and then the provider, the model, the number of attempts, the log's
+path and a line of figures starting `Tally`. The run, and every attempt with what was sent, what came
+back and when, are stored in the database. The first time, the tool also sets up its own Postgres in
+`data/postgres`, which takes a few seconds more; what Postgres prints goes to `logs/database.log`.
+Without a key it prints `OPENAI_API_KEY is not set. Put it in .env (see .env.example).`
 If it prints `OPENAI_API_KEY is not in a form that can be used`, the key was not copied cleanly: see
 [Settings](#settings).
 

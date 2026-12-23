@@ -229,7 +229,7 @@ describe("one attempt through the openai package", () => {
       limits: readProviderLimits({}, OPENAI_LIMIT_SETTINGS),
     });
     const described = provider.operationFor("m", REQUEST).describe(MARKS);
-    expect(described).toMatchObject({ provider: "openai", model: "m", ...REQUEST });
+    expect(described).toMatchObject({ provider: "openai", model: "m", body: REQUEST });
     expect(JSON.stringify(described)).not.toContain(KEY);
   });
 });
@@ -242,5 +242,21 @@ describe("reading the text out of a response", () => {
     });
     expect(provider.textOf({ output: [{ type: "reasoning" }] })).toBe("");
     expect(provider.textOf(undefined)).toBe("");
+  });
+});
+
+describe("what the OpenAI provider says it sent", () => {
+  test("is the body that reached the service, and the marks it went out with", async () => {
+    const { provider, local } = await providerAnswering(
+      replyWithEvents(eventsOfAnAnswer("m", ["Hi"])),
+    );
+    await attemptWith(provider);
+    const [model] = provider.models;
+    const described = provider.operationFor(model ?? "", REQUEST).describe(MARKS);
+    expect(described.body).toEqual(JSON.parse(local.received[0]?.body ?? "{}"));
+    expect(described.headers).toEqual({
+      "X-Request-Id": local.received[0]?.headers["x-request-id"],
+      "Idempotency-Key": local.received[0]?.headers["idempotency-key"],
+    });
   });
 });

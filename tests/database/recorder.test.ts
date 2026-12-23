@@ -38,7 +38,9 @@ function aResponse(runKey: string, more: Partial<StoredResponse> = {}): StoredRe
     status: 200,
     response: { output: [{ content: [{ type: "output_text", text: "Hello." }] }] },
     outcome: "answered",
-    durationMs: 120,
+    durationMs: 123,
+    sentAt: new Date("2026-12-23T21:00:00.001Z"),
+    answeredAt: new Date("2026-12-23T21:00:00.124Z"),
     ...more,
   };
 }
@@ -140,6 +142,19 @@ describe("a stored response", () => {
     const [stored] = await recorder.responsesOf(runKey);
     expect(stored?.status).toBeUndefined();
     expect(stored?.response).toBeUndefined();
+  });
+
+  test("keeps when it was sent and answered as UTC to the millisecond", async () => {
+    const runKey = await aStartedRun();
+    await recorder.storeResponse(aResponse(runKey));
+    const [row] = await runQuery(
+      url,
+      `select to_char(sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS') as sent,
+              to_char(answered_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS') as answered
+       from api_responses where run_key = $1`,
+      [runKey],
+    );
+    expect(row).toEqual({ sent: "2026-12-23T21:00:00.001", answered: "2026-12-23T21:00:00.124" });
   });
 
   test("for a run that was never started is refused", async () => {

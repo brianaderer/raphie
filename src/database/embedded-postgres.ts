@@ -1,7 +1,10 @@
+import type { ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
+import { DatabaseStartUpError } from "./start-up-error.ts";
 
 /**
  * The tool's own Postgres, run from the binaries the `embedded-postgres` package installs
@@ -26,7 +29,7 @@ export interface RunningDatabase {
 }
 
 /** Postgres could not be started. The message says what it said, where its log is, and what to check. */
-export class DatabaseStartError extends Error {
+export class DatabaseStartError extends DatabaseStartUpError {
   constructor(options: EmbeddedDatabaseOptions, whatPostgresSaid: string) {
     super(
       [
@@ -42,7 +45,7 @@ export class DatabaseStartError extends Error {
 }
 
 /** Postgres started, and was not accepting connections by the end of the wait. It was stopped. */
-export class DatabaseNotReadyError extends Error {
+export class DatabaseNotReadyError extends DatabaseStartUpError {
   constructor(options: EmbeddedDatabaseOptions, waitedMs: number) {
     super(
       [
@@ -65,6 +68,7 @@ const LINES_KEPT_FOR_THE_ERROR = 5;
 // Postgres is usually ready in about a second; a first start on a slow disk can take far longer.
 const READY_WITHIN_MS = 60_000;
 const OUT_OF_TIME = Symbol("out of time");
+const SPAWN_CHECKS = 1_000;
 
 export async function bringUpEmbeddedDatabase(
   options: EmbeddedDatabaseOptions,
@@ -125,6 +129,7 @@ async function createDatabaseIfMissing(port: number): Promise<void> {
 /** The package's server, with its output sent to the log file and kept for an error. */
 class EmbeddedServer {
   private server: EmbeddedPostgres | undefined;
+  private outputRead: Promise<void> = Promise.resolve();
   private readonly lastLines: string[] = [];
 
   constructor(private readonly options: EmbeddedDatabaseOptions) {}
@@ -137,14 +142,18 @@ class EmbeddedServer {
     if (ready === OUT_OF_TIME) await this.stopForBeingLate();
   }
 
+  /** Resolves once the server has exited and the last of what it printed is in the log. */
   async stop(): Promise<void> {
     await this.server?.stop();
+    await this.outputRead;
   }
 
   private async startedServer(): Promise<void | typeof OUT_OF_TIME> {
     const server = await this.created();
     if (!this.isInitialised()) await server.initialise();
-    return withinWait(server.start(), this.readyWithinMs());
+    const ready = withinWait(server.start(), this.readyWithinMs());
+    this.outputRead = whenOutputIsRead(server);
+    return ready;
   }
 
   private async stopForBeingLate(): Promise<never> {
@@ -190,6 +199,25 @@ class EmbeddedServer {
     if (error instanceof Error && error.message !== "") return error.message;
     return this.lastLines.join("\n");
   }
+}
+
+/**
+ * The package keeps its server's process to itself and says it has stopped on the process's
+ * exit, which Node may report before the last of its output has been read. A line read after
+ * that would reach the log after its caller had moved on, so the process is reached here, in
+ * this one place, for the event that comes once its output has closed.
+ */
+async function whenOutputIsRead(server: EmbeddedPostgres): Promise<void> {
+  const held = () => (server as unknown as { process?: ChildProcess }).process;
+  // The package spawns the process once it has found its binaries, a moment after start().
+  for (let checks = 0; held() === undefined && checks < SPAWN_CHECKS; checks += 1) {
+    await new Promise((resolveCheck) => setImmediate(resolveCheck));
+  }
+  // Nothing spawned (the start failed before it could) means there is no output to wait for.
+  const output = [held()?.stdout, held()?.stderr];
+  await Promise.all(
+    output.map((stream) => (stream && !stream.closed ? once(stream, "close") : null)),
+  );
 }
 
 /** The work's result, or OUT_OF_TIME if the wait ran out first. */

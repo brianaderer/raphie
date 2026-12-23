@@ -5,12 +5,13 @@ import { type MigrationMeta, readMigrationFiles } from "drizzle-orm/migrator";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { PgDialect, type PgSession } from "drizzle-orm/pg-core";
 import type { Database } from "./database.ts";
+import { DatabaseStartUpError } from "./start-up-error.ts";
 
 /** The SQL files drizzle-kit writes from src/database/schema.ts, kept with the code. */
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL("../../migrations", import.meta.url));
 
 /** One migration failed. It was rolled back; those before it stay applied, none after it ran. */
-export class MigrationFailedError extends Error {
+export class MigrationFailedError extends DatabaseStartUpError {
   constructor(tag: string, cause: unknown) {
     super(`The database migration ${tag} failed, and nothing after it was applied: ${cause}`, {
       cause,

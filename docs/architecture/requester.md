@@ -25,6 +25,10 @@ log, and `attempt` makes one attempt and answers with its outcome. An attempt mu
 is given a signal that is aborted when time runs out, the request's id and idempotency key, and
 `handOnToken`, for text that arrives before the answer is complete.
 
+Each attempt is kept as an `AttemptRecord`: its outcome, its number, the request's id and
+idempotency key it went out with, `sentAt` and `answeredAt` (when it began and when it was
+answered or given up on, to the millisecond) and `durationMs`, the difference of the two.
+
 A failure is one of three errors. Each carries every attempt, in `attempts`:
 
 | Error | Meaning |

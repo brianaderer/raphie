@@ -6,7 +6,7 @@ import {
   type RequestEvent,
   type RequestEventListener,
 } from "../events/events.ts";
-import type { AttemptRecord, Requester } from "../requester/requester.ts";
+import type { AttemptRecord, Operation, Requester } from "../requester/requester.ts";
 import type { ModelCandidate, ModelChooser } from "./chooser.ts";
 import type { ModelProvider, ModelRequest } from "./provider.ts";
 import type { ModelCallTally, ModelFigures } from "./tally.ts";
@@ -37,6 +37,26 @@ export interface ModelRequestHandlerParts {
   requester: Requester;
 }
 
+/** One model request once it has ended, answered or not, with every attempt it made. */
+export interface FinishedModelCall {
+  provider: string;
+  model: string;
+  request: ModelRequest;
+  /** Exactly what the provider sent, as it describes it; the same on every attempt. */
+  sent: Record<string, unknown>;
+  attempts: AttemptRecord[];
+}
+
+/** What the caller of a completion is told while it runs and once it has ended. */
+export interface CompletionListeners {
+  onEvent?: RequestEventListener;
+  /**
+   * Told once the request has ended, before the completion answers or fails, so that a record
+   * kept of it is complete. A failure here fails the completion.
+   */
+  onCallFinished?: (call: FinishedModelCall) => Promise<void>;
+}
+
 /** The model answered, and its answer held no text. */
 export class ModelAnswerEmptyError extends Error {
   constructor(candidate: ModelCandidate) {
@@ -50,24 +70,23 @@ const ALERT_SOURCE = "model";
 export class ModelRequestHandler {
   constructor(private readonly parts: ModelRequestHandlerParts) {}
 
-  async complete(request: ModelRequest, onEvent?: RequestEventListener): Promise<ModelAnswer> {
+  async complete(request: ModelRequest, listeners: CompletionListeners = {}): Promise<ModelAnswer> {
     const chosen = this.parts.chooser.choose(this.candidates(), this.parts.tally);
     const { provider, model } = chosen;
-    const { requestId, answer, attempts } = await this.parts.requester.run(
-      provider.operationFor(model, request),
-      {
-        limits: provider.limits.requestPolicy,
-        onEvent: (event) => {
-          // The caller first, so nothing in our own bookkeeping costs it an event; and the
-          // bookkeeping whatever the caller does, so a listener that throws costs no record.
-          try {
-            onEvent?.(event);
-          } finally {
-            this.keep(event, chosen);
-          }
-        },
+    const operation = provider.operationFor(model, request);
+    const finished = async (attempts: AttemptRecord[]) => {
+      const [first] = attempts;
+      if (first === undefined) return;
+      const sent = operation.describe(first);
+      await listeners.onCallFinished?.({ provider: provider.name, model, request, sent, attempts });
+    };
+    const { requestId, answer, attempts } = await this.run(chosen, operation, listeners).catch(
+      async (failure: unknown) => {
+        await finished(attemptsOf(failure));
+        throw failure;
       },
     );
+    await finished(attempts);
     const text = provider.textOf(answer.body);
     if (text === "") throw new ModelAnswerEmptyError(chosen);
     return { text, provider: provider.name, model, requestId, attempts };
@@ -80,6 +99,21 @@ export class ModelRequestHandler {
       model,
       ...this.parts.tally.figuresFor(provider.name, model),
     }));
+  }
+
+  private run(chosen: ModelCandidate, operation: Operation, listeners: CompletionListeners) {
+    return this.parts.requester.run(operation, {
+      limits: chosen.provider.limits.requestPolicy,
+      onEvent: (event) => {
+        // The caller first, so nothing in our own bookkeeping costs it an event; and the
+        // bookkeeping whatever the caller does, so a listener that throws costs no record.
+        try {
+          listeners.onEvent?.(event);
+        } finally {
+          this.keep(event, chosen);
+        }
+      },
+    });
   }
 
   private candidates(): ModelCandidate[] {
@@ -109,6 +143,12 @@ export class ModelRequestHandler {
       outcome: event.outcome,
     });
   }
+}
+
+/** The attempts a failed request carries; none when it failed before its first attempt. */
+function attemptsOf(failure: unknown): AttemptRecord[] {
+  const attempts = (failure as { attempts?: unknown } | undefined)?.attempts;
+  return Array.isArray(attempts) ? attempts : [];
 }
 
 function nameOf(candidate: ModelCandidate): string {

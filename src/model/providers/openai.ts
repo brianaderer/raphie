@@ -8,6 +8,7 @@ import {
   describeError,
   kindOfFailedStatus,
   type Operation,
+  type RequestMarks,
 } from "../../requester/requester.ts";
 import type { ModelProvider, ModelRequest } from "../provider.ts";
 
@@ -64,7 +65,13 @@ export class OpenAiProvider implements ModelProvider {
 
   operationFor(model: string, request: ModelRequest): Operation {
     return {
-      describe: () => ({ provider: PROVIDER_NAME, model, ...request }),
+      // Exactly what goes out, but for the key and the headers the package adds of its own.
+      describe: (marks) => ({
+        provider: PROVIDER_NAME,
+        model,
+        body: bodyFor(model, request),
+        headers: headersFor(marks),
+      }),
       attempt: (context) => this.attempt(model, request, context),
     };
   }
@@ -90,14 +97,10 @@ export class OpenAiProvider implements ModelProvider {
     request: ModelRequest,
     context: AttemptContext,
   ): Promise<AttemptOutcome> {
-    const stream = await this.client.responses.create(
-      { model, ...request, stream: true },
-      {
-        signal: context.signal,
-        // The package sends no idempotency key of its own for this client, so the marks go as headers.
-        headers: { "X-Request-Id": context.requestId, "Idempotency-Key": context.idempotencyKey },
-      },
-    );
+    const stream = await this.client.responses.create(bodyFor(model, request), {
+      signal: context.signal,
+      headers: headersFor(context),
+    });
     for await (const event of stream) {
       if (event.type === TEXT_DELTA_EVENT) context.handOnToken(event.delta);
       const outcome = outcomeOfFinalEvent(event);
@@ -108,6 +111,15 @@ export class OpenAiProvider implements ModelProvider {
       error: "The stream ended before the response completed.",
     };
   }
+}
+
+function bodyFor(model: string, request: ModelRequest) {
+  return { model, ...request, stream: true } as const;
+}
+
+// The package sends no idempotency key of its own for this client, so the marks go as headers.
+function headersFor(marks: RequestMarks): Record<string, string> {
+  return { "X-Request-Id": marks.requestId, "Idempotency-Key": marks.idempotencyKey };
 }
 
 /** The outcome a stream's last event carries; undefined for every event before it. */

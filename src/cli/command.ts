@@ -1,5 +1,6 @@
 import { type ParseArgsConfig, parseArgs } from "node:util";
 import type { Environment, Settings } from "../config/config.ts";
+import type { Database } from "../database/database.ts";
 
 /** The command was written wrong: unknown command, missing argument, body that is not JSON. */
 export const EXIT_USAGE_ERROR = 2;
@@ -17,6 +18,11 @@ export interface CommandContext {
   environment: Environment;
   /** The scenario the helper's stand-in is playing, when the stand-in is answering for the helper. */
   helperStubScenario?: string;
+  /**
+   * Opens the database (bringing it up and up to date first), does the work with it, and lets
+   * it go. Only a command that uses the database calls it, so no other command waits for it.
+   */
+  withDatabase<Result>(work: (database: Database) => Promise<Result>): Promise<Result>;
 }
 
 export interface Command {

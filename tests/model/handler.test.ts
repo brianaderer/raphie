@@ -6,7 +6,11 @@ import { LogLevel, type ProviderLimits } from "../../src/config/config.ts";
 import { AttemptOutcomeKind, EventName, type RequestEvent } from "../../src/events/events.ts";
 import { createLogger, type Logger } from "../../src/logger/logger.ts";
 import { FirstCandidateChooser, NoModelAvailableError } from "../../src/model/chooser.ts";
-import { ModelAnswerEmptyError, ModelRequestHandler } from "../../src/model/handler.ts";
+import {
+  type FinishedModelCall,
+  ModelAnswerEmptyError,
+  ModelRequestHandler,
+} from "../../src/model/handler.ts";
 import { OpenAiProvider } from "../../src/model/providers/openai.ts";
 import { ModelCallTally } from "../../src/model/tally.ts";
 import { createRequester, RequestBudgetSpentError } from "../../src/requester/requester.ts";
@@ -188,8 +192,10 @@ describe("a listener that throws", () => {
   test("costs neither the alert nor the tally", async () => {
     const { handler, provider } = await handlerAnswering(UNAVAILABLE, HELLO);
     const [model = ""] = provider.models;
-    await handler.complete(REQUEST, () => {
-      throw new Error("the screen is gone");
+    await handler.complete(REQUEST, {
+      onEvent: () => {
+        throw new Error("the screen is gone");
+      },
     });
     expect(alerts.delivered).toMatchObject([{ kind: AlertKind.Failed }]);
     expect(tally.figuresFor("openai", model).calls).toBe(2);
@@ -204,7 +210,7 @@ describe("when the tally cannot be written", () => {
     const { handler } = await handlerAnswering(UNAVAILABLE, HELLO);
     const events: RequestEvent[] = [];
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const answer = await handler.complete(REQUEST, (event) => events.push(event));
+    const answer = await handler.complete(REQUEST, { onEvent: (event) => events.push(event) });
     vi.restoreAllMocks();
     return { answer, events };
   }
@@ -247,7 +253,7 @@ describe("the events of a completion", () => {
   test("reach the caller in order: the failed attempt, the retry, then the tokens", async () => {
     const { handler } = await handlerAnswering(UNAVAILABLE, HELLO);
     const events: RequestEvent[] = [];
-    await handler.complete(REQUEST, (event) => events.push(event));
+    await handler.complete(REQUEST, { onEvent: (event) => events.push(event) });
     expect(events.map((event) => event.name)).toEqual([
       EventName.RequestStarted,
       EventName.AttemptStarted,
@@ -282,5 +288,62 @@ describe("an answer the service ends incomplete", () => {
     const { handler } = await handlerAnswering(CUT_SHORT);
     await failureOf(handler.complete(REQUEST));
     expect(alerts.delivered[0]?.detail).toContain("max_output_tokens");
+  });
+});
+
+describe("a finished model call", () => {
+  function remembering() {
+    const finished: FinishedModelCall[] = [];
+    const onCallFinished = async (call: FinishedModelCall) => {
+      finished.push(call);
+    };
+    return { finished, onCallFinished };
+  }
+
+  test("is handed to the caller once, with the provider, model, request and every attempt", async () => {
+    const { handler, provider } = await handlerAnswering(UNAVAILABLE, HELLO);
+    const { finished, onCallFinished } = remembering();
+    await handler.complete(REQUEST, { onCallFinished });
+    expect(finished).toHaveLength(1);
+    expect(finished[0]).toMatchObject({
+      provider: "openai",
+      model: provider.models[0],
+      request: REQUEST,
+    });
+    expect(finished[0]?.attempts.map((attempt) => attempt.status)).toEqual([503, 200]);
+  });
+
+  test("is handed over with exactly what was sent: the body that reached the service", async () => {
+    const { handler, local } = await handlerAnswering(HELLO);
+    const { finished, onCallFinished } = remembering();
+    await handler.complete(REQUEST, { onCallFinished });
+    expect(finished[0]?.sent.body).toEqual(JSON.parse(local.received[0]?.body ?? "{}"));
+    expect(finished[0]?.sent.headers).toMatchObject({
+      "Idempotency-Key": local.received[0]?.headers["idempotency-key"],
+    });
+  });
+
+  test("is handed over with every attempt when the request fails", async () => {
+    const { handler } = await handlerAnswering(UNAVAILABLE);
+    const { finished, onCallFinished } = remembering();
+    const failure = await failureOf(handler.complete(REQUEST, { onCallFinished }));
+    expect(failure).toBeInstanceOf(RequestBudgetSpentError);
+    expect(finished[0]?.attempts.map((attempt) => attempt.status)).toEqual([503, 503, 503]);
+  });
+
+  test("is handed over with its attempt when the answer holds no text", async () => {
+    const { handler } = await handlerAnswering(replyWithEvents(eventsOfAnAnswer("m", [])));
+    const { finished, onCallFinished } = remembering();
+    await failureOf(handler.complete(REQUEST, { onCallFinished }));
+    expect(finished[0]?.attempts).toHaveLength(1);
+  });
+
+  test("that cannot be kept fails the completion with the reason", async () => {
+    const { handler } = await handlerAnswering(HELLO);
+    const cannotKeep = new Error("the database is unreachable");
+    const onCallFinished = async () => {
+      throw cannotKeep;
+    };
+    expect(await failureOf(handler.complete(REQUEST, { onCallFinished }))).toBe(cannotKeep);
   });
 });

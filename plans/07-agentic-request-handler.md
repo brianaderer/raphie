@@ -260,6 +260,12 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry: `complete(request, listeners)` takes the
+  event listener and a second one, told of the finished call (exactly what was sent, every
+  attempt) before the completion answers or fails, so the database can store it whole
+  (`plans/09-database.md`). The provider describes what it sends exactly: the body the package
+  sends and the two marks as headers. Each attempt's record carries its marks and the times it
+  was sent and answered, to the millisecond.
 - 2026-12-23: OPEN-12 resolved; nothing changes in the code.
 - 2026-12-23: Built (`e41042d`): an answer the service ends incomplete fails with the service's reason in
   the message and in the alert (OPEN-20 resolved). A caller's listener that throws no longer costs the

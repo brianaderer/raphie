@@ -11,7 +11,8 @@ a model, has the requester make the request, and keeps figures on how each model
 
 | Name | File | What it does |
 |---|---|---|
-| `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, onEvent?)` answers with the text, the provider, the model, the request's id and the attempts. `figures()` gives the tally's figures for every model that could be chosen. |
+| `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, listeners?)` answers with the text, the provider, the model, the request's id and the attempts. `listeners.onEvent` is told of each event; `listeners.onCallFinished` is handed the `FinishedModelCall` once the request has ended, answered or not, before `complete` answers or fails. `figures()` gives the tally's figures for every model that could be chosen. |
+| `FinishedModelCall` | `src/model/handler.ts` | The provider, the model, the request, exactly what was sent (`sent`, as the provider describes it) and every attempt. |
 | `ModelRequest`, `ModelProvider` | `src/model/provider.ts` | What is asked (`instructions` and `input`), and what a provider must supply: its name, models, limits, the operation for one call, and how to read the text out of an answer. |
 | `OpenAiProvider`, `OPENAI_LIMIT_SETTINGS` | `src/model/providers/openai.ts` | The one provider, and the variables that set its limits. |
 | `ModelChooser`, `FirstCandidateChooser` | `src/model/chooser.ts` | How a model is chosen. The installed chooser takes the first candidate. |
@@ -30,11 +31,18 @@ nothing that goes wrong in the tool's own records can cost the caller an event. 
 the caller's listener throws. An alert can be raised by an attempt that is then retried; its detail
 gives the attempt's outcome, and its status and error text when it has them.
 
+**A finished call.** When the request ends, whether it was answered, failed, or answered with no
+text, `onCallFinished` is awaited with every attempt, so a caller that keeps a record of the call
+has it whole before it is told the outcome. If keeping that record fails, the completion fails
+with that error. A request that failed before its first attempt has nothing to hand over.
+
 **The limits.** The OpenAI provider states none of the requester's four limits. Each one whose
 variable is set is passed with the request; the others are the requester's own.
 
 **The OpenAI provider** calls the Responses API through the `openai` package, asking for a stream.
-The package's own retries are off, so each attempt the requester counts is one call. Each piece of
+The package's own retries are off, so each attempt the requester counts is one call. It
+describes what it sends exactly: the body the package sends, and the request's two marks as
+headers; only the key and the headers the package adds of its own are left out. Each piece of
 text is handed on as it arrives. The attempt succeeds when the API says the response is complete,
 and its outcome holds the whole response. The model is `gpt-5.5`.
 
@@ -69,7 +77,8 @@ be written says so once on standard error and does not stop the request.
 
 ## Used by
 
-- [The command line](cli.md): `test-model` puts the handler together and calls it.
+- [The command line](cli.md): `test-model` puts the handler together, calls it, and stores each
+  finished call in [the database](database.md).
 
 ## Configuration and data
 

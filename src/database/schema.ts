@@ -20,6 +20,8 @@ export const runStatus = pgEnum("run_status", ["started", "succeeded", "failed"]
 export const emailTone = pgEnum("email_tone", ["direct", "warm"]);
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+/** A moment, kept to the millisecond, as JavaScript's own clock gives it. */
+const momentInUtc = (name: string) => timestamp(name, { withTimezone: true, precision: 3 });
 
 /** One row per run of the model pipeline, keyed by the run's idempotency key. */
 export const pipelineRuns = pgTable("pipeline_runs", {
@@ -48,7 +50,9 @@ export const apiResponses = pgTable(
     response: jsonb("response"),
     outcome: text("outcome").notNull(),
     durationMs: integer("duration_ms").notNull(),
-    createdAt: createdAt(),
+    /** When the attempt was sent, and when it was answered or given up on: UTC, to the millisecond. */
+    sentAt: momentInUtc("sent_at").notNull(),
+    answeredAt: momentInUtc("answered_at").notNull(),
   },
   (table) => [unique("api_responses_request_key_attempt").on(table.requestKey, table.attempt)],
 );

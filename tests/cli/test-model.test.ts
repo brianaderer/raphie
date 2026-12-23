@@ -1,6 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { createTestDatabase, runQuery } from "../support/database.ts";
+import { freePort } from "../support/free-port.ts";
 import { LocalServer, replyAfter, replyWith, replyWithEvents } from "../support/local-server.ts";
 import { eventsOfAnAnswer } from "../support/openai-stream.ts";
 import { type CliResult, runCli } from "../support/run-cli.ts";
@@ -9,9 +11,16 @@ import { createScratchFolder, removeScratchFolder } from "../support/scratch-fol
 const KEY = "test-key-that-must-not-be-shown";
 const HELLO = replyWithEvents(eventsOfAnAnswer("m", ["Hello", " Jane."]));
 const UNAVAILABLE = replyWith(503, { error: { message: "overloaded" } });
+// A message for a person, not a program error: no line of a stack trace.
+const A_STACK_TRACE = /^\s+at /m;
 
 let logFolder: string;
 let server: LocalServer | undefined;
+let databaseUrl: string;
+
+beforeAll(async () => {
+  databaseUrl = await createTestDatabase();
+});
 
 beforeEach(() => {
   logFolder = createScratchFolder("test-model");
@@ -33,6 +42,7 @@ async function testModel(
     OPENAI_API_KEY: KEY,
     OPENAI_BASE_URL: server.url,
     OPENAI_FIRST_BACKOFF_MS: "5",
+    DATABASE_URL: databaseUrl,
     ...more,
   };
   return runCli(["test-model", "Say hello to Jane."], { environment });
@@ -40,6 +50,12 @@ async function testModel(
 
 function everythingPrinted(result: CliResult): string {
   return result.stdout + result.stderr;
+}
+
+function runKeyPrinted(result: CliResult): string {
+  const runKey = /^Run: (\S+)$/m.exec(result.stdout)?.[1];
+  if (runKey === undefined) throw new Error(`no run key in:\n${everythingPrinted(result)}`);
+  return runKey;
 }
 
 describe("test-model", () => {
@@ -130,6 +146,84 @@ describe("test-model, when a service repeats the key back", () => {
     const result = await testModel([HELLO], { OPENAI_API_KEY: "first-half-of-key\nsecond-half" });
     expect(result.exitCode).toBe(2);
     expect(everythingPrinted(result)).not.toContain("second-half");
+  });
+});
+
+describe("test-model's record in the database", () => {
+  test("prints the run's key", async () => {
+    const result = await testModel([HELLO]);
+    expect(runKeyPrinted(result)).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  test("records the run as succeeded, with what it was asked", async () => {
+    const runKey = runKeyPrinted(await testModel([HELLO]));
+    const [run] = await runQuery(databaseUrl, "select * from pipeline_runs where run_key = $1", [
+      runKey,
+    ]);
+    expect(run).toMatchObject({ status: "succeeded", input: { input: "Say hello to Jane." } });
+  });
+
+  test("records every attempt under the run, with the key the request went out with", async () => {
+    const runKey = runKeyPrinted(await testModel([UNAVAILABLE, HELLO]));
+    const rows = await runQuery(
+      databaseUrl,
+      "select attempt, status, request_key, service from api_responses where run_key = $1 order by attempt",
+      [runKey],
+    );
+    const sentWith = server?.received.map((request) => request.headers["idempotency-key"]);
+    expect(rows.map((row) => row.status)).toEqual([503, 200]);
+    expect(rows.map((row) => row.request_key)).toEqual(sentWith);
+    expect(rows[0]?.service).toMatch(/^openai /);
+  });
+
+  test("records each attempt exactly as it was sent, and when it was sent and answered", async () => {
+    const runKey = runKeyPrinted(await testModel([HELLO]));
+    const [row] = await runQuery(
+      databaseUrl,
+      "select request, sent_at, answered_at, duration_ms from api_responses where run_key = $1",
+      [runKey],
+    );
+    const request = row?.request as { body: unknown };
+    expect(request.body).toEqual(JSON.parse(server?.received[0]?.body ?? "{}"));
+    const sentAt = row?.sent_at as Date;
+    const answeredAt = row?.answered_at as Date;
+    expect(answeredAt.getTime() - sentAt.getTime()).toBe(row?.duration_ms);
+  });
+
+  test("records a run whose request failed as failed, with the reason", async () => {
+    const runKey = runKeyPrinted(await testModel([UNAVAILABLE]));
+    const [run] = await runQuery(databaseUrl, "select * from pipeline_runs where run_key = $1", [
+      runKey,
+    ]);
+    expect(run).toMatchObject({ status: "failed" });
+    expect(String(run?.failure)).toContain("No usable answer");
+  });
+
+  test("with a database nothing answers at, says so, exits 1 and asks the model nothing", async () => {
+    const result = await testModel([HELLO], {
+      DATABASE_URL: "postgres://someone:a-password@127.0.0.1:9/raphie",
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("could not be reached");
+    expect(result.stderr).not.toContain("a-password");
+    expect(result.stderr).not.toMatch(A_STACK_TRACE);
+    expect(server?.received).toHaveLength(0);
+  });
+
+  test("when its own Postgres cannot be started, says what to check, exits 1 and asks the model nothing", {
+    timeout: 60_000,
+  }, async () => {
+    const aFile = join(logFolder, "a-file");
+    writeFileSync(aFile, "not a folder");
+    const result = await testModel([HELLO], {
+      DATABASE_URL: "",
+      DATABASE_DIRECTORY: join(aFile, "postgres"),
+      DATABASE_PORT: String(await freePort()),
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("The database could not be started");
+    expect(result.stderr).toContain("DATABASE_DIRECTORY");
+    expect(result.stderr).not.toMatch(A_STACK_TRACE);
     expect(server?.received).toHaveLength(0);
   });
 });

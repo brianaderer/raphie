@@ -242,6 +242,34 @@ describe("what marks the attempts of one request", () => {
     expect(keys[0]).toBe(keys[1]);
     expect(keys[2]).not.toBe(keys[0]);
   });
+
+  test("each attempt's record carries the request id and the idempotency key it was sent with", async () => {
+    const local = await servers.answering(UNAVAILABLE, OK);
+    const response = await send(local.url);
+    const sent = local.received.map((request) => ({
+      requestId: request.headers["x-request-id"],
+      idempotencyKey: request.headers["idempotency-key"],
+    }));
+    const recorded = response.attempts.map(({ requestId, idempotencyKey }) => ({
+      requestId,
+      idempotencyKey,
+    }));
+    expect(recorded).toEqual(sent);
+  });
+
+  test("each attempt's record carries when it was sent and answered, to the millisecond", async () => {
+    const local = await servers.answering(UNAVAILABLE, replyAfter(30, OK));
+    const before = Date.now();
+    const response = await send(local.url);
+    const after = Date.now();
+    for (const attempt of response.attempts) {
+      expect(attempt.sentAt.getTime()).toBeGreaterThanOrEqual(before);
+      expect(attempt.answeredAt.getTime()).toBeLessThanOrEqual(after);
+      expect(attempt.answeredAt.getTime() - attempt.sentAt.getTime()).toBe(attempt.durationMs);
+    }
+    const [first, second] = response.attempts;
+    expect(second?.sentAt.getTime()).toBeGreaterThanOrEqual(first?.answeredAt.getTime() ?? 0);
+  });
 });
 
 describe("the record of a request", () => {

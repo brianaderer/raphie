@@ -12,7 +12,8 @@ CREATE TABLE "api_responses" (
 	"response" jsonb,
 	"outcome" text NOT NULL,
 	"duration_ms" integer NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"sent_at" timestamp (3) with time zone NOT NULL,
+	"answered_at" timestamp (3) with time zone NOT NULL,
 	CONSTRAINT "api_responses_request_key_attempt" UNIQUE("request_key","attempt")
 );
 --> statement-breakpoint

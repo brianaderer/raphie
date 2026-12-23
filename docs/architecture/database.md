@@ -53,8 +53,10 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
   marks it started again, for a resume, and keeps its first input.
 - `api_responses`: one row per attempt on an outside service: the run, the step, the service,
   the request's idempotency key, the attempt's number, the request and the response whole,
-  the status, the outcome and the duration. Unique on (request key, attempt), so storing the
-  same attempt twice leaves one row. A response for a run never started is refused.
+  the status, the outcome, the duration, and `sent_at` and `answered_at`: UTC to the
+  millisecond, taken when the attempt was sent and when it was answered or given up on, not when
+  the row was written. Unique on (request key, attempt), so storing the same attempt twice leaves
+  one row. A response for a run never started is refused.
 - `emails`: one row per email the tool writes. The table exists; nothing writes to it yet.
 
 Secrets never reach a row: requests and responses pass through the same hiding the request log
@@ -62,6 +64,9 @@ uses (`src/logger/secrets.ts`), so a key is stored as its length.
 
 **Closing.** `pg`'s pool says it has ended before its connections have closed. `close()` waits
 for each one, because a server stopped straight after would cut off a connection still closing.
+In the same way, the package says its server has stopped when the process exits, which Node can
+report before the last of the server's output has been read; stopping also waits for the output
+to close, so no line reaches the log after the caller has moved on.
 
 ## Uses
 
@@ -73,6 +78,8 @@ for each one, because a server stopped straight after would cut off a connection
 
 ## Used by
 
+- [The command line](cli.md): `src/cli.ts` opens the database for a command that asks for it;
+  `src/cli/test-model.ts` records its run and every attempt with `RunRecorder`.
 - `tests/support/database-cluster.ts`: the tests' one Postgres, started before the tests run.
 
 ## Configuration and data

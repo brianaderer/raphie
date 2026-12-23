@@ -327,18 +327,22 @@ joined to prompts and the comparison would show which wording earns replies.
 
 ### Infrastructure
 
-What is here runs on one developer's machine. The database is started by the tool itself and is
-recorded as a stand-in. In a first real deployment I would:
+What is here is a modular monolith: one program, with clear boundaries between its modules,
+running on one developer's machine. The database is started by the tool itself and is recorded
+as a stand-in. In a first real deployment I would:
 
-- package each module that can run on its own (the email writer, the checks, the helper client)
-  as a container image, and run them as pods in a Kubernetes cluster;
-- deploy those images with Argo CD, so the cluster's state is whatever the repository says it is;
+- package the program as one container image and run it as pods in a Kubernetes cluster, with
+  more copies of the same image when volume calls for it;
+- deploy that image with Argo CD, so the cluster's state is whatever the repository says it is;
 - replace the built-in database with a managed Postgres;
 - keep secrets in AWS Secrets Manager or GitHub's secret store, delivered at deploy time, and
   never in a file on a host.
 
-That is a small first step into cloud infrastructure, and it is the same shape a high-volume,
-distributed deployment needs, so growing into one would not mean starting again.
+That is a small first step into cloud infrastructure. It is not a microservices deployment, and
+does not need to be one. Because the modules already talk to each other through narrow
+interfaces, any one of them (the email writer, the checks, the helper client) could later be
+split out as a service of its own, if its load or its release schedule came to differ from the
+rest. A high-volume, distributed deployment would grow from this without starting again.
 
 ### Red team
 

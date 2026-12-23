@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Checkpointer } from "../agent/checkpointer.ts";
 import {
+  EMAIL_CONDITIONS,
   type EmailParts,
   type EmailSettings,
   emailHistory,
@@ -12,7 +13,6 @@ import { companyInfoSegment } from "../agent/prompt/company-info.ts";
 import { toneSegment } from "../agent/prompt/tone.ts";
 import type { RunRecorder, StoredResponse } from "../database/recorder.ts";
 import { AttemptOutcomeKind } from "../events/events.ts";
-import { BRIEF_CONDITIONS } from "../guards/conditions/brief-conditions.ts";
 import type { GuardsReport } from "../guards/guards.ts";
 import type { GoToMarketHelper } from "../helper/helper-client.ts";
 import type { ModelRequestHandler } from "../model/handler.ts";
@@ -79,8 +79,8 @@ interface RunOfTheGraph {
 /** The email graph once, under a new run key, and what its record and its guards kept. */
 async function runTheGraph(smokeCase: SmokeCase, parts: PassParts): Promise<RunOfTheGraph> {
   const runKey = randomUUID();
-  const guards = new RecordingGuards(BRIEF_CONDITIONS);
-  const emailParts: EmailParts = { ...parts, guards };
+  const guards = new RecordingGuards(EMAIL_CONDITIONS);
+  const emailParts: EmailParts = { ...parts, guards, embedder: parts.handler };
   const written = await writtenOrWhyNot(runKey, smokeCase, emailParts);
   return {
     runKey,

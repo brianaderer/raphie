@@ -41,7 +41,8 @@ import { SENDER } from "./salutation.ts";
 export { EmailStep };
 
 /** The brief's six, and the condition that the body carries no greeting or sign-off of its own. */
-const EMAIL_CONDITIONS = [...BRIEF_CONDITIONS, noSalutationInBody(SENDER)];
+/** What every draft is checked against: the brief's six rules, and that the body carries no salutation. */
+export const EMAIL_CONDITIONS = [...BRIEF_CONDITIONS, noSalutationInBody(SENDER)];
 
 /** Everything a caller is told while the graph runs, in order. */
 export type EmailRunEvent = RequestEvent | GuardsEvent | HintsEvent | DraftEvent;

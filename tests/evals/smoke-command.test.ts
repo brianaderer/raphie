@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { EMAIL_CONDITIONS } from "../../src/agent/email-graph.ts";
 import { readCases } from "../../src/evals/cases.ts";
 import { paragraphsOf } from "../../src/evals/paragraphs.ts";
 import type { SuiteReport } from "../../src/evals/suite-report.ts";
@@ -198,13 +199,20 @@ describe("five passes on each of the brief's two examples, and nothing else", ()
   test("embeds the reference texts once, then each new body, its paragraphs and company text in one request", () => {
     // The stand-in writes the same body every pass, and a text already embedded is not sent
     // again: one request for the references, then one for each case's first pass.
-    expect(run.embeddingInputs).toHaveLength(3);
-    expect(run.embeddingInputs[1]).toEqual([
+    const suiteRequests = run.embeddingInputs.filter(
+      (inputs) => !isTheGraphsAlignmentRequest(inputs),
+    );
+    expect(suiteRequests).toHaveLength(3);
+    expect(suiteRequests[1]).toEqual([
       PASSING_BODY,
       ...paragraphsOf(PASSING_BODY),
       expect.stringContaining("Riverline Sportsbook"),
     ]);
-    expect(run.embeddingInputs[2]).toEqual([expect.stringContaining("ApexPay Gaming")]);
+    expect(suiteRequests[2]).toEqual([expect.stringContaining("ApexPay Gaming")]);
+  });
+
+  test("leaves the email graph its own alignment request on every pass, as a real run makes it", () => {
+    expect(run.embeddingInputs.filter(isTheGraphsAlignmentRequest)).toHaveLength(10);
   });
 
   test("keeps for each pass its email, drafts, guard verdicts, paragraph count, checks, scores, helper, key and time", () => {
@@ -218,7 +226,7 @@ describe("five passes on each of the brief's two examples, and nothing else", ()
     });
     expect(pass?.email).toContain(PASSING_BODY);
     expect(pass?.drafts).toHaveLength(1);
-    expect(pass?.drafts[0]?.verdicts).toHaveLength(6);
+    expect(pass?.drafts[0]?.verdicts).toHaveLength(EMAIL_CONDITIONS.length);
     expect(pass?.checks.every((check) => check.passed)).toBe(true);
     expect(Object.keys(pass?.scores ?? {})).toEqual(
       expect.arrayContaining([
@@ -394,3 +402,8 @@ describe("comparing two suite runs", () => {
     expect(result.stderr).toContain(join(scratch, "results.json"));
   });
 });
+
+/** The graph asks for the body, the two tone texts and the company's details: four texts, no paragraphs. */
+function isTheGraphsAlignmentRequest(inputs: string[]): boolean {
+  return inputs.length === 4 && inputs[0] === PASSING_BODY;
+}

@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { CheckpointNotFoundError, THE_INPUT } from "../../src/agent/checkpointed-run.ts";
 import { type Checkpointer, checkpointerFor } from "../../src/agent/checkpointer.ts";
 import {
+  HELLO_STEP,
   type HelloParts,
   helloHistory,
   rebuiltHelloCall,
@@ -79,10 +80,10 @@ describe("from any checkpoint of a run", () => {
     expect(steps).toEqual([THE_INPUT, START, "hello"]);
   });
 
-  test("the prompt is rebuilt as it was given", async () => {
+  test("the prompt is rebuilt as it was given, under the step's kind of request", async () => {
     for (const { id } of await checkpointIds()) {
       const rebuilt = await rebuiltHelloCall({ runKey, checkpointId: id }, parts);
-      expect(rebuilt.request).toEqual(REQUEST);
+      expect(rebuilt.request).toEqual({ kind: HELLO_STEP, ...REQUEST });
     }
   });
 

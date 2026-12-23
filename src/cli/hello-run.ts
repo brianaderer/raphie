@@ -2,7 +2,12 @@ import { checkpointerFor } from "../agent/checkpointer.ts";
 import type { HelloAnswer, HelloParts } from "../agent/hello.ts";
 import { Alerter } from "../alerts/alerter.ts";
 import { TerminalChannel } from "../alerts/terminal-channel.ts";
-import { readOpenAiBaseUrl, readOpenAiKey, readProviderLimits } from "../config/config.ts";
+import {
+  readOpenAiBaseUrl,
+  readOpenAiKey,
+  readOpenAiPromptCaching,
+  readProviderLimits,
+} from "../config/config.ts";
 import { RunRecorder } from "../database/recorder.ts";
 import { EventName, type RequestEvent } from "../events/events.ts";
 import { createLogger, type Logger } from "../logger/logger.ts";
@@ -80,6 +85,7 @@ function handlerFrom(context: CommandContext, logger: Logger): ModelRequestHandl
     apiKey: readOpenAiKey(environment),
     limits: readProviderLimits(environment, OPENAI_LIMIT_SETTINGS),
     baseUrl: readOpenAiBaseUrl(environment),
+    promptCaching: readOpenAiPromptCaching(environment),
   });
   return new ModelRequestHandler({
     providers: [provider],

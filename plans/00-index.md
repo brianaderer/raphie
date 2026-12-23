@@ -7,7 +7,7 @@ start from [the template](TEMPLATE.md).
 | Plate | What it shows |
 |---|---|
 | [01 — Requester (DRAFT)](01-requester.md) | Making an HTTP request to a service that can be slow or fail: a time limit per attempt, retries with backoff, a failure budget, and what makes a repeat safe |
-| [02 — Command line (DRAFT)](02-command-line.md) | The program a person runs; for now three commands: one calls an endpoint and prints the response, one sends a prompt to the model, one prints a log readably |
+| [02 — Command line (DRAFT)](02-command-line.md) | The program a person runs: three built commands (one calls an endpoint and prints the response, one sends a prompt to the model, one prints a log readably), and the planned `write-email`, which asks the brief's four questions, shows the helper's wait and each draft's status, prints the email alone on standard output, and resumes a run by its key |
 | [03 — Request log (DRAFT)](03-request-log.md) | Durable log files with standard levels, holding every request, attempt and response |
 | [04 — Groundwork (DRAFT)](04-groundwork.md) | The project itself, built first: TypeScript on Node.js, how it is run, type-checked, tested and linted, and how the key is read |
 | [05 — Continuous integration (DRAFT)](05-continuous-integration.md) | The linter, the type check and the tests run on every push, with the result marked on the commit; and the push chain, one command from finished branches to a confirmed `main` |
@@ -15,7 +15,8 @@ start from [the template](TEMPLATE.md).
 | [07 — Agentic request handler (DRAFT)](07-agentic-request-handler.md) | Asking a language model through the requester: providers as modules with their model lists, a tally of speed and failures per model, and the place a later choice between models goes |
 | [08 — Alerts (DRAFT)](08-alerts.md) | One shared module that tells a person at once when a call was slow or failed; for now it prints at the terminal |
 | [09 — Database (DRAFT)](09-database.md) | A Postgres started with the tool: API responses stored under a key, the record of each pipeline run, and the home of the checkpoints |
-| [10 — Agent (DRAFT)](10-agent.md) | The model pipeline as a LangGraph graph; for now one hello-world step, which the command line's `test-model` runs |
+| [10 — Agent (DRAFT)](10-agent.md) | The model pipeline as a procedural LangGraph graph: the hello step first, then the email graph, its prompt built from named segments and arranged for caching, the return of a rejected draft, and a stub for tools |
 | [11 — Checkpointer (DRAFT)](11-checkpointer.md) | Each run saved after every step under its idempotency key, for resuming and for evals; where the guards hook in |
-| [12 — Guards (DRAFT, stub)](12-guards.md) | Checks between the pipeline's steps; only where they attach is recorded so far |
+| [12 — Guards (DRAFT)](12-guards.md) | The brief's six rules for the email, each a script run on every draft once it has streamed; a draft that breaks one is saved and returned to the model to fix; an embedding check of the finished email for alignment, returned with it and rejecting nothing (a stub) |
 | [13 — Email viewer (DRAFT)](13-email-viewer.md) | At the command line, pick one of the recorded prompts and see the body of the email it produced |
+| [15 — Smoke and evaluation suite (DRAFT)](15-smoke-and-evals.md) | Live runs of the email pipeline, a set number of times over a set of cases, scored with embeddings against the brief's two examples and pinned against a baseline; every guard and content check run on each email; never part of `npm test` |

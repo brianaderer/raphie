@@ -86,6 +86,7 @@ in its response, which the attempt's line holds.
   the model request handler; `src/cli/attempts.ts` prints the attempts of a failure.
 - [Model requests](model.md): the handler calls `run`, and the OpenAI provider supplies the
   operation.
+- [The helper client](helper.md): runs `httpExchange` with `run`.
 
 ## Configuration and data
 

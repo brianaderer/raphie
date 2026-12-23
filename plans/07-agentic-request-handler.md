@@ -67,7 +67,9 @@ flowchart TD
 
 ## Data model
 
-**Model request**: the instructions and the input, as text. Nothing provider-specific.
+**Model request**: the kind of request, named by the caller, and the instructions and the
+input, as text. Nothing provider-specific. A graph step names its kind once, on the chat model
+it asks through (`src/agent/handler-chat-model.ts`); the hello step's kind is `hello`.
 
 **Prompts are structured to support caching.** A provider can reuse its work on the opening of
 a prompt it has seen before, and charges less for that part. So a model request is built with
@@ -87,15 +89,49 @@ what is the same on every request first, and what varies last:
 A provider caches only above a minimum prompt length, so a short prompt is not cached however
 it is arranged; the structure costs nothing in that case.
 
+**Caching is a switch on the provider.** Each provider's module says whether caching is on
+for it, as it says its limits, and the handler reads the switch from the provider it chose
+for a request. No caller sets it and no caller knows it. *(Proposed: the OpenAI provider's
+switch is the variable `OPENAI_PROMPT_CACHING`, on unless set to off.)*
+
+- On: the provider sends whatever its service needs for a prompt's opening to be reused (for
+  OpenAI, the cache key), and reads the cached-token count out of each response.
+- Off: the provider sends none of that, and no cached-token figure is recorded.
+- The order of a request (what is fixed first, what varies last) is the same either way: it
+  is the caller's arrangement and costs nothing when the switch is off.
+
+Confirmed on 2026-12-23, when this was built: OpenAI reuses a prompt's opening on its own. Its
+prompt-caching guide (developers.openai.com/api/docs/guides/prompt-caching) says "Prompt caching
+is enabled by default for supported OpenAI models", and that a key "influence[s] routing; [it
+does] not pin requests to a machine or guarantee a cache hit". So off means only that this tool
+stops asking for the routing and stops measuring; OpenAI may still serve the opening from its
+cache. The names are those of the installed `openai` package (7.82.1): the request's
+`prompt_cache_key`, and the response's `usage.input_tokens_details.cached_tokens`, which a
+stream carries in its `response.completed` event. The guide gives the minimum cacheable length
+as 1,024 tokens for GPT-5.6 and later and says it varies for earlier models; the tool's model is
+`gpt-5.5`. How the agent arranges its
+prompt for caching, and why, is in `plans/10-agent.md`, Caching.
+
 **Model answer**: the text, with the provider, the model, the duration and the attempts.
+
+**Model embeddings**: one vector per text, in the order of the texts, with the provider, the
+model, the request's id, the duration (from the first attempt sent to the last answered) and the
+attempts.
 
 **Provider** (an interface; one class per provider, handed to the handler):
 - its name;
 - its list of models, each with the name the provider knows it by;
 - its limits (below);
-- how to make a request for one of its models, and how to read the text out of the response.
+- how to make a request for one of its models, and how to read the text out of the response;
+- its **embedding models**, the models that turn text into vectors, in a list of their own
+  (`plans/15-smoke-and-evals.md`). A model is defined by the list it is in: `models` write,
+  `embeddingModels` embed, so the chooser is only ever handed the candidates of one kind
+  *(proposed: two lists, the smallest change that says what each model is for)*;
+- how to make one embeddings request for a list of texts, and how to read the vectors out of the
+  response, one per text, in the order of the texts.
 
-There is one provider, OpenAI, with one model. Which model is fixed when the provider is built,
+There is one provider, OpenAI, with one model that writes, `gpt-5.5`, and one that embeds,
+`text-embedding-3-small`, which `OPENAI_EMBEDDING_MODEL` replaces. Which model is fixed when the provider is built,
 from the models the supplied key can reach *(proposed)*; the brief names none.
 
 **Chooser** (an interface): given the candidates (every model of every provider) and the
@@ -139,6 +175,11 @@ sent with none behaves as it does now.
 **The handler** (`src/model/handler.ts`): made from the providers, the chooser, the tally, the
 alerter and the logger. The limits come from the provider chosen for each request. `complete(modelRequest)` returns a model answer or
 raises a failure that carries every attempt.
+`embed(texts)` returns model embeddings, or raises a failure that carries every attempt: the
+requester's own, or, when the answer does not hold one vector per text, one that says how many
+it held. It chooses among embedding models only, and runs under the same limits, retries, record,
+tally and alerts as a completion. The answer is not streamed: the caller is told the request's
+status events and no tokens.
 
 **A provider** (`src/model/providers/`): the only place that knows a provider's wire format
 and the only place its package is imported. The handler selects a provider and hands the
@@ -202,6 +243,9 @@ Written first. A real HTTP server on a local port stands in for the provider's s
   instructions, ahead of the input;
 - the cache key is the same for two requests of one kind and differs between kinds;
 - the cached-token count in a response reaches the tally's entry for that attempt;
+- with the provider's caching switched off, a request carries no cache key and its tally entry
+  holds no cached-token figure; switched on, it carries both;
+- the handler takes the switch from the provider chosen for the request, not from its caller;
 - its limits are its defaults when the environment sets none, and each variable replaces its
   own;
 - its model list has one entry; the request it builds names that model and carries the
@@ -226,6 +270,7 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: Caching is a switch at the provider's level in the handler.
 - 2026-12-23: OPEN-12: one time limit covers a whole attempt, a streamed answer included, and
   its default stays 20 seconds. No separate limits for the first text or for silence between
   pieces.
@@ -260,6 +305,25 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry: the embedding request
+  (`plans/15-smoke-and-evals.md`, Rollout stage 1). The provider gains its embedding models as a
+  list of their own, the embeddings operation and the reading of vectors; the handler gains
+  `embed(texts)`. Embedding attempts reach the request log whole (texts and vectors), the tally
+  under their model, and the alerter. Not built: an embedding request does not hand its finished
+  call to a caller to store, as `complete` does, so it reaches the request log but not the
+  database. No live embedding call has been made.
+- 2026-12-23: Caching built, in `b650d6e`, `7442dc8` and `6512378`. `OPENAI_PROMPT_CACHING` is
+  read by `src/config/config.ts`, on unless `off`; the OpenAI provider holds it as its switch.
+  A model request carries its kind; on, the provider sends the kind itself as
+  `prompt_cache_key` (the "derived" key is the kind unchanged), and off it sends no key; the kind
+  is never sent as a field of its own. The handler reads the switch from the chosen provider and,
+  on, keeps each attempt's cached input tokens in its tally entry as `cachedInputTokens`; off,
+  none. The tally's figures do not sum them yet. No database change: the stored response of each
+  attempt already holds the whole usage block. The test that the switch is the chosen
+  provider's is in `tests/model/handler.test.ts`, not the provider's test file, because only the
+  handler can show it. The "to be confirmed" note above is replaced by what was confirmed.
+- 2026-12-23: The provider's caching switch written into the data model and the tests. Not
+  built.
 - 2026-12-23: The invariant's check built, as proposed, in the commit that adds this entry: the
   linter's `noRestrictedImports` rule in `biome.json` refuses, everywhere but
   `src/model/providers/`, `openai` and the other packages that talk to a model service (the

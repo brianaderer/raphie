@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { runHello } from "../agent/hello.ts";
-import type { ModelRequest } from "../model/provider.ts";
+import { type HelloRun, runHello } from "../agent/hello.ts";
 import { Terminal } from "./ask.ts";
 import { type Command, parsedArguments } from "./command.ts";
 import { HelloRunPrinter } from "./hello-run.ts";
@@ -22,7 +21,7 @@ export const testModel: Command = {
   },
 };
 
-async function requestFrom(commandArguments: string[]): Promise<ModelRequest> {
+async function requestFrom(commandArguments: string[]): Promise<HelloRun["request"]> {
   const { values, positionals } = parsedArguments(commandArguments, {
     instructions: { type: "string" },
   });

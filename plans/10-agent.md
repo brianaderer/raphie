@@ -8,44 +8,228 @@ The module that runs the model pipeline: the steps the tool takes from its input
 output, as a graph. It is built on LangGraph, with LangChain for the pieces a graph's steps
 are made of.
 
-For now it is a stub: a graph with one step that asks the model to say hello. The command
-line's `test-model` is re-hooked to run that graph, so the path a real pipeline will take
-(command, graph, model, back to the screen) exists and is exercised before any real step is.
+The graph is procedural: its steps and their order are fixed in code, and the model chooses
+none of them. The model does one thing, which is to write a draft of the email. Everything
+round that (fetching the hints, building the prompt, checking the draft, sending a rejected
+draft back) is a step the graph takes by rule.
+
+Three things live here beside the graph:
+
+- **the prompt**, built from named segments, so each part of what the model is told has one
+  home and the whole can be read in order;
+- **the handling of a rejected draft**: when the guards (`plans/12-guards.md`) report
+  failures, the graph asks the model again, and what the model is shown of the earlier draft
+  comes from the checkpoint (`plans/11-checkpointer.md`);
+- **a tool module**, as a stub: the place tools would be defined and described to the model.
+  The pipeline uses none today.
+
+The first thing built is still the hello graph: one step that asks the model to say hello,
+run by the command line's `test-model`, so the path from command to graph to model exists
+before the email graph is built on it.
 
 ## Flow
 
 ```mermaid
 flowchart TD
-  C[test-model] --> G[the agent runs the graph, under the run's key]
-  G --> H[step hello: ask the model to say hello]
-  H --> M[model call]
-  M -- answered --> T[the text is put in the graph's state]
-  M -- "fails after the requester's retries" --> X[the step fails; the graph ends failed; the failure carries each attempt]
-  T --> E[graph ends]
-  E --> P[the command prints the text, the provider, model and attempts]
-  H -. events and tokens as they happen .-> P
+  S[a run starts with the recipient, the company, the description, the tone, and the run's key] --> H[step hints: ask the helper about the company, through the requester]
+  H -- answered --> B[the hints and their confidence go into the state]
+  H -- "fails after the requester's retries" --> B0[the state records that there are no hints, and why; the run goes on]
+  B --> P[step prompt: build the prompt from its segments, from the state alone]
+  B0 --> P
+  P --> W[step write: the model streams a draft, through the handler]
+  W -- "fails after the requester's retries, or the stream breaks off" --> X1[the run ends failed; the failure carries each attempt]
+  W --> G[step guards: every condition is run on the draft]
+  G -- "a condition raises" --> X2[the run ends failed and names the condition]
+  G -- pass --> R[the program adds the greeting and the sign-off; the email is rendered; the run ends succeeded]
+  G -- reject --> C[the draft and its issues are in the state, and the state is checkpointed]
+  C -- cannot be saved --> X3[the run stops and says so]
+  C --> L{fewer than three drafts so far?}
+  L -- no --> X4[the run ends failed; the last draft and its issues are reported as a failure, and no email is output]
+  L -- yes --> P
 ```
+
+A run that stopped part-way is resumed under its key from its last checkpoint. If that was
+after a rejection, the next prompt is built from the saved drafts and issues exactly as it
+would have been, and no draft already paid for is asked for again.
 
 ## Data model
 
-**The graph's state**: what is carried from step to step. For the stub: the prompt, and the
-model's text. It grows as real steps are added; it is what the checkpointer saves
-(`plans/11-checkpointer.md`).
+**The graph's state**: what is carried from step to step, and what the checkpointer saves.
+
+- the inputs: the recipient's name, the company's name, the description, the tone;
+- the hints: the helper's answer and its confidence, or that there are none and why;
+- the drafts, in order: each with its number, its text, and the guards' verdicts and issues;
+- the result: the email that passed, or the failure.
+
+The state holds no secret. The model's key lives in the provider.
 
 **The run's key**: one per run of the graph, the idempotency key that the checkpointer and
 the database file everything under.
+
+**The prompt's segments.** The prompt is modular: eight named segments, each built by its own
+piece of code from the state, and one more that the tool module supplies. The names are
+decided; what each holds is proposed.
+
+| Segment | What it holds *(proposed)* | Changes |
+|---|---|---|
+| `identity` | Who is writing and on whose behalf: Raphie, what it does, and who it writes to. | never |
+| `voice` | How a Raphie email reads whatever its tone: like one person writing to another. | never |
+| `email_form` | The form every email has, whoever it goes to: the greeting and sign-off are the program's, and the body is three paragraphs, each with one job: an introduction with background tailored to the recipient's kind of company, then the problems Raphie can solve for this company, then the call to action. | never |
+| `tone` | How this email should sound: one of two fixed texts, for direct and for warm. | with the person's choice; two values |
+| `alert` | What the guards reported on the latest rejected draft, passed back to the model: every issue, each with the rule broken and where. Absent on a first draft. *(Whether the segment keeps this name is OPEN-36.)* | every rewrite |
+| `instruction` | The task: to write the body in the form `email_form` sets out, how much to rest on what is known of the company and how much on the background, and what to do when a draft has been passed back. It also holds the rules a draft must never break, the brief's six, as the guards count them. | never |
+| `company_info` | What the person typed (the recipient's name, the company's name, the description), then what the helper's hints add, with how far they can be trusted; or that nothing else is known. | every run |
+| `background` | What is known about Raphie and the support work it does, from research into the company. The same on every request. | never |
+| `turn_history` | The earlier drafts of this run, each whole, oldest first, and for every draft but the latest the issues found in it. Empty for a first draft. | every draft |
+| `tools` | From the tool module: which tools are available and their definitions. Empty today. | when a tool is added |
+
+No segment is written from memory of an earlier step. Each is built from the state, so a
+prompt built after a resume is the same prompt.
+
+**A rejected draft comes back through `turn_history` and `alert`.** When the guards reject
+a draft, the graph does not patch the prompt. It saves the draft and its issues in the state,
+and the next prompt is built by the same segment code as the first. `turn_history` then holds
+the rejected draft, and `alert` holds what the guards found in it. The `instruction` segment,
+which never changes, already says what those two mean: fix every issue and write the body
+again. Together they are the addendum of `plans/12-guards.md`: the streamed response, the
+issues, and the request to fix and stream again.
+
+**The greeting and the sign-off are added by the program, not written by the model.** The
+model is told to write no salutation and writes the body only. The program puts the greeting
+before it and the sign-off after it, exactly as the brief's two examples have them:
+
+- the greeting is "Hi", the recipient's first name and a comma, on a line of its own;
+- the sign-off is "Best," for the direct tone and "Warm regards," for the warm tone, then
+  "Raphie" on the next line;
+- there is no subject line.
+
+*(Proposed: the first name is the first word of the name the person typed, so "Alex Gould"
+gives "Alex"; the guards check the whole email, greeting and sign-off included, so the rule
+against two consecutive sentences starting alike holds across the two joins, and the model
+is told the words the greeting and the sign-off begin with.)* The recipient's name is in
+every email by construction (`docs/challenge-criteria.md`, row C6).
+
+**How the helper's confidence is handled.** The program turns the helper's confidence into
+one of three stated treatments before the prompt is built, so the model is told how to treat
+the hints and is not left to weigh a number. The treatments are drawn from the brief: it
+names 0.85 and 0.15 as answers that must not be treated alike, and its two example emails
+show two ways of speaking about a company. The first states specifics as known ("the
+operational complexity that comes with US requirements"). The second speaks from outside
+("From the outside, ApexPay Gaming looks like the kind of business where…") and turns a
+specific hint into a general remark.
+
+| The helper's answer | What `company_info` gives the model | How the email speaks |
+|---|---|---|
+| high confidence | every hint, as fact | states what bears on the company's support work plainly, as the brief's first example does |
+| middling confidence | only the industry and the kind of company, as likely | as someone looking from outside, as the brief's second example does; nothing specific beyond the description |
+| low confidence, no answer, or a confidence that is missing or outside 0 to 1 | nothing beyond the description | from the description, with what it leaves out filled from `background`: what Raphie sees across businesses of that kind, never as a claim about this one |
+
+*(Proposed: the two lines are 0.7 and 0.4, each an environment variable with that default.
+They are judgement: the brief gives only the two anchors, and the real helper has answered
+nothing but errors.)* The reasoning is written in `README.md`, under "How the tool handles confidence", and is
+to be written at the head of the code that draws the lines (`docs/challenge-criteria.md`, rows C16 and C17).
+
+**Where the background comes from.** Read on 2026-12-23:
+
+- Raphie's own site, `https://raphie.com/`: what it is, its three ways of working, the
+  systems it connects to, the areas of support it covers, how sensitive cases are escalated
+  and logged, and its team's history in the industry.
+- One trade-press article, on `sccgmanagement.com`, an automated summary of a piece in iGaming
+  Business: the kinds of request named (withdrawal status, bet settlement, bonus terms) and
+  what is escalated to a person.
+- Three other trade-press pages refused to be fetched and were not read.
+
+The site's published figures and its named customers are left out of the prompt
+(OPEN-34). Raphie's public material speaks to operators; it says nothing of suppliers,
+affiliates or payments companies, which the brief also names, so for those the background
+has only what the brief says.
+
+## Caching
+
+Decided: the prompt is optimized for caching, the decisions are documented in the agent
+module, and caching is a switch at the provider's level in the handler
+(`plans/07-agentic-request-handler.md`).
+
+A provider can reuse its work on the opening of a prompt it has seen before, and charges less
+for that part. Only an opening that is byte-for-byte the same as an earlier one is reused. So
+every decision below is about keeping the opening the same for as long as possible. They are
+*(proposed)* until signed off, and each is to be written, with its reason, in two places when
+built: the comment at the head of the code that orders the segments (`src/agent/prompt/`), and
+`docs/architecture/agent.md`.
+
+1. **The segments are sent in the order of how often they change, not the order they are
+   named in.** Sent order: `identity`, `voice`, `email_form`, `background`, `instruction`,
+   `tools`, then `tone`, `company_info`, `turn_history`, `alert`. The first six never change between
+   runs; the rest change more often the later they come.
+2. **The first six are the request's instructions and the last four are its input.** That is
+   the split `plans/07-agentic-request-handler.md` already makes, so the handler needs nothing
+   new to keep the fixed part first.
+3. **`tone` is the first thing that varies.** It has two values, so there are two openings in
+   use across all runs, one for each tone, and every run of the same tone shares its opening
+   up to the company's details.
+4. **`turn_history` only ever grows, and `alert` comes last.** A rewrite is the request most
+   likely to meet a warm cache: it follows the first draft's request within seconds and is
+   identical to it up to the history. `alert` is replaced on every rewrite, so it is the
+   last thing sent and nothing after it is lost. A third draft's request matches the
+   second's as far as the end of the first draft's text.
+5. **Nothing that varies is written into a fixed segment**: no name, no date, no run key, no
+   hint. A fixed segment is a constant text.
+6. **Segments are joined the same way every time**: the same headings, the same separators,
+   the same order, and an empty segment (`tools` today) is left out the same way on every
+   request.
+7. **Requests of one kind carry one cache key**: the email graph's writing step names its
+   kind, and the provider derives the key (`plans/07-agentic-request-handler.md`).
+8. **Whether it works is measured, not assumed**: the count of input tokens served from the
+   cache is read from each response and kept with the attempt. A provider caches only above
+   a minimum prompt length, so a short prompt is not cached however it is arranged; the
+   figures show whether this one is.
 
 ## Edge contracts
 
 **Packages** *(proposed)*: `@langchain/langgraph` for the graph, `@langchain/core` for
 messages and the chat model interface. Both are imported only inside `src/agent/`.
 
-**The agent** (`src/agent/`): `runHello(prompt, onEvent)` builds and runs the graph and
+**The agent** (`src/agent/`): `runHello(prompt, onEvent)` builds and runs the hello graph and
 returns the text with the provider, model and attempts. As built it is
 `runHello({ runKey, request }, { handler, recorder, onEvent })`: the command makes the run's key
 and the parts, and the agent records the run and stores each model call under the step that
-made it (`plans/09-database.md`). A real pipeline is a new graph
-beside it, not a change to this one.
+made it (`plans/09-database.md`). The email graph is a new graph beside
+it *(proposed: `writeEmail(inputs, onEvent)`, returning the email or raising the failure)*. As
+built it is `writeEmail({ runKey, inputs }, parts)` in `src/agent/email-graph.ts`, shaped like
+`runHello`: `parts` are the handler, the helper's client, the recorder, the checkpointer, the
+settings (`maxDrafts`, the confidence lines), the guards (the brief's six by default) and a
+listener. It answers with the email, greeting and sign-off included, the run's key, how many
+drafts it took, what the helper gave, the provider and the model. It raises one named error for
+each way of failing: `ModelFailedError` (the model, after the requester's retries, with every
+attempt), `EveryDraftRejectedError` (with the last draft and its issues),
+`ConditionCouldNotRunError` (a condition's code raised) and `SalutationInBodyError` (the body
+arrived with a greeting or a sign-off in it). A checkpoint that cannot be saved fails the run with
+the saver's own error; it is not a named error yet (OPEN-26 of `plans/11-checkpointer.md`).
+
+**The steps** *(proposed)*: `hints`, `prompt`, `write`, `guards`, in the order of the flow.
+Each is one function from the state to an addition to the state. As built there is a fifth,
+`rejected`, that only raises the failure once every draft allowed was rejected, so the last
+draft and its issues are checkpointed before the run fails, and a run of the same key again
+raises the same failure and calls nothing *(proposed)*. Every step waits for its checkpoint to be
+saved before the next starts; LangGraph's default saves it while the next step runs, and a test
+found the rejected draft not yet saved when the rewrite was requested.
+
+**The hints step** calls the helper through the requester (`plans/01-requester.md`), with the
+company's name as the brief gives it. A helper that fails after the requester's retries does
+not fail the run: the brief says to use the helper when it responds successfully, so the
+email is written without hints and the state says why.
+
+As built, the client is `src/helper/helper-client.ts`: one `POST` of `{ "name": <company> }` to
+`HELPER_URL`, through the requester, each attempt reported to the alerter as `helper` and
+judged slow past `HELPER_SLOW_ALERT_MS`, 5000 by default *(proposed: no plan set the helper's slow
+limit)*, and the finished call stored under the step `hints`. An answer that is not an object
+counts as the helper failing, and a field of the wrong type is left out *(proposed)*. The step
+chooses the confidence's treatment when the helper answers and keeps it with the answer in the
+state, so a resumed run builds the same prompt even if the lines changed meanwhile; the prompt
+reads the treatment from the state, not the lines (this replaces the confidence lines passed
+beside the state, below). The step tells the listener three events of its own *(names
+proposed)*: hints requested, then hints received (the treatment and the confidence) or hints
+unavailable (why), for the command's waiting and hints lines (`plans/02-command-line.md`).
 
 **The model call inside a step** goes through the agentic request handler, as every model
 call does (the invariant of `plans/07-agentic-request-handler.md`). A graph step is given a
@@ -55,36 +239,189 @@ log, the tally, the alerts and the event stream apply. LangChain's own OpenAI ch
 not used. A LangChain feature that needs more of the interface (tool calling, structured
 output) is passed through this class when a step first needs it.
 
+**The prompt** (`src/agent/prompt/`) *(layout proposed)*: one file per segment, each
+exporting a function from the state to that segment's text, and one file that orders them and
+returns the instructions and the input. The fixed segments' texts are files of their own
+under `src/agent/prompts/`, so a prompt can be read and reviewed without reading code.
+
+As built: `buildEmailPrompt(state)` in `src/agent/prompt/email-prompt.ts`, and every segment,
+take the state alone; `company_info` reads the treatment the hints step kept with the helper's
+answer. (Until the email graph was built, `buildEmailPrompt` and `companyInfoSegment` took the two
+confidence lines beside the state.) The layouts are filled with the `mustache`
+package, on single braces, behind `src/agent/prompt/layout.ts` *(package proposed)*. Two layouts
+gained section markers and no sent wording: each hint's line in `company-info.layout.md` sits in
+a block of its own, so a hint that is missing drops with its label, and `turn-history.layout.md`
+has a findings block, so its heading is sent once per draft and its line once per issue. A hint
+returned as unknown is left out as one not returned, and a treatment left with no hint to give
+is sent as nothing else known *(proposed)*. The state's drafts carry their issues, not the
+guards' verdicts; a draft in the state is one the guards rejected. `npm run build` copies every
+non-TypeScript file under `src/` into `dist/`, so the compiled copy reads its texts beside
+itself.
+
+**The salutation** (`src/agent/salutation.ts`), as built: `withSalutation(body, inputs)` gives
+the greeting line, a blank line, the body trimmed of the space around it, a blank line, and the
+two lines of the sign-off, as the brief's examples are laid out. A body whose first line, or
+whose last or second-to-last line, ends with a comma, or whose last line is "Raphie", is refused
+with `SalutationInBodyError` *(proposed: recognised by the shape of a salutation line, not by
+its words)*. Whether the email graph turns that refusal into an issue the model is asked to fix
+is for the graph's build. As built, it does not: the write step raises the refusal and the run
+fails *(proposed)*, before the draft is checkpointed, so a resume asks the model again.
+
+**The guards** (`plans/12-guards.md`) are a step: they take the write step's stream and
+report. As built, the write step keeps the request's text events and its last event in the state,
+and the guards step hands the guards a replay of them, with the greeting and the sign-off as the
+frame, so the draft is checkpointed before it is checked and a resumed run checks it without
+asking the model again. One consequence: the guards' streaming event comes once the draft has
+been written, not at its first token. A rejected draft's issues are kept as the rule in the
+brief's words and, as where, the sentence that broke it in quotation marks followed by what is
+wrong *(proposed)*. What follows a rejection is decided here: the state is checkpointed, and while fewer
+than three drafts have been written the graph returns to the prompt step. The number is an
+environment variable *(name proposed: `GUARDS_MAX_DRAFTS`)*, 3 by default. After the last
+draft is rejected the run fails and no email is output.
+
+**The tool module** (`src/agent/tools/`), a stub:
+
+- a tool is a name, a description for the model, a definition of its arguments, and the code
+  that runs it;
+- the module holds the list of tools, and builds the `tools` segment from it: which tools are
+  available and each one's definition;
+- the list is empty, so the segment is empty and is left out of the prompt; its layout is
+  `src/agent/prompts/tools.layout.md`, whose one sentence of its own is a placeholder until a
+  first tool is added *(proposed)*;
+- the definitions are our own and not tied to one provider's wire format; running a tool the
+  model asks for is not built. When it is, a tool's result answers its call (`AGENTS.md`,
+  rule 9).
+
+The pipeline has no tool because nothing in it is the model's to decide: the helper is called
+once on every run with an input the program already has, and the guards are code.
+
 **The command line**: `test-model` calls the agent in place of calling the handler. What it
 prints does not change: the request's events, the text as it arrives, then the provider, the
-model, the attempts and the tally.
+model, the attempts and the tally. The command that asks a person for the four inputs and
+runs the email graph belongs to `plans/02-command-line.md`.
 
 ## Tests
 
 Written first, against a local server speaking the provider's wire format
-(`tests/support/openai-stream.ts`):
+(`tests/support/openai-stream.ts`). No test calls a live model
+(`plans/07-agentic-request-handler.md`).
 
 - `tests/agent/hello.test.ts`: the graph returns the model's text; the model is asked
   exactly once; a 503 then a 200 still returns the text; when the model fails, the run fails
   and carries the attempts; events and tokens reach the listener in order; the prompt reaches
-  the model as input, with fixed instructions ahead of it (`plans/07`, caching); the call is in
-  the request log, the tally and before the alerter, which shows it went through the handler.
+  the model as input, with fixed instructions ahead of it; the call is in the request log,
+  the tally and before the alerter, which shows it went through the handler.
 - `tests/cli/test-model.test.ts`: every existing case still holds with the command re-hooked,
   and one more shows the call went through the graph (the run has a key, and it is printed).
+- `tests/agent/prompt/segments.test.ts`:
+  - each segment is built from the state alone: the same state gives the same text;
+  - a fixed segment's text is the same for two different companies, tones and histories;
+  - `tone` differs between direct and warm and is one of exactly two texts;
+  - `company_info` holds the three things the person typed, each once;
+  - `background` is the same text whatever the company, the hints or the confidence;
+  - `company_info` says nothing else is known when the helper failed, and gives every hint,
+    only the two broad ones, or none for a confidence above the upper line, between the
+    lines, and below the lower line; exactly at a line counts as above it;
+  - a confidence that is missing, below 0 or above 1 is treated as the lowest;
+  - `turn_history` is empty for a first draft, and after a rejection holds that draft whole;
+    after two, it holds both drafts and the first one's issues;
+  - `alert` is absent for a first draft, and after a rejection holds every issue of the
+    latest draft and none of an earlier one;
+  - `tools` is empty while the list of tools is empty.
+- `tests/agent/prompt/order.test.ts` (the caching decisions, one test each):
+  - the instructions sent for two different runs are byte-identical;
+  - the input begins with `tone`, and two runs of the same tone share everything before
+    `company_info`;
+  - the second draft's request is byte-identical to the first's up to where `turn_history`
+    begins, and the third's is identical to the second's up to where the second's history
+    ends;
+  - no input value (a name, the description, a hint, the run's key) appears in the
+    instructions.
+- `tests/agent/salutation.test.ts`:
+  - the greeting is "Hi", the first name and a comma, for a name of one word and of several;
+  - the sign-off is "Best," then "Raphie" for direct, and "Warm regards," then "Raphie" for
+    warm;
+  - the email is the greeting, the body and the sign-off, with nothing of the body changed;
+  - a body that itself opens with a greeting or closes with a sign-off is rejected, not
+    doubled.
+- `tests/agent/tools.test.ts`: with no tools the segment is empty; a tool added to the list
+  appears in the segment with its name, description and arguments.
+- `tests/agent/email-graph.test.ts`:
+  - a run with hints asks the helper once and the model once, and returns the email;
+  - a helper that answers 503 on every attempt still gives an email, and the state says there
+    were no hints;
+  - a first draft that breaks a rule and a second that does not: the model is asked twice,
+    and only the passing draft is returned;
+  - when every draft breaks a rule, the model is asked exactly three times, the run fails,
+    and no email is returned;
+  - with the limit set to 2 by its variable, the model is asked exactly twice;
+  - the second draft is checked by every condition, not only those the first failed;
+  - a model that fails after the requester's retries fails the run, with the attempts.
+- As built, the email graph's tests are `tests/agent/email-graph.test.ts` (the cases above, and
+  the four failures, the guards' frame, the hints events and the record) and
+  `tests/agent/email-checkpoints.test.ts` (the two below, a finished run and a run whose every
+  draft was rejected run again, the order of the checkpoints, a resume after the confidence lines
+  moved, and no model key in a checkpoint), driven by `tests/support/email-graph.ts`.
+- `tests/agent/checkpointer.test.ts` *(with `plans/11-checkpointer.md`)*:
+  - a rejected draft and its issues are in the run's checkpoints before the second model
+    request is made;
+  - a run stopped after a rejection and resumed asks the model once more, not twice, and the
+    request it sends is byte-identical to the one the uninterrupted run would have sent.
 
 ## Rollout
 
-1. The packages, the stub graph and its tests.
+1. The packages, the hello graph and its tests.
 2. `test-model` re-hooked. Check: `npm run cli -- test-model` prints a hello from the real
    model, and the log holds the call.
-3. The checkpointer is attached (`plans/11-checkpointer.md`).
+3. The prompt's segments and their order, with the caching decisions written at the head of
+   the ordering code and in `docs/architecture/agent.md`.
+4. The tool module's stub.
+5. The email graph: hints, prompt, write. After the fixed segments' texts are agreed.
+6. The guards step and the return of a rejected draft. After `plans/12-guards.md` is built.
+7. The checkpointer attached (`plans/11-checkpointer.md`), and the resume tests.
+8. One real email is drawn through the whole graph and its record read: every prompt sent,
+   whole, and the cached-token figures (`AGENTS.md`, rule 9).
 
 ## Open in this plan
 
-Nothing is logged as open. The items marked *(proposed)* await sign-off.
+- OPEN-36: whether the `alert` segment keeps its name.
+
+The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The body has a clear structure of three paragraphs, as the brief's two examples
+  have: an introduction with background tailored to the recipient's kind of company; then the
+  problems Raphie can solve for this company; then the call to action. The smoke suite checks
+  it (`plans/15-smoke-and-evals.md`).
+- 2026-12-23: The structure is a segment of its own, `email_form`, placed high in the prompt,
+  because it is the same for every email. This adds a ninth segment to the eight first named.
+- 2026-12-23: The model writes no salutation. The greeting and the sign-off are added by the
+  program, exactly as the brief's examples have them, with no subject line.
+- 2026-12-23: OPEN-32: the `alert` segment holds the issues the guards pass back.
+- 2026-12-23: OPEN-35: the email follows the brief's wording of what Raphie offers, deflecting
+  repetitive tickets included.
+- 2026-12-23: OPEN-34: an email quotes none of Raphie's published figures and names none of
+  its customers.
+- 2026-12-23: The `background` segment holds what is known about Raphie, from research into
+  the company. It is used to fill the gaps where the helper's confidence is low.
+- 2026-12-23: OPEN-33: how confidence is handled is drawn from the variation in the brief's
+  own examples. This gives three treatments: hints as fact, the broad kind of company as
+  likely, and the description alone with the background filling the gaps.
+- 2026-12-23: The graph is procedural: its steps are fixed in code.
+- 2026-12-23: The agent has a tool module, as a stub: tool calls are abstracted, and a segment
+  of the prompt tells the model which tools are available and what their definitions are. The
+  pipeline uses no tool for now.
+- 2026-12-23: The graph handles a draft the guards rejected by way of the checkpoint. This is
+  procedural, and is done by building the prompt from segments.
+- 2026-12-23: The prompt is fully modular, in the segments `identity`, `voice`, `tone`,
+  `alert`, `instruction`, `company_info`, `background` and `turn_history`.
+- 2026-12-23: The prompts are optimized for caching, and the caching decisions are documented
+  in the agent module. Caching is a switch at the provider's level in the handler.
+- 2026-12-23: At most three drafts of an email are written, and the number is set by an
+  environment variable (`plans/12-guards.md`, OPEN-30).
+- 2026-12-23: What follows a guard's rejection is handled by the agentic system, step by
+  step; the guards only report (`plans/12-guards.md`).
 - 2026-12-23: OPEN-11: a step's model call goes through the agentic request handler, by way of
   a chat model of our own written to LangChain's interface. All model calls go through the
   handler.
@@ -94,9 +431,69 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Rollout steps 5, 6 and 7 built on branch `build/email`: the email graph, its
+  guards step and the return of a rejected draft, with the checkpointer attached and the resume
+  tests. The settings `GUARDS_MAX_DRAFTS` and `HELPER_SLOW_ALERT_MS` (f5a5db3); the confidence
+  treatment kept with the helper's answer in the state (c7ed7f0); the greeting and sign-off as
+  the guards' frame (2af0b80); the helper's client, `src/helper/helper-client.ts` (0a359c6);
+  the graph, `src/agent/email-graph.ts` and `src/agent/email-steps.ts`, with its errors in
+  `src/agent/email-errors.ts` and the kept stream in `src/agent/draft-stream.ts` (2ae906b). The
+  checkpointed run, shared with the hello graph, now takes the state a new run starts from and
+  waits for each checkpoint to be saved. Departures, written into the edge contracts above:
+  `writeEmail`'s shape; the fifth step, `rejected`; the treatment kept in the state in place of
+  the lines passed beside it; the helper's slow limit; the three hints events; the salutation
+  refusal raised as a failure; the guards reading a replay of the stream; the shape of a kept
+  issue. Not built: no row is written to the `emails` table (its `subject` column must hold a
+  value, and the email has no subject line); the guards' and hints events are not written to the
+  request log. No live model or real helper was called; rollout step 8 is not done.
+
+- 2026-12-23: The `email_form` segment built, in the commit that adds this entry:
+  `src/agent/prompts/email-form.md` and `src/agent/prompt/email-form.ts`, sent third, after
+  `identity` and `voice`. It takes from `src/agent/prompts/instruction.md` the statement that
+  the program adds the greeting and sign-off, the list of what the body must contain and "two
+  or three paragraphs", and states the three paragraphs and the job of each. No guard checks
+  the number of paragraphs: the guards are the brief's six rules. One real call was made for
+  each of the brief's two examples with the whole prompt; both bodies came back as three
+  paragraphs in that order and, with the greeting and sign-off added, passed the six
+  conditions.
 - 2026-12-23: The checkpointer attached (rollout step 3; `plans/11-checkpointer.md`), in the
   commit that adds this entry. The hello graph also runs the guards it is given, as steps after
   the model's, the hook point for `plans/12-guards.md`; with none given it is the one step.
+- 2026-12-23: Rollout stages 3 and 4 built, with the salutation, on branch `build/agent-prompt`:
+  the email graph's state (`src/agent/email-state.ts`); one file per segment and the ordering
+  file under `src/agent/prompt/`, with the caching decisions at the head of
+  `src/agent/prompt/email-prompt.ts` and in `docs/architecture/agent.md`; the confidence
+  treatment in `src/agent/confidence.ts`, its lines the settings `HELPER_CONFIDENCE_HIGH` and
+  `HELPER_CONFIDENCE_LOW` (94da675); the tool module's stub in `src/agent/tools/tools.ts`
+  (87569f0); the order (46ff79c); the salutation in `src/agent/salutation.ts` (7ca239d); the
+  build copying the prompt texts into `dist/` (70533c8). The linter no longer formats
+  `src/agent/prompts/` (768beca), since those texts are sent as written. Departures, written
+  into the edge contracts above: the confidence lines are passed beside the state; the layouts'
+  section markers; unknown hints left out; the drafts carry issues, not verdicts; the tools
+  layout's placeholder sentence; the salutation's blank lines and its refusal by shape. Nothing
+  calls these yet; no model was asked.
+- 2026-12-23: The strategy for confidence written into `README.md`, and the push chain and
+  the prompt-review skill told to keep it up to date. One real call was made with the
+  drafted prompt through `test-model`, for the brief's first example with the direct tone; the
+  body it returned passed the six rules once the greeting and sign-off were added.
+- 2026-12-23: Brought onto the build line that holds the hello graph as built. This plate's
+  questions are renumbered so they do not collide with other branches: OPEN-21 to OPEN-27
+  became OPEN-30 to OPEN-36, in that order.
+- 2026-12-23: `alert` changed from the standing rules to the guards' issues on the latest
+  draft, and moved to the end of the prompt; the six rules moved into `instruction`. The
+  greeting and the sign-off taken out of the model's hands. The prompt drafts changed to
+  match: `src/agent/prompts/alert.md` removed and its rules joined to `instruction.md`,
+  `alert.layout.md` added, the two tone texts and `turn-history.layout.md` reworded. OPEN-32,
+  OPEN-34 and OPEN-35 resolved; OPEN-36 logged.
+- 2026-12-23: `background` changed from the helper's hints to a fixed text about Raphie, and
+  moved into the fixed part of the prompt; the hints moved into `company_info`. The handling
+  of confidence written into the data model with its sources. The prompt drafts under
+  `src/agent/prompts/` changed to match: `background.md` added, the hints' layout merged into
+  `company-info.layout.md`, and `instruction.md` reworded. OPEN-34 and OPEN-35 logged.
+- 2026-12-23: The email graph, the prompt's segments, the caching decisions, the handling of
+  a rejected draft and the tool module's stub written into the plate. OPEN-32 and OPEN-33
+  logged. A first draft of the fixed segments' texts is being written under
+  `src/agent/prompts/` for review; no code is built.
 - 2026-12-23: Built, in the commit that adds this entry, on the proposed packages, pinned:
   `@langchain/langgraph` 1.8.2, `@langchain/core` 1.5.7, and `zod` 4.6.7, which LangGraph
   requires beside it. `src/agent/handler-chat-model.ts` is the chat model of our own;

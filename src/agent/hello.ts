@@ -49,7 +49,8 @@ export interface Guard {
 
 export interface HelloRun {
   runKey: string;
-  request: ModelRequest;
+  /** The step names the request's kind itself. */
+  request: Omit<ModelRequest, "kind">;
 }
 
 export interface HelloAnswer {
@@ -63,7 +64,7 @@ export interface HelloAnswer {
 export const HELLO_STEP = "hello";
 
 const HelloStateShape = Annotation.Root({
-  request: Annotation<ModelRequest>(),
+  request: Annotation<HelloRun["request"]>(),
   answer: Annotation<HelloAnswer>(),
   verdicts: Annotation<Record<string, unknown>>({
     reducer: (earlier, added) => ({ ...earlier, ...added }),
@@ -79,7 +80,8 @@ export type HelloState = typeof HelloStateShape.State;
  */
 export async function runHello(run: HelloRun, parts: HelloParts): Promise<HelloAnswer> {
   const graph = helloGraph(run.runKey, parts);
-  const state = await runCheckpointed(graph, run, parts.recorder);
+  const firstState = { request: run.request };
+  const state = await runCheckpointed(graph, { ...run, firstState }, parts.recorder);
   return state.answer;
 }
 
@@ -102,15 +104,18 @@ export async function rebuiltHelloCall(
   from: RunCheckpoint,
   parts: Pick<HelloParts, "checkpointer" | "handler">,
 ): Promise<RebuiltCall> {
-  const request = await promptAt(from, parts.checkpointer);
+  const request = { kind: HELLO_STEP, ...(await promptAt(from, parts.checkpointer)) };
   return { request, ...parts.handler.callFor(request) };
 }
 
 /** The request the run was given: in the state from LangGraph's first step on, its input before. */
-async function promptAt(from: RunCheckpoint, checkpointer: Checkpointer): Promise<ModelRequest> {
+async function promptAt(
+  from: RunCheckpoint,
+  checkpointer: Checkpointer,
+): Promise<HelloRun["request"]> {
   const saved = await savedChannelsAt(checkpointer, from);
   const asGiven = saved[START] as Partial<HelloState> | undefined;
-  const request = (saved.request as ModelRequest | undefined) ?? asGiven?.request;
+  const request = (saved.request as HelloRun["request"] | undefined) ?? asGiven?.request;
   if (request === undefined) throw new NoSavedPromptError(from);
   return request;
 }
@@ -183,6 +188,7 @@ function compiledHello(
 function modelStep(runKey: string, parts: HelloParts) {
   const chatModel = new HandlerChatModel({
     handler: parts.handler,
+    requestKind: HELLO_STEP,
     listeners: {
       onEvent: parts.onEvent,
       onCallFinished: (call) => storeModelCall(parts.recorder, { runKey, step: HELLO_STEP }, call),

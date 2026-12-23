@@ -1,8 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { buildEmailPrompt } from "../../src/agent/prompt/email-prompt.ts";
+import { firstDraftState } from "../agent/prompt/email-states.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
 
 const PROJECT_ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -68,4 +70,27 @@ describe("the project's scripts", () => {
     npm(project, "start");
     expect(existsSync(join(project, "dist", "added-later.js"))).toBe(true);
   });
+
+  test("the compiled copy builds the email prompt from the texts the build put beside it", {
+    timeout: SCRIPT_TIMEOUT_MS,
+  }, () => {
+    expect(npm(project, "run", "build").status).toBe(0);
+    rmSync(join(project, "src", "agent", "prompts"), { recursive: true });
+    const compiled = promptFromTheCompiledCopy(project);
+    expect(compiled.stderr).toBe("");
+    expect(JSON.parse(compiled.stdout)).toEqual(buildEmailPrompt(firstDraftState()));
+  });
 });
+
+/** Runs the compiled prompt builder in its own Node process, as npm start would load it. */
+function promptFromTheCompiledCopy(project: string) {
+  const script = [
+    'import { buildEmailPrompt } from "./dist/agent/prompt/email-prompt.js";',
+    `const state = ${JSON.stringify(firstDraftState())};`,
+    "process.stdout.write(JSON.stringify(buildEmailPrompt(state)));",
+  ].join("\n");
+  return spawnSync("node", ["--input-type=module", "--eval", script], {
+    cwd: project,
+    encoding: "utf8",
+  });
+}

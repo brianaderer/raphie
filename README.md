@@ -142,7 +142,8 @@ npm run build
 npm start -- --helper-stub high-confidence test-endpoint --body '{"name":"Big Bet Sports"}'
 ```
 
-The build prints only the command it runs. The second command asks for the URL and answers as in
+The build prints only the command it runs. It compiles the code into `dist/` and copies the files
+under `src/` that are not TypeScript, the prompt texts, to the same places there. The second command asks for the URL and answers as in
 step 3. `npm start` takes the same commands as `npm run cli`, and compiles again by itself when the
 source is newer.
 
@@ -198,8 +199,8 @@ is opened.
 ## Settings
 
 Set these in `.env`, or in front of a command for one run (`LOG_LEVEL=trace npm run cli -- ...`),
-which wins over the file. All but the key are optional. Limits are whole numbers above zero; a limit
-that you uncomment must be given a value.
+which wins over the file. All but the key are optional. Limits are whole numbers above zero, and
+the two confidence lines numbers from 0 to 1; a setting that you uncomment must be given a value.
 
 | Setting | Unset | What it does |
 |---|---|---|
@@ -209,11 +210,17 @@ that you uncomment must be given a value.
 | `HELPER_MAX_ATTEMPTS` | `3` | How many attempts one request may make |
 | `HELPER_TOTAL_BUDGET_MS` | `60000` | How long one request may take in all |
 | `HELPER_FIRST_BACKOFF_MS` | `500` | The first wait between attempts, which then doubles |
+| `HELPER_CONFIDENCE_HIGH` | `0.7` | A helper's answer at or above this confidence is given to the model as facts (see "How the tool handles confidence") |
+| `HELPER_CONFIDENCE_LOW` | `0.4` | At or above this, and below the line above, only the broad kind of company is given; below it, no hint is given. It may not be above `HELPER_CONFIDENCE_HIGH`. |
+| `HELPER_SLOW_ALERT_MS` | `5000` | An attempt on the helper that takes longer than this prints an alert |
+| `GUARDS_MAX_DRAFTS` | `3` | The most drafts of one email the model is asked for: the first, and a rewrite after each rejection. When the last is rejected, no email is output |
 | `LOG_DIRECTORY` | `logs` | The folder for the logs |
 | `LOG_LEVEL` | `debug` | The least level written: `trace`, `debug`, `info`, `warn`, `error` or `fatal` |
 | `OPENAI_ATTEMPT_TIMEOUT_MS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_TOTAL_BUDGET_MS`, `OPENAI_FIRST_BACKOFF_MS` | the matching `HELPER_` limit | The same four limits, for requests to OpenAI |
 | `OPENAI_SLOW_ALERT_MS` | `5000` | An attempt on the model that takes longer than this prints an alert |
 | `OPENAI_BASE_URL` | OpenAI's own address | Where OpenAI's API is, for a proxy |
+| `OPENAI_PROMPT_CACHING` | `on` | `on` or `off`. On, each request to OpenAI carries a cache key named for its kind, and the input tokens served from OpenAI's prompt cache are counted in the model call tally (`logs/model-calls-<day>.log`). Off, neither. OpenAI caches a prompt's opening on its own either way. |
+| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | The OpenAI model that turns text into vectors, for the scores. No command uses it yet |
 | `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. It may carry a name and password; the address and its password are kept out of the log and out of every stored record of a run. |
 | `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
 | `DATABASE_PORT` | `54329` | The port the tool's own Postgres listens on |
@@ -329,6 +336,59 @@ What the brief requires of the tool here:
   works at (an operator, a supplier, an affiliate) and what its support problems are likely to
   be. Which fields add value and which are noise is a judgement the tool makes.
 
+#### How the tool handles confidence
+
+This is the strategy the tool is built to (`plans/10-agent.md`). The code that applies it is
+built: `src/agent/confidence.ts` draws the lines, with this reasoning at its head, and
+`src/agent/prompt/company-info.ts` gives the model what each treatment allows. The email
+graph's hints step chooses the treatment once, when the helper answers, and keeps it with the
+answer, so a run resumed later builds the same prompt even if the lines have changed. The push
+chain checks that this section still says what the code does.
+
+**The program decides, not the model.** The helper's `confidence` is turned into one of three
+treatments in code, before the prompt is built. The model is never shown the number. It is told
+how far it can trust what it is given, in words, so the same confidence always gets the same
+treatment and a test can prove it.
+
+| The helper's answer | What the model is given about the company | How the email speaks |
+|---|---|---|
+| `confidence` of 0.7 or more | the description and every hint, as facts | It states what bears on the company's support work plainly. |
+| `confidence` from 0.4 up to 0.7 | the description, and only `vertical` and `companyType`, as likely and not certain | It speaks as someone looking at the company from outside, and claims nothing specific beyond the description. |
+| `confidence` under 0.4; or missing, below 0 or above 1; or the helper failed | the description alone | It works from the description and fills what that leaves out from what Raphie sees across businesses of that kind, never as a claim about this company. |
+
+**Why three treatments.** The brief gives two anchors, 0.85 and 0.15, and says they must not be
+treated alike. Its two example emails show two ways of speaking about a company. The first
+states specifics as known ("the operational complexity that comes with US requirements"). The
+second speaks from outside ("From the outside, ApexPay Gaming looks like the kind of business
+where…"). The top treatment follows the first example, the middle one follows the second, and
+the bottom one is for an answer the helper itself says it knows little about.
+
+**Why the specific hints need more confidence than the broad ones.** `vertical` and
+`companyType` are broad: if they are slightly off, the email is still roughly right. The other
+four (`operatingRegions`, `supportMotion`, `isCryptoRelated`, `kycAmlIntensity`) are specific
+claims. Telling a company it handles crypto, or works under US rules, when it does not, is the
+kind of error that marks a cold email as careless. So they are used only at the top.
+
+**What fills the gap when confidence is low.** The prompt carries a fixed background on Raphie
+and the support work it does, written from Raphie's own published material. With no hints to
+rely on, the email draws on that: the kinds of request a business of this sort usually faces,
+put as what Raphie sees across such businesses.
+
+**Where the lines sit.** 0.7 and 0.4 are a judgement, not a measurement: the brief gives only
+the two anchors, and the real helper answered nothing but errors while this was built. Each
+line is a setting with that default, so it can be moved once real answers have been seen. A
+confidence exactly on a line gets the treatment above it.
+
+**How a hint is written for the model.** In plain words, not the helper's codes: `b2b_platform`
+is "B2B platform", `high_volume` is "high volume", `true` is "yes", and a list is its items
+joined by commas. A hint the helper did not return, or returned as `unknown` or as an empty list,
+is left out with its label. If that leaves a treatment with no hint to give, as a middling
+answer whose `vertical` and `companyType` are both `unknown` would, the model is told nothing
+else is known, as at the bottom.
+
+**What is never done with a hint.** A hint is never mentioned as a hint, and where it disagrees
+with the description the person typed, the description wins.
+
 ### 4. Rules for the email's text
 
 Raphie's directive is that outbound email must not feel machine-written. The tool enforces all of
@@ -348,6 +408,24 @@ Structure:
 
 The brief's two worked examples, an operator and a payments supplier, show the tailoring
 expected. They are in `docs/challenge-brief.md`.
+
+**The alignment score is a stub.** It is built as a function, `src/guards/alignment.ts`, and
+nothing calls it yet: the email command does not show it. Given a finished email, it makes one
+request to the embedding model, `text-embedding-3-small`, and returns two numbers with the
+model's name:
+
+- **tone alignment**: how much nearer the email's body is to the text of the tone asked for than
+  to the text of the other tone (the first similarity minus the second; positive means nearer
+  the tone asked for);
+- **input-output correlation**: how near the body is to the company's details as the model was
+  given them (higher means the email is about that company).
+
+They are reported only: no email is ever rejected on them, and the six rules above are the only
+things that reject a draft. When the embedding request fails, the email still goes out, with no
+numbers and the reason. What they cannot tell: an embedding mostly measures what a text is about,
+not how it sounds, so the tone number is a rough signal; and the correlation cannot catch an
+invented fact or tell a detail used well from one repeated. Neither is read against a fixed bar.
+The plan is in `plans/12-guards.md` and `plans/15-smoke-and-evals.md`.
 
 ### How it will be judged
 

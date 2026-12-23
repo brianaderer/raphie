@@ -54,12 +54,27 @@ export interface DatabaseSettings {
   embedded: EmbeddedDatabaseSettings;
 }
 
+/**
+ * Where the helper's confidence moves from one treatment of its hints to the next
+ * (plans/10-agent.md, and README.md, "How the tool handles confidence"). A confidence exactly on
+ * a line gets the treatment above it.
+ */
+export interface ConfidenceLines {
+  high: number;
+  low: number;
+}
+
 export interface Settings {
   requestPolicy: RequestPolicy;
   log: LogSettings;
   database: DatabaseSettings;
   /** The go-to-market helper endpoint the tool calls. */
   helperUrl: string;
+  helperConfidenceLines: ConfidenceLines;
+  /** A helper attempt that takes longer than this raises an alert (plans/08-alerts.md). */
+  helperSlowAlertMs: number;
+  /** The most drafts of one email the model is asked for, the first and its rewrites (plans/12-guards.md). */
+  maxDrafts: number;
 }
 
 export type Environment = Record<string, string | undefined>;
@@ -85,6 +100,9 @@ const LOG_DIRECTORY_VARIABLE = "LOG_DIRECTORY";
 const LOG_LEVEL_VARIABLE = "LOG_LEVEL";
 const OPENAI_KEY_VARIABLE = "OPENAI_API_KEY";
 const OPENAI_BASE_URL_VARIABLE = "OPENAI_BASE_URL";
+const OPENAI_PROMPT_CACHING_VARIABLE = "OPENAI_PROMPT_CACHING";
+const SWITCHED_ON = "on";
+const SWITCHED_OFF = "off";
 const HELPER_URL_VARIABLE = "HELPER_URL";
 const DATABASE_URL_VARIABLE = "DATABASE_URL";
 const DATABASE_DIRECTORY_VARIABLE = "DATABASE_DIRECTORY";
@@ -94,6 +112,19 @@ const DEFAULT_EMBEDDED_DATABASE: EmbeddedDatabaseSettings = {
   directory: "data/postgres",
   port: 54329,
 };
+// A judgement, not a measurement: the brief gives only 0.85 and 0.15 as anchors, and the real
+// helper answered nothing but errors while this was built (README.md, "Where the lines sit").
+const DEFAULT_CONFIDENCE_LINES: ConfidenceLines = { high: 0.7, low: 0.4 };
+const CONFIDENCE_HIGH_VARIABLE = "HELPER_CONFIDENCE_HIGH";
+const CONFIDENCE_LOW_VARIABLE = "HELPER_CONFIDENCE_LOW";
+// Proposed: the same limit as a model request's; the brief says only that the helper can take
+// "several seconds", and it was measured answering in 5 to 15 (plans/01-requester.md).
+const DEFAULT_HELPER_SLOW_ALERT_MS = 5_000;
+const HELPER_SLOW_ALERT_VARIABLE = "HELPER_SLOW_ALERT_MS";
+// The first draft and two rewrites (plans/12-guards.md, OPEN-30).
+const DEFAULT_MAX_DRAFTS = 3;
+const MAX_DRAFTS_VARIABLE = "GUARDS_MAX_DRAFTS";
+const DECIMAL_NUMBER = /^\d+(\.\d+)?$/;
 const REAL_HELPER_URL =
   "https://code-challenge-basic-463015353641.us-central1.run.app/company-analysis";
 
@@ -144,6 +175,13 @@ export function readSettings(environment: Environment): Settings {
     log: readLogSettings(environment),
     database: readDatabaseSettings(environment),
     helperUrl: readUrl(environment, HELPER_URL_VARIABLE) ?? REAL_HELPER_URL,
+    helperConfidenceLines: readConfidenceLines(environment),
+    helperSlowAlertMs: readWholeNumber(
+      environment,
+      HELPER_SLOW_ALERT_VARIABLE,
+      DEFAULT_HELPER_SLOW_ALERT_MS,
+    ),
+    maxDrafts: readWholeNumber(environment, MAX_DRAFTS_VARIABLE, DEFAULT_MAX_DRAFTS),
   };
 }
 
@@ -173,6 +211,18 @@ export function readProviderLimits(
 /** Where OpenAI's API is, when it is not the package's own address: a proxy, or a test's server. */
 export function readOpenAiBaseUrl(environment: Environment): string | undefined {
   return readUrl(environment, OPENAI_BASE_URL_VARIABLE);
+}
+
+/**
+ * Whether the OpenAI provider asks for prompt caching and measures it
+ * (plans/07-agentic-request-handler.md). On unless the variable is set to off.
+ */
+export function readOpenAiPromptCaching(environment: Environment): boolean {
+  const value = environment[OPENAI_PROMPT_CACHING_VARIABLE];
+  if (value === undefined || value === "" || value === SWITCHED_ON) return true;
+  if (value === SWITCHED_OFF) return false;
+  const expected = `"${SWITCHED_ON}" or "${SWITCHED_OFF}"`;
+  throw new InvalidSettingError(OPENAI_PROMPT_CACHING_VARIABLE, value, expected);
 }
 
 /** An address that must not carry a name and password, which would be written wherever it is. */
@@ -224,6 +274,27 @@ function readWholeNumber(environment: Environment, variable: string, fallback: n
     throw new InvalidSettingError(variable, value, "a whole number above zero");
   }
   return Number(value);
+}
+
+function readConfidenceLines(environment: Environment): ConfidenceLines {
+  const high = readShare(environment, CONFIDENCE_HIGH_VARIABLE, DEFAULT_CONFIDENCE_LINES.high);
+  const low = readShare(environment, CONFIDENCE_LOW_VARIABLE, DEFAULT_CONFIDENCE_LINES.low);
+  if (low > high) {
+    const expected = `no higher than ${CONFIDENCE_HIGH_VARIABLE}, which is ${high}`;
+    throw new InvalidSettingError(CONFIDENCE_LOW_VARIABLE, String(low), expected);
+  }
+  return { high, low };
+}
+
+/** A number from 0 to 1. */
+function readShare(environment: Environment, variable: string, fallback: number): number {
+  const value = environment[variable];
+  if (value === undefined) return fallback;
+  const share = Number(value);
+  if (!DECIMAL_NUMBER.test(value) || share > 1) {
+    throw new InvalidSettingError(variable, value, "a number from 0 to 1");
+  }
+  return share;
 }
 
 function readDatabaseSettings(environment: Environment): DatabaseSettings {
@@ -278,4 +349,16 @@ function readLogLevel(environment: Environment): LogLevel {
     throw new InvalidSettingError(LOG_LEVEL_VARIABLE, value, `one of ${levels.join(", ")}`);
   }
   return value as LogLevel;
+}
+
+/** A provider module names the variable that chooses one of its models, and the model when unset. */
+export interface ModelNameSetting {
+  variable: string;
+  defaultModel: string;
+}
+
+/** The model a setting names: its variable's value, or the provider's default when unset or empty. */
+export function readModelName(environment: Environment, setting: ModelNameSetting): string {
+  const value = environment[setting.variable]?.trim();
+  return value ? value : setting.defaultModel;
 }

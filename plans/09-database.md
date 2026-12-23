@@ -166,6 +166,8 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The `emails` table has no subject column. The email has no subject line, so the
+  column was never used.
 - 2026-12-23: Every call and every response is stored whole under the run's key, each with
   its time as UTC to the millisecond (`plans/11-checkpointer.md`).
 - 2026-12-23: OPEN-10: Postgres is run by the `embedded-postgres` package for now. It is a
@@ -182,6 +184,13 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The two lines of work joined, in the merge commit that adds this entry: one
+  `emails` migration remains, `migrations/0002_emails_without_sender_or_subject.sql`, written
+  again by `drizzle-kit` from the joined declaration in `src/database/schema.ts`; it drops both
+  `sender_name` and `subject`. The two earlier versions of 0002 (one dropping both columns, one
+  dropping `subject` only, `migrations/0002_emails_without_a_subject.sql`) and their snapshots are
+  gone. Both existed only on branches never released, so no database outside the tests has
+  applied either. Held by `tests/database/migrations.test.ts`, which lists the table's columns.
 - 2026-12-23: Built, in the commit that adds this entry: the `emails` table without
   `sender_name` and `subject`, in a new migration written by `drizzle-kit` from the corrected
   declaration (`migrations/0002_emails_without_sender_or_subject.sql`); the first migration is
@@ -189,6 +198,15 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   `emails`. Held by `tests/database/migrations.test.ts`.
 - 2026-12-23: The `emails` table corrected against the brief: no sender's name, since every
   email is from Raphie, and no subject, since the brief's emails are a body only.
+- 2026-12-23: The `subject` column dropped from `emails`, in the commit that adds this entry:
+  `migrations/0002_emails_without_a_subject.sql`, from a failing test in
+  `tests/database/migrations.test.ts`. No row had been written to the table. Not built: the
+  email graph still writes no row to `emails`.
+- 2026-12-23: The email graph stores the helper's call under the run, one row per attempt,
+  with the step `hints` and the service `helper`, on every path, and each model call under the
+  step `write` (`plans/10-agent.md`, 2ae906b). The sentence above that a call to the helper is
+  not stored yet no longer holds. Not built: the email graph writes no row to `emails`, whose
+  `subject` column must hold a value while the email has no subject line.
 - 2026-12-23: In the commit that adds this entry: `DATABASE_URL` may carry a name and password,
   and the whole address and its password (as written and as decoded) join the values the log
   removes; `RunRecorder` removes the same values from a run's input, its failure text and every

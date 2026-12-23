@@ -27,11 +27,17 @@ afterEach(async () => {
   rmSync(logFolder, { recursive: true });
 });
 
+const KIND = "greeting";
+
 function chatModel(listeners = {}) {
-  return new HandlerChatModel({ handler: handlerAgainst(server, logFolder).handler, listeners });
+  return new HandlerChatModel({
+    handler: handlerAgainst(server, logFolder).handler,
+    requestKind: KIND,
+    listeners,
+  });
 }
 
-function bodySent(): { instructions?: string; input?: string } {
+function bodySent(): { instructions?: string; input?: string; prompt_cache_key?: string } {
   return JSON.parse(server.received[0]?.body ?? "{}");
 }
 
@@ -47,6 +53,11 @@ describe("the chat model that hands each call to the request handler", () => {
       new HumanMessage("Say hello."),
     ]);
     expect(bodySent()).toMatchObject({ instructions: "Answer briefly.", input: "Say hello." });
+  });
+
+  test("asks for its calls as requests of its own kind, which the provider sends as the cache key", async () => {
+    await chatModel().invoke([new HumanMessage("Say hello.")]);
+    expect(bodySent().prompt_cache_key).toBe(KIND);
   });
 
   test("names the provider, the model and the attempts in the message's metadata", async () => {

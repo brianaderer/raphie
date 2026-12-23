@@ -88,6 +88,11 @@ pipeline, by the same path a person's answers do.
 depend on the real helper, which answered only errors on 2026-12-23
 (`docs/helper-endpoint-outage.md`). A flag lets a person use the real helper instead.
 
+*As built (2026-12-23), by the owner's direction for this build:* each pass uses the real helper
+through the graph, as a real run does, at `HELPER_URL` (the real endpoint unless set). A case
+holds no helper answer, and nothing is played; the report gives, per pass, what the helper gave
+and the confidence treatment it earned. Playing a case's answer through the stand-in is not built.
+
 **A suite run**: its own key; when it started; the cases, the runs per case, the spending limit,
 the models (writing and embedding) and the commit of the code; what it spent; how it ended.
 
@@ -113,6 +118,10 @@ options of the command; n is also a setting, `SMOKE_RUNS_PER_CASE`. Five is the 
 a median and a spread worth reading; it is judgement, to be revisited once a first suite run
 shows how much a score varies.
 
+*As built (proposed):* the option is `--passes` and the setting `SMOKE_PASSES_PER_CASE`, since a
+"run" already names a pipeline run and a suite run; and there are five cases (below), so the
+default suite run is 25 passes.
+
 **Reference vectors**: the vectors of the two sample emails and of the two tone texts, computed
 once and kept, keyed by the embedding model's name and a hash of the exact text embedded. A kept
 vector is stale when either changes: the embedding model setting names another model, or the
@@ -120,6 +129,13 @@ text (a sample email, or a tone text in `src/agent/prompts/`) is edited. A stale
 vector is computed again, through the handler, before any case runs. Where they are kept is
 `plans/09-database.md`'s to decide; proposed: a table of their own, `reference_vectors`, so the
 call that made each one is recorded like every other.
+
+*As built (proposed):* the reference texts are embedded once per suite run, in one request
+before any pass, and kept in memory for that run only (`src/evals/vector-book.ts`). Each pass's
+texts are embedded in one request, and a text already embedded in the suite run is not sent
+again. Nothing is kept between suite runs, so no vector can go stale; the cost is one small
+request per suite run. Embedding calls are in the request log whole, and not stored in the
+database under a run key.
 
 **Baselines**: one file per case under `evals/baselines/`, committed, holding the aggregate of the
 accepted suite run, its key, the commit and models it ran on, and the reason it was accepted.
@@ -159,6 +175,13 @@ Proposed beyond the two, each with why it exists:
 The three confidence cases and the missing one share every input but the confidence, so any
 difference between them is the treatment's. `confidence-high` against `confidence-low` is the
 pair C16 asks to be seen to differ.
+
+*As built:* five cases, one file each under `evals/cases/`: `brief-operator`, `brief-payments`,
+`operator-warm`, `payments-direct` and `not-an-operator` (an invented affiliate, Oddsfinder
+Media). The two samples are the brief's output emails word for word, in
+`evals/samples/brief-example-1.txt` and `-2.txt`, a test holding them to the brief. The
+confidence cases, `helper-fails` and `rewrite` are not built: with the real helper there is no
+answer to set per case, and `rewrite` needs a recorded first draft.
 
 ## The scores
 
@@ -382,6 +405,8 @@ own input), and when. An evaluation reads a run's scores back by its run key, be
 calls and checkpoints. The graph's state carries the scores too, so the final checkpoint holds
 them (`plans/11-checkpointer.md`).
 
+*Not built:* the suite's scores are in its results folder only, not in the database.
+
 **The command** *(proposed)*:
 
 ```
@@ -396,6 +421,13 @@ npm run smoke -- [--cases <name,...>] [--runs <n>] [--limit-usd <amount>] [--rea
 - exit code 0 when the suite ran, whatever it found; 1 when a stop in the Flow ended it; 2 for a
   command or setting written wrong.
 
+*As built:* `npm run smoke -- [--cases <name,...>] [--passes <n>] [--limit-usd <dollars>]`, from
+`src/evals/smoke.ts`, with the exit codes above; a database that cannot start also ends it with 1.
+`--real-helper` is not needed (the real helper is the default) and `--accept-baseline` is not
+built (Rollout stage 5). `npm run smoke:compare -- <first folder> <second folder>`
+(`src/evals/compare-results.ts`) prints, per case, the shares and each score's median and spread
+in the two suite runs side by side.
+
 **Never part of `npm test` or of continuous integration.** The suite lives under `evals/`, which
 the test runner does not collect (it collects `tests/**/*.test.ts`, `vitest.config.ts`), and no
 script that `npm run check`, the push hook or `.github/workflows/checks.yml` runs starts it. This
@@ -403,6 +435,11 @@ is how both invariants of `plans/07-agentic-request-handler.md` stand: every cal
 goes through the handler, and the suite is not a test. It is the by-hand replay against live
 models that plan 07 already foresees, run a chosen number of times. The suite's own code is
 tested by `npm test`, offline, against recordings (Tests, below).
+
+*As built (proposed):* the suite's code is under `src/evals/`, beside the arithmetic, so the
+linter, the type check and coverage reach it; only its data (`evals/cases/`, `evals/samples/`)
+and its results are under `evals/`. It stays out of `npm test` because nothing the tests or
+`npm run check` run starts it, which `tests/evals/collection.test.ts` holds.
 
 **A spending limit per suite run** *(proposed)*. `--limit-usd`, or `SMOKE_LIMIT_USD`, with no
 default: the suite does not start without one. Spending is counted from the token counts each
@@ -415,6 +452,11 @@ largest answer seen so far) to what has been spent, and starts no run that would
 person, `evals/results/<suite run key>/`, which git ignores: `report.md` (the aggregate, each
 case held or drifting, and every stop), and one file per run with the email, its checks and its
 scores, beside the case's sample.
+
+*As built (proposed):* the folder is named by the suite run's start time, and holds two files:
+`report.md`, every email by case and pass with the sample beside it, its checks and scores, then
+each case's figures, then the totals; and `results.json`, the same for a program, which
+`npm run smoke:compare` reads. Holding or drifting is not judged (no baseline yet).
 
 **Where the arithmetic lives** *(proposed)*: in `src/evals/` (`cosine.ts`, `aggregate.ts`), not
 under `evals/`, because the guards' alignment score uses the same code and the suite's runner is
@@ -503,6 +545,19 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   embeddings.
 
 ## Change log
+
+- 2026-12-23: Built, in commits e94dc5c, 12f73b8 and 1454a49, with the documentation in the
+  commit that adds this entry: Rollout stages 3 and 4 without their live runs. The settings
+  (`SMOKE_LIMIT_USD`, `SMOKE_PRICES`, `SMOKE_PASSES_PER_CASE`, `SMOKE_RESULTS_DIRECTORY`, in
+  `src/config/config.ts`); the paragraph cut, the known checks (C6, C7, three paragraphs, C10's
+  closing question, no salutation from the model, the record whole) and the scores, whole body and
+  per paragraph, against the sample's paragraph in the same place; the spending limit; five cases
+  and the two samples; the command `npm run smoke`, its report and `results.json`, and
+  `npm run smoke:compare`. Tested end to end through the command against stand-ins on this
+  machine (`tests/evals/smoke-command.test.ts`). No live run has been made. Written into the
+  helper's answer, the cases, the reference vectors, the command, where results are written and
+  where the code lives, each as built. Not built: played helper answers and the cases that need
+  them, `rewrite`, baselines and drift, `--accept-baseline`, scores in the database, the rubric.
 
 - 2026-12-23: Built, in commit 22d7435: Rollout stage 2 in part, the guard-side alignment score
   as a function (`src/guards/alignment.ts`) using `src/evals/cosine.ts`, tested through the real

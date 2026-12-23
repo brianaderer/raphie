@@ -66,3 +66,9 @@ the plan before the code changes.
   departs from the base.
 - Never claim the result is good. Give the owner the prompt, the reply and the pairs to read.
 - Run one call and read it before any batch.
+- The README's account of confidence is kept up to date (ruled 2026-12-23). `README.md` has a
+  section, "How the tool handles confidence", stating how the helper's confidence scores are
+  handled and why. A review of any prompt that carries the helper's hints reads that section
+  beside the prompt and reports every place they differ. A proposed change that alters how
+  confidence is handled names the change to that section with it, and the two change in the
+  same commit.

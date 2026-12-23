@@ -87,6 +87,22 @@ what is the same on every request first, and what varies last:
 A provider caches only above a minimum prompt length, so a short prompt is not cached however
 it is arranged; the structure costs nothing in that case.
 
+**Caching is a switch on the provider.** Each provider's module says whether caching is on
+for it, as it says its limits, and the handler reads the switch from the provider it chose
+for a request. No caller sets it and no caller knows it. *(Proposed: the OpenAI provider's
+switch is the variable `OPENAI_PROMPT_CACHING`, on unless set to off.)*
+
+- On: the provider sends whatever its service needs for a prompt's opening to be reused (for
+  OpenAI, the cache key), and reads the cached-token count out of each response.
+- Off: the provider sends none of that, and no cached-token figure is recorded.
+- The order of a request (what is fixed first, what varies last) is the same either way: it
+  is the caller's arrangement and costs nothing when the switch is off.
+
+*(To be confirmed against OpenAI's documentation when this is built, not checked here:
+whether OpenAI reuses a prompt's opening on its own when no key is sent. If it does, off
+means only that this tool stops asking for and measuring it.)* How the agent arranges its
+prompt for caching, and why, is in `plans/10-agent.md`, Caching.
+
 **Model answer**: the text, with the provider, the model, the duration and the attempts.
 
 **Provider** (an interface; one class per provider, handed to the handler):
@@ -202,6 +218,9 @@ Written first. A real HTTP server on a local port stands in for the provider's s
   instructions, ahead of the input;
 - the cache key is the same for two requests of one kind and differs between kinds;
 - the cached-token count in a response reaches the tally's entry for that attempt;
+- with the provider's caching switched off, a request carries no cache key and its tally entry
+  holds no cached-token figure; switched on, it carries both;
+- the handler takes the switch from the provider chosen for the request, not from its caller;
 - its limits are its defaults when the environment sets none, and each variable replaces its
   own;
 - its model list has one entry; the request it builds names that model and carries the
@@ -226,6 +245,7 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: Caching is a switch at the provider's level in the handler.
 - 2026-12-23: OPEN-12: one time limit covers a whole attempt, a streamed answer included, and
   its default stays 20 seconds. No separate limits for the first text or for silence between
   pieces.
@@ -260,6 +280,8 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The provider's caching switch written into the data model and the tests. Not
+  built.
 - 2026-12-23: The invariant's check built, as proposed, in the commit that adds this entry: the
   linter's `noRestrictedImports` rule in `biome.json` refuses, everywhere but
   `src/model/providers/`, `openai` and the other packages that talk to a model service (the

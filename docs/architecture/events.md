@@ -47,6 +47,20 @@ handed on.
 Three more names appear only in the log: alert raised, alert not delivered, and event listener
 failed.
 
+**Planned, not yet built: the guards' events** (`plans/12-guards.md`). The guards read a
+model request's events and emit four of their own, about one draft of the model's text:
+
+| Event | When | Carries |
+|---|---|---|
+| guards streaming | the first token of a draft arrives | the draft's number |
+| guards checking | the stream has completed and the conditions start | the draft's number |
+| guards reject | at least one condition failed | the draft's number and every issue |
+| guards pass | every condition passed | the draft's number |
+
+They come in that order, ending in reject or pass. While they are emitted the command line
+shows the status and not the draft's text; the text is shown on pass. None of these names is
+in `src/events/events.ts` yet.
+
 `RequestEvent` is a union told apart by `name`, so code that handles each event by a `switch`
 fails the type check when an event is added and not handled.
 

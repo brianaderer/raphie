@@ -300,6 +300,49 @@ What the brief requires of the tool here:
   works at (an operator, a supplier, an affiliate) and what its support problems are likely to
   be. Which fields add value and which are noise is a judgement the tool makes.
 
+#### How the tool handles confidence
+
+This is the strategy the tool is being built to (`plans/10-agent.md`). The step that applies it
+is not built yet; when it is, this section says what the code does, and the push chain checks
+that it still does.
+
+**The program decides, not the model.** The helper's `confidence` is turned into one of three
+treatments in code, before the prompt is built. The model is never shown the number. It is told
+how far it can trust what it is given, in words, so the same confidence always gets the same
+treatment and a test can prove it.
+
+| The helper's answer | What the model is given about the company | How the email speaks |
+|---|---|---|
+| `confidence` of 0.7 or more | the description and every hint, as facts | It states what bears on the company's support work plainly. |
+| `confidence` from 0.4 up to 0.7 | the description, and only `vertical` and `companyType`, as likely and not certain | It speaks as someone looking at the company from outside, and claims nothing specific beyond the description. |
+| `confidence` under 0.4; or missing, below 0 or above 1; or the helper failed | the description alone | It works from the description and fills what that leaves out from what Raphie sees across businesses of that kind, never as a claim about this company. |
+
+**Why three treatments.** The brief gives two anchors, 0.85 and 0.15, and says they must not be
+treated alike. Its two example emails show two ways of speaking about a company. The first
+states specifics as known ("the operational complexity that comes with US requirements"). The
+second speaks from outside ("From the outside, ApexPay Gaming looks like the kind of business
+where…"). The top treatment follows the first example, the middle one follows the second, and
+the bottom one is for an answer the helper itself says it knows little about.
+
+**Why the specific hints need more confidence than the broad ones.** `vertical` and
+`companyType` are broad: if they are slightly off, the email is still roughly right. The other
+four (`operatingRegions`, `supportMotion`, `isCryptoRelated`, `kycAmlIntensity`) are specific
+claims. Telling a company it handles crypto, or works under US rules, when it does not, is the
+kind of error that marks a cold email as careless. So they are used only at the top.
+
+**What fills the gap when confidence is low.** The prompt carries a fixed background on Raphie
+and the support work it does, written from Raphie's own published material. With no hints to
+rely on, the email draws on that: the kinds of request a business of this sort usually faces,
+put as what Raphie sees across such businesses.
+
+**Where the lines sit.** 0.7 and 0.4 are a judgement, not a measurement: the brief gives only
+the two anchors, and the real helper answered nothing but errors while this was built. Each
+line is a setting with that default, so it can be moved once real answers have been seen. A
+confidence exactly on a line gets the treatment above it.
+
+**What is never done with a hint.** A hint is never mentioned as a hint, and where it disagrees
+with the description the person typed, the description wins.
+
 ### 4. Rules for the email's text
 
 Raphie's directive is that outbound email must not feel machine-written. The tool enforces all of

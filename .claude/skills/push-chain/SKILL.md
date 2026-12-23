@@ -146,6 +146,15 @@ the code against every direct instruction in `docs/challenge-brief.md`, using th
 built holds nothing back, unless the owner has said this push is the submission: then every such
 row is reported to the owner before the push is recorded.
 
+**Check the README's account of confidence** (ruled 2026-12-23), in the same pass. `README.md`
+has a section, "How the tool handles confidence", that states how the helper's confidence
+scores are handled: the lines, the treatment on each side, and the reasons. It must say what
+the code and the prompt do. When the range touches anything that decides that (the prompt
+texts under `src/agent/prompts/`, the code that turns a confidence into a treatment, the
+settings for the lines, or the confidence section of `plans/10-agent.md`), read the section
+against them. A difference is a must-fix finding, fixed in the README in the same commit as
+the other fixes. The section is never left describing an earlier strategy.
+
 ### 3.6 Close the chain's worktree
 
 ```bash

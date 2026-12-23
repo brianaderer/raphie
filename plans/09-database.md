@@ -59,7 +59,7 @@ other tables. `id`, `run_key` (references `pipeline_runs`; one run may produce m
 email if it is resumed or re-run), `sender_name`, `recipient_name`, `company_name`, `tone` (an
 enum: direct, warm), `company_description` (what the person typed), `hints` (the helper's
 answer as it was used, JSON, or null when the helper gave none), `hints_used` (whether the
-hints shaped the email, and the confidence that decided it), `subject`, `body`, `word_count`,
+hints shaped the email, and the confidence that decided it), `body`, `word_count`,
 `provider`, `model`, `created_at`. *(The columns are proposed; they follow from the four
 answers the brief asks a person for, the helper's hints and the email itself.)* As built,
 `hints_used` is two columns: `hints_used` (true or false) and `hints_confidence` (the helper's
@@ -165,6 +165,8 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The `emails` table has no subject column. The email has no subject line, so the
+  column was never used.
 - 2026-12-23: Every call and every response is stored whole under the run's key, each with
   its time as UTC to the millisecond (`plans/11-checkpointer.md`).
 - 2026-12-23: OPEN-10: Postgres is run by the `embedded-postgres` package for now. It is a
@@ -181,6 +183,10 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The `subject` column dropped from `emails`, in the commit that adds this entry:
+  `migrations/0002_emails_without_a_subject.sql`, from a failing test in
+  `tests/database/migrations.test.ts`. No row had been written to the table. Not built: the
+  email graph still writes no row to `emails`.
 - 2026-12-23: The email graph stores the helper's call under the run, one row per attempt,
   with the step `hints` and the service `helper`, on every path, and each model call under the
   step `write` (`plans/10-agent.md`, 2ae906b). The sentence above that a call to the helper is

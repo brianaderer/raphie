@@ -74,7 +74,6 @@ export const emails = pgTable("emails", {
   hintsUsed: boolean("hints_used").notNull(),
   /** The helper's confidence that decided whether the hints were used; null with no hints. */
   hintsConfidence: doublePrecision("hints_confidence"),
-  subject: text("subject").notNull(),
   body: text("body").notNull(),
   wordCount: integer("word_count").notNull(),
   provider: text("provider").notNull(),

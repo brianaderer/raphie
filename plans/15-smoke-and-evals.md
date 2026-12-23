@@ -195,6 +195,18 @@ is about the company it was told about. It cannot tell a hint used well from a h
 it cannot catch an invented fact: an email that claims the company handles crypto when it was not
 told so can still score high.
 
+**Paragraph by paragraph** *(decided)*. The body is cut into its paragraphs, at each empty line,
+and each paragraph is embedded on its own, beside the whole body. The brief's two samples are cut
+and embedded the same way. For a case that names a sample, each paragraph is scored against the
+paragraph in the same place in the sample: the introduction against the introduction, the
+company's problems against the company's problems, the call to action against the call to
+action. A body with the right parts in the wrong order then shows as low scores, which the
+whole-body score cannot show. For every case, the tone and input scores above are also taken per
+paragraph *(proposed)*, since the company's details belong in the middle paragraph. Cost: three
+more embedding inputs per run in the same request, and six for the samples, made once. A body
+that does not have three paragraphs gets no paragraph scores, and the structure check below
+reports it.
+
 **Suggestions for accuracy**, each *(proposed)*, with its cost:
 
 1. **Both samples, and the difference.** For the two brief cases, the body against its own sample
@@ -234,6 +246,11 @@ decide later. Here they are checks the suite reports:
 | C8 | commentary on why the company's space suits automation | needs a model to judge (suggestion 3); input-output correlation is a weak stand-in |
 | C9 | a clear value proposition | needs a model to judge (suggestion 3) |
 | C10 | a suggestion of a call or meeting | needs a model to judge (suggestion 3); code can check only that the body ends with a question, which is a structural hint and not the requirement |
+
+On every email produced, its structure *(decided)*: code counts the body's paragraphs, cut at each
+empty line. Any number other than three fails that run of the case, and the share of runs with
+three paragraphs is reported for each case. What each paragraph is about is not judged in code;
+the paragraph scores above are the measure of that.
 
 Also run on every run *(proposed)*:
 
@@ -452,6 +469,12 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: Each generated email is cut into its paragraphs and each paragraph is embedded on
+  its own, and the samples the same way, so the scores are taken paragraph by paragraph as well
+  as for the whole body.
+- 2026-12-23: The suite checks the three-paragraph structure the agent is told to write
+  (`plans/10-agent.md`): an introduction with tailored background, the problems Raphie can solve
+  for this company, and the call to action.
 - 2026-12-23: OPEN-38: the suite stays the project's own code, with every call through the
   request handler. Promptfoo is not used.
 - 2026-12-23: OPEN-37: the embedding model is `text-embedding-3-small`.
@@ -479,6 +502,8 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The structure check and the paragraph scores written into The scores and Known
+  checks. Not built.
 - 2026-12-23: Built, in the commit that adds this entry: the arithmetic of Rollout stage 3, from
   the failing tests `tests/evals/cosine.test.ts` and `tests/evals/aggregate.test.ts`, in
   `src/evals/cosine.ts` and `src/evals/aggregate.ts`. The aggregate gives the number of runs, the

@@ -23,6 +23,9 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 15: each generated email is cut into its paragraphs and each paragraph is embedded on its own, and the brief's samples the same way, so scores are taken paragraph by paragraph as well as for the whole body. | 2026-12-23 |
+| — | Plates 10 and 15: the body has three paragraphs: an introduction with background tailored to the recipient's kind of company, then the problems Raphie can solve for this company, then the call to action. It is a prompt segment of its own, `email_form`, placed high because it is the same for every email, and the smoke suite checks it. | 2026-12-23 |
+| — | Plate 12: a closing quotation mark or bracket straight after sentence punctuation belongs to the sentence it closes, and the sentence ends after it. | 2026-12-23 |
 | OPEN-38 | Plate 15: the smoke and evaluation suite stays the project's own code, with every call through the request handler. Promptfoo is not used. | 2026-12-23 |
 | OPEN-37 | Plates 15 and 12: the embedding model is `text-embedding-3-small`. | 2026-12-23 |
 | — | Plates 07 and 15: the embedding model is added to the OpenAI provider's module as a model definition, and embedding requests go through the model handler, as every model call does. | 2026-12-23 |

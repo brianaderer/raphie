@@ -74,9 +74,10 @@ decided; what each holds is proposed.
 |---|---|---|
 | `identity` | Who is writing and on whose behalf: Raphie, what it does, and who it writes to. | never |
 | `voice` | How a Raphie email reads whatever its tone: like one person writing to another. | never |
+| `email_form` | The form every email has, whoever it goes to: the greeting and sign-off are the program's, and the body is three paragraphs, each with one job: an introduction with background tailored to the recipient's kind of company, then the problems Raphie can solve for this company, then the call to action. | never |
 | `tone` | How this email should sound: one of two fixed texts, for direct and for warm. | with the person's choice; two values |
 | `alert` | What the guards reported on the latest rejected draft, passed back to the model: every issue, each with the rule broken and where. Absent on a first draft. *(Whether the segment keeps this name is OPEN-36.)* | every rewrite |
-| `instruction` | The task: what the body must contain, that no salutation is written, how much to rest on what is known of the company and how much on the background, and what to do when a draft has been passed back. It also holds the rules a draft must never break, the brief's six, as the guards count them. | never |
+| `instruction` | The task: to write the body in the form `email_form` sets out, how much to rest on what is known of the company and how much on the background, and what to do when a draft has been passed back. It also holds the rules a draft must never break, the brief's six, as the guards count them. | never |
 | `company_info` | What the person typed (the recipient's name, the company's name, the description), then what the helper's hints add, with how far they can be trusted; or that nothing else is known. | every run |
 | `background` | What is known about Raphie and the support work it does, from research into the company. The same on every request. | never |
 | `turn_history` | The earlier drafts of this run, each whole, oldest first, and for every draft but the latest the issues found in it. Empty for a first draft. | every draft |
@@ -157,10 +158,10 @@ built: the comment at the head of the code that orders the segments (`src/agent/
 `docs/architecture/agent.md`.
 
 1. **The segments are sent in the order of how often they change, not the order they are
-   named in.** Sent order: `identity`, `voice`, `background`, `instruction`, `tools`, then
-   `tone`, `company_info`, `turn_history`, `alert`. The first five never change between
+   named in.** Sent order: `identity`, `voice`, `email_form`, `background`, `instruction`,
+   `tools`, then `tone`, `company_info`, `turn_history`, `alert`. The first six never change between
    runs; the rest change more often the later they come.
-2. **The first five are the request's instructions and the last four are its input.** That is
+2. **The first six are the request's instructions and the last four are its input.** That is
    the split `plans/07-agentic-request-handler.md` already makes, so the handler needs nothing
    new to keep the fixed part first.
 3. **`tone` is the first thing that varies.** It has two values, so there are two openings in
@@ -349,6 +350,12 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The body has a clear structure of three paragraphs, as the brief's two examples
+  have: an introduction with background tailored to the recipient's kind of company; then the
+  problems Raphie can solve for this company; then the call to action. The smoke suite checks
+  it (`plans/15-smoke-and-evals.md`).
+- 2026-12-23: The structure is a segment of its own, `email_form`, placed high in the prompt,
+  because it is the same for every email. This adds a ninth segment to the eight first named.
 - 2026-12-23: The model writes no salutation. The greeting and the sign-off are added by the
   program, exactly as the brief's examples have them, with no subject line.
 - 2026-12-23: OPEN-32: the `alert` segment holds the issues the guards pass back.
@@ -384,6 +391,15 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The `email_form` segment built, in the commit that adds this entry:
+  `src/agent/prompts/email-form.md` and `src/agent/prompt/email-form.ts`, sent third, after
+  `identity` and `voice`. It takes from `src/agent/prompts/instruction.md` the statement that
+  the program adds the greeting and sign-off, the list of what the body must contain and "two
+  or three paragraphs", and states the three paragraphs and the job of each. No guard checks
+  the number of paragraphs: the guards are the brief's six rules. One real call was made for
+  each of the brief's two examples with the whole prompt; both bodies came back as three
+  paragraphs in that order and, with the greeting and sign-off added, passed the six
+  conditions.
 - 2026-12-23: The checkpointer attached (rollout step 3; `plans/11-checkpointer.md`), in the
   commit that adds this entry. The hello graph also runs the guards it is given, as steps after
   the model's, the hook point for `plans/12-guards.md`; with none given it is the one step.

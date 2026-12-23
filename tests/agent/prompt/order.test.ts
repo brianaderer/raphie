@@ -3,6 +3,7 @@ import { type EmailState, Tone } from "../../../src/agent/email-state.ts";
 import { alertSegment } from "../../../src/agent/prompt/alert.ts";
 import { backgroundSegment } from "../../../src/agent/prompt/background.ts";
 import { companyInfoSegment } from "../../../src/agent/prompt/company-info.ts";
+import { emailFormSegment } from "../../../src/agent/prompt/email-form.ts";
 import { buildEmailPrompt } from "../../../src/agent/prompt/email-prompt.ts";
 import { identitySegment } from "../../../src/agent/prompt/identity.ts";
 import { instructionSegment } from "../../../src/agent/prompt/instruction.ts";
@@ -42,10 +43,16 @@ function isAscending(positions: number[]): boolean {
 }
 
 describe("the order the segments are sent in", () => {
-  test("the instructions are identity, voice, background, then instruction", () => {
+  test("the instructions are identity, voice, email_form, background, then instruction", () => {
     const state = firstDraftState();
     const { instructions } = build(state);
-    const segments = [identitySegment, voiceSegment, backgroundSegment, instructionSegment];
+    const segments = [
+      identitySegment,
+      voiceSegment,
+      emailFormSegment,
+      backgroundSegment,
+      instructionSegment,
+    ];
     expect(
       isAscending(
         positionsIn(

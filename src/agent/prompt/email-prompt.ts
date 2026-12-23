@@ -5,6 +5,7 @@ import { AVAILABLE_TOOLS, toolsSegment } from "../tools/tools.ts";
 import { alertSegment } from "./alert.ts";
 import { backgroundSegment } from "./background.ts";
 import { companyInfoSegment } from "./company-info.ts";
+import { emailFormSegment } from "./email-form.ts";
 import { identitySegment } from "./identity.ts";
 import { instructionSegment } from "./instruction.ts";
 import type { Segment } from "./segment.ts";
@@ -21,10 +22,10 @@ import { voiceSegment } from "./voice.ts";
  * decision keeps the opening the same for as long as possible.
  *
  * 1. The segments are sent in the order of how often they change, not the order they are named
- *    in: identity, voice, background, instruction, tools, then tone, company_info, turn_history,
- *    alert. The first five never change between runs; the rest change more often the later
- *    they come.
- * 2. The first five are the request's instructions and the last four its input. That is the
+ *    in: identity, voice, email_form, background, instruction, tools, then tone, company_info,
+ *    turn_history, alert. The first six never change between runs; the rest change more often
+ *    the later they come.
+ * 2. The first six are the request's instructions and the last four its input. That is the
  *    split the request handler already makes (plans/07-agentic-request-handler.md), and the
  *    instructions are sent first, so the fixed part is always the opening.
  * 3. tone is the first thing that varies. It has two values, so across all runs there are two
@@ -48,6 +49,7 @@ import { voiceSegment } from "./voice.ts";
 const INSTRUCTION_SEGMENTS: readonly Segment[] = [
   identitySegment,
   voiceSegment,
+  emailFormSegment,
   backgroundSegment,
   instructionSegment,
   () => toolsSegment(AVAILABLE_TOOLS),

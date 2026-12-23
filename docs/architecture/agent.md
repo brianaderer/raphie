@@ -26,7 +26,7 @@ sign-off the program puts round the model's body.
 | `timelineOf(runKey, parts)` | `src/agent/timeline.ts` | A finished run's timeline from its key alone: its start and end, each span between them with its duration (the durations add up to the run's), and each stored call with when it was sent and answered. |
 | `EmailState`, `EmailInputs`, `Tone`, `CompanyHints`, `HelperAnswer`, `RejectedDraft`, `DraftIssue` | `src/agent/email-state.ts` | The email graph's state: what the person typed, the helper's answer or that it failed and why, and the rejected drafts, oldest first, each with its number, its text and its issues. |
 | `buildEmailPrompt(state, lines)` | `src/agent/prompt/email-prompt.ts` | The email prompt for the state, as a `ModelRequest`: the fixed segments as its instructions, the varying ones as its input, in the order set by the caching decisions below. `lines` are the confidence lines from the settings. |
-| `identitySegment`, `voiceSegment`, `backgroundSegment`, `instructionSegment`, `toneSegment`, `companyInfoSegment(state, lines)`, `turnHistorySegment`, `alertSegment` | `src/agent/prompt/<segment>.ts` | One segment each, from the state alone. An empty string means the segment is left out. |
+| `identitySegment`, `voiceSegment`, `emailFormSegment`, `backgroundSegment`, `instructionSegment`, `toneSegment`, `companyInfoSegment(state, lines)`, `turnHistorySegment`, `alertSegment` | `src/agent/prompt/<segment>.ts` | One segment each, from the state alone. An empty string means the segment is left out. |
 | `treatmentOf(confidence, lines)`, `HintTreatment`, `HINTS_GIVEN` | `src/agent/confidence.ts` | Turns the helper's confidence into one of three treatments, and says which hints each gives the model. The reasoning for the lines is at the head of the file. |
 | `AgentTool`, `ToolArgument`, `AVAILABLE_TOOLS`, `toolsSegment(tools)` | `src/agent/tools/tools.ts` | The tool module's stub: a tool's definition, the list of tools (empty), and the `tools` segment built from a list. |
 | `withSalutation(body, inputs)`, `SalutationInBodyError` | `src/agent/salutation.ts` | The email as a person sees it: the greeting, the body and the sign-off. A body that already opens with a greeting or closes with a sign-off is refused. |
@@ -80,9 +80,9 @@ seen before, and charges less for that part, but only for an opening that is byt
 same; so each decision keeps the opening the same for as long as possible.
 
 1. The segments are sent in the order of how often they change: `identity`, `voice`,
-   `background`, `instruction`, `tools`, then `tone`, `company_info`, `turn_history`, `alert`.
-   The first five never change between runs; the rest change more often the later they come.
-2. The first five are the request's instructions and the last four its input, the split the
+   `email_form`, `background`, `instruction`, `tools`, then `tone`, `company_info`,
+   `turn_history`, `alert`. The first six never change between runs; the rest change more often the later they come.
+2. The first six are the request's instructions and the last four its input, the split the
    request handler already makes, with the instructions sent first.
 3. `tone` is the first thing that varies. With two values, there are two openings in use, and
    every run of a tone shares its opening up to the company's details.

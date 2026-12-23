@@ -134,6 +134,8 @@ proves that rule bites.
 - [The command line](cli.md): `test-model` puts the handler together and hands it to
   [the agent](agent.md), whose chat model calls it and stores each finished call in
   [the database](database.md).
+- [The guards](guards.md): the alignment score (`src/guards/alignment.ts`) asks `embed(texts)`
+  for its vectors, through a small interface of its own; nothing calls it yet.
 
 ## Configuration and data
 

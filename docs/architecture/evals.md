@@ -45,7 +45,10 @@ Nothing outside itself.
 
 ## Used by
 
-Nothing yet. The tests are in `tests/evals/`.
+- [The guards](guards.md): the alignment score (`src/guards/alignment.ts`) takes its two numbers
+  with `cosineSimilarity`.
+
+The tests are in `tests/evals/`.
 
 ## Configuration and data
 

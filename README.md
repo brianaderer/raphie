@@ -377,13 +377,23 @@ Structure:
 The brief's two worked examples, an operator and a payments supplier, show the tailoring
 expected. They are in `docs/challenge-brief.md`.
 
-**The alignment score is a stub, and is not built yet.** Each finished email is to come back with
-two numbers from an embedding model: how much nearer it is to the tone asked for than to the
-other tone, and how closely it matches what the model was told about the company. They are
-reported only: no email is ever rejected on them, and the six rules above are the only things
-that reject a draft. An embedding mostly measures what a text is about, not how it sounds, so
-treat the tone number as a rough signal. The plan is in `plans/12-guards.md` and
-`plans/15-smoke-and-evals.md`.
+**The alignment score is a stub.** It is built as a function, `src/guards/alignment.ts`, and
+nothing calls it yet: the email command does not show it. Given a finished email, it makes one
+request to the embedding model, `text-embedding-3-small`, and returns two numbers with the
+model's name:
+
+- **tone alignment**: how much nearer the email's body is to the text of the tone asked for than
+  to the text of the other tone (the first similarity minus the second; positive means nearer
+  the tone asked for);
+- **input-output correlation**: how near the body is to the company's details as the model was
+  given them (higher means the email is about that company).
+
+They are reported only: no email is ever rejected on them, and the six rules above are the only
+things that reject a draft. When the embedding request fails, the email still goes out, with no
+numbers and the reason. What they cannot tell: an embedding mostly measures what a text is about,
+not how it sounds, so the tone number is a rough signal; and the correlation cannot catch an
+invented fact or tell a detail used well from one repeated. Neither is read against a fixed bar.
+The plan is in `plans/12-guards.md` and `plans/15-smoke-and-evals.md`.
 
 ### How it will be judged
 

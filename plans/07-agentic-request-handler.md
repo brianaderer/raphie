@@ -114,13 +114,24 @@ prompt for caching, and why, is in `plans/10-agent.md`, Caching.
 
 **Model answer**: the text, with the provider, the model, the duration and the attempts.
 
+**Model embeddings**: one vector per text, in the order of the texts, with the provider, the
+model, the request's id, the duration (from the first attempt sent to the last answered) and the
+attempts.
+
 **Provider** (an interface; one class per provider, handed to the handler):
 - its name;
 - its list of models, each with the name the provider knows it by;
 - its limits (below);
-- how to make a request for one of its models, and how to read the text out of the response.
+- how to make a request for one of its models, and how to read the text out of the response;
+- its **embedding models**, the models that turn text into vectors, in a list of their own
+  (`plans/15-smoke-and-evals.md`). A model is defined by the list it is in: `models` write,
+  `embeddingModels` embed, so the chooser is only ever handed the candidates of one kind
+  *(proposed: two lists, the smallest change that says what each model is for)*;
+- how to make one embeddings request for a list of texts, and how to read the vectors out of the
+  response, one per text, in the order of the texts.
 
-There is one provider, OpenAI, with one model. Which model is fixed when the provider is built,
+There is one provider, OpenAI, with one model that writes, `gpt-5.5`, and one that embeds,
+`text-embedding-3-small`, which `OPENAI_EMBEDDING_MODEL` replaces. Which model is fixed when the provider is built,
 from the models the supplied key can reach *(proposed)*; the brief names none.
 
 **Chooser** (an interface): given the candidates (every model of every provider) and the
@@ -164,6 +175,11 @@ sent with none behaves as it does now.
 **The handler** (`src/model/handler.ts`): made from the providers, the chooser, the tally, the
 alerter and the logger. The limits come from the provider chosen for each request. `complete(modelRequest)` returns a model answer or
 raises a failure that carries every attempt.
+`embed(texts)` returns model embeddings, or raises a failure that carries every attempt: the
+requester's own, or, when the answer does not hold one vector per text, one that says how many
+it held. It chooses among embedding models only, and runs under the same limits, retries, record,
+tally and alerts as a completion. The answer is not streamed: the caller is told the request's
+status events and no tokens.
 
 **A provider** (`src/model/providers/`): the only place that knows a provider's wire format
 and the only place its package is imported. The handler selects a provider and hands the
@@ -289,6 +305,13 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry: the embedding request
+  (`plans/15-smoke-and-evals.md`, Rollout stage 1). The provider gains its embedding models as a
+  list of their own, the embeddings operation and the reading of vectors; the handler gains
+  `embed(texts)`. Embedding attempts reach the request log whole (texts and vectors), the tally
+  under their model, and the alerter. Not built: an embedding request does not hand its finished
+  call to a caller to store, as `complete` does, so it reaches the request log but not the
+  database. No live embedding call has been made.
 - 2026-12-23: Caching built, in `b650d6e`, `7442dc8` and `6512378`. `OPENAI_PROMPT_CACHING` is
   read by `src/config/config.ts`, on unless `off`; the OpenAI provider holds it as its switch.
   A model request carries its kind; on, the provider sends the kind itself as

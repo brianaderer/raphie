@@ -189,6 +189,7 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | `OPENAI_SLOW_ALERT_MS` | `5000` | An attempt on the model that takes longer than this prints an alert |
 | `OPENAI_BASE_URL` | OpenAI's own address | Where OpenAI's API is, for a proxy |
 | `OPENAI_PROMPT_CACHING` | `on` | `on` or `off`. On, each request to OpenAI carries a cache key named for its kind, and the input tokens served from OpenAI's prompt cache are counted in the model call tally (`logs/model-calls-<day>.log`). Off, neither. OpenAI caches a prompt's opening on its own either way. |
+| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | The OpenAI model that turns text into vectors, for the scores. No command uses it yet |
 | `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. It may carry a name and password; the address and its password are kept out of the log and out of every stored record of a run. |
 | `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
 | `DATABASE_PORT` | `54329` | The port the tool's own Postgres listens on |
@@ -375,6 +376,14 @@ Structure:
 
 The brief's two worked examples, an operator and a payments supplier, show the tailoring
 expected. They are in `docs/challenge-brief.md`.
+
+**The alignment score is a stub, and is not built yet.** Each finished email is to come back with
+two numbers from an embedding model: how much nearer it is to the tone asked for than to the
+other tone, and how closely it matches what the model was told about the company. They are
+reported only: no email is ever rejected on them, and the six rules above are the only things
+that reject a draft. An embedding mostly measures what a text is about, not how it sounds, so
+treat the tone number as a rough signal. The plan is in `plans/12-guards.md` and
+`plans/15-smoke-and-evals.md`.
 
 ### How it will be judged
 

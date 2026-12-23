@@ -3,7 +3,7 @@
 [← Index](00-index.md)
 
 Every question is written in full: its plate, what happens today with a real case, each option
-and its cost, and a recommendation (`AGENTS.md`, rules 1 and 5). The next ID is `OPEN-37`;
+and its cost, and a recommendation (`AGENTS.md`, rules 1 and 5). The next ID is `OPEN-39`;
 `OPEN-9` to `OPEN-29` are left for branches not yet merged.
 
 | ID | Question | Raised on |
@@ -23,6 +23,19 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| OPEN-38 | Plate 15: the smoke and evaluation suite stays the project's own code, with every call through the request handler. Promptfoo is not used. | 2026-12-23 |
+| OPEN-37 | Plates 15 and 12: the embedding model is `text-embedding-3-small`. | 2026-12-23 |
+| — | Plates 07 and 15: the embedding model is added to the OpenAI provider's module as a model definition, and embedding requests go through the model handler, as every model call does. | 2026-12-23 |
+| — | Plate 15: the tool needs an embedding model. The same model serves the smoke suite's scores and the alignment score returned with each email. | 2026-12-23 |
+| — | Plates 12 and 15: the embedding check in the guards is a stub, and `README.md` says so. | 2026-12-23 |
+| — | Plates 12 and 15: one way to check alignment, open to better, is alignment with the tone asked for and correlation between what went into the prompt and what came out. It is kept simple. | 2026-12-23 |
+| — | Plates 12 and 15: the guards gain a quick embedding check of each finished email for alignment of tone and of content. Its score is returned with the email and does not gate: no email is rejected on it for now. This replaces, for this check only, the earlier statement that no guard asks a model. | 2026-12-23 |
+| — | Plate 15: the aim is a full evaluation suite. | 2026-12-23 |
+| — | Plate 15: if OpenAI offers an evaluation product or model for this, it is used as well. (OpenAI's product shut down on 2026-11-30; see OPEN-38.) | 2026-12-23 |
+| — | Plate 15: the smoke suite runs the guards and every other known check the project has. | 2026-12-23 |
+| — | Plate 15: suggestions that make the suite more accurate are welcome, each with its cost. | 2026-12-23 |
+| — | Plate 15: the brief's two example emails are the samples. A similarity score is produced from embeddings of a generated email and the sample. | 2026-12-23 |
+| — | Plate 15: there is a smoke suite: tests that run live model calls a set number of times over a set of cases and pin the results against known behaviour, with evaluations built on embeddings. | 2026-12-23 |
 | — | Plate 10: the model writes no salutation. The greeting and the sign-off are added by the program, exactly as the brief's examples have them, with no subject line. | 2026-12-23 |
 | OPEN-32 | Plate 10: the `alert` segment holds the issues the guards pass back. The rules a draft must never break are held in the `instruction` segment. | 2026-12-23 |
 | OPEN-35 | Plate 10: the email follows the brief's wording of what Raphie offers, deflecting repetitive tickets included. | 2026-12-23 |

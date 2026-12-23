@@ -333,3 +333,15 @@ function readLogLevel(environment: Environment): LogLevel {
   }
   return value as LogLevel;
 }
+
+/** A provider module names the variable that chooses one of its models, and the model when unset. */
+export interface ModelNameSetting {
+  variable: string;
+  defaultModel: string;
+}
+
+/** The model a setting names: its variable's value, or the provider's default when unset or empty. */
+export function readModelName(environment: Environment, setting: ModelNameSetting): string {
+  const value = environment[setting.variable]?.trim();
+  return value ? value : setting.defaultModel;
+}

@@ -15,6 +15,12 @@ import type {
   RequestMarks,
 } from "../requester/requester.ts";
 import type { ModelCandidate, ModelChooser } from "./chooser.ts";
+import {
+  durationOfAttempts,
+  type EmbeddingListeners,
+  type ModelEmbeddings,
+  ModelEmbeddingsMissingError,
+} from "./embeddings.ts";
 import type { ModelProvider, ModelRequest } from "./provider.ts";
 import type { ModelCallTally, ModelFigures } from "./tally.ts";
 
@@ -108,10 +114,33 @@ export class ModelRequestHandler {
     }));
   }
 
+  /**
+   * One vector per text, from a model that embeds, under the same limits, retries, record, tally
+   * and alerts as a completion. Raises a failure that carries every attempt.
+   */
+  async embed(
+    texts: readonly string[],
+    listeners: EmbeddingListeners = {},
+  ): Promise<ModelEmbeddings> {
+    const chosen = this.parts.chooser.choose(this.embeddingCandidates(), this.parts.tally);
+    const { provider, model } = chosen;
+    const operation = new OperationKeepingItsLastOutcome(
+      provider.embeddingOperationFor(model, texts),
+    );
+    const { requestId, answer, attempts } = await this.run(chosen, operation, listeners);
+    const vectors = provider.vectorsOf(answer.body);
+    if (vectors.length !== texts.length) {
+      const counts = { vectorCount: vectors.length, textCount: texts.length };
+      throw new ModelEmbeddingsMissingError({ subject: nameOf(chosen), ...counts, attempts });
+    }
+    const durationMs = durationOfAttempts(attempts);
+    return { vectors, provider: provider.name, model, requestId, durationMs, attempts };
+  }
+
   private run(
     chosen: ModelCandidate,
     operation: OperationKeepingItsLastOutcome,
-    listeners: CompletionListeners,
+    listeners: EmbeddingListeners,
   ) {
     return this.parts.requester.run(operation, {
       limits: chosen.provider.limits.requestPolicy,
@@ -130,6 +159,12 @@ export class ModelRequestHandler {
   private candidates(): ModelCandidate[] {
     return this.parts.providers.flatMap((provider) =>
       provider.models.map((model) => ({ provider, model })),
+    );
+  }
+
+  private embeddingCandidates(): ModelCandidate[] {
+    return this.parts.providers.flatMap((provider) =>
+      provider.embeddingModels.map((model) => ({ provider, model })),
     );
   }
 

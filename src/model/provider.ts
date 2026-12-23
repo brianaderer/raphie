@@ -38,4 +38,13 @@ export interface ModelProvider {
   textOf(answerBody: unknown): string;
   /** The input tokens the service served from its cache, as the body reports them; undefined when it reports none. */
   cachedInputTokensOf(answerBody: unknown): number | undefined;
+  /**
+   * The models it offers that turn text into vectors. Kept apart from `models`, which write, so
+   * an embedding request is never sent to a model that writes, nor a completion to one that embeds.
+   */
+  readonly embeddingModels: readonly string[];
+  /** One embeddings request for every text given, for the requester to attempt, retry and record. */
+  embeddingOperationFor(model: string, texts: readonly string[]): Operation;
+  /** The vectors in the body of an answered attempt, one per text, in the order of the texts. */
+  vectorsOf(answerBody: unknown): number[][];
 }

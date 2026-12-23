@@ -47,9 +47,9 @@ the end. An unknown command, or none, prints the usage. An error that a person m
 printed as its message alone, with exit code 2. The database's start-up errors are printed as their
 message alone, with exit code 1. Any other error is left to stop the program.
 
-**`test-model`** makes a run key, records the run as started, and prints `Run: <key>`. Each attempt
-of the model request is stored with what was sent, what came back, and when it was sent and
-answered; the run is then marked succeeded or failed.
+**`test-model`** makes a run key, prints `Run: <key>`, and runs the agent's hello graph under it
+([agent.md](agent.md)), which records the run, stores each attempt of the model call with what was
+sent, what came back, and when it was sent and answered, and marks the run succeeded or failed.
 
 **A command** is an object with a name, its usage, a summary and a `run` function that answers with
 the exit code (`src/cli/command.ts`). A new command is added to the list in `src/cli.ts`.
@@ -73,7 +73,7 @@ person the path. When the stand-in is answering, `test-endpoint` says so before 
 
 ## Uses
 
-- [Configuration](config.md), [the database](database.md), [the request log](logger.md), [the requester](requester.md),
+- [Configuration](config.md), [the agent](agent.md), [the database](database.md), [the request log](logger.md), [the requester](requester.md),
   [events](events.md), [alerts](alerts.md), [model requests](model.md) and
   [the helper stand-in](helper-stub.md).
 - Node's `readline`, for questions, and `parseArgs`, for options.

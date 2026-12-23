@@ -83,8 +83,9 @@ proves that rule bites.
 
 ## Used by
 
-- [The command line](cli.md): `test-model` puts the handler together, calls it, and stores each
-  finished call in [the database](database.md).
+- [The command line](cli.md): `test-model` puts the handler together and hands it to
+  [the agent](agent.md), whose chat model calls it and stores each finished call in
+  [the database](database.md).
 
 ## Configuration and data
 

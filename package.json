@@ -21,13 +21,16 @@
     "start": "node dist/cli.js"
   },
   "dependencies": {
+    "@langchain/core": "1.5.7",
+    "@langchain/langgraph": "1.8.2",
     "cockatiel": "4.0.0",
     "dotenv": "18.0.10",
     "drizzle-orm": "0.45.4",
     "embedded-postgres": "19.0.0-beta.20",
     "openai": "7.82.1",
     "pg": "8.23.1",
-    "pino": "10.4.0"
+    "pino": "10.4.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

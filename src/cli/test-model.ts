@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { type HelloAnswer, runHello } from "../agent/hello.ts";
 import { Alerter } from "../alerts/alerter.ts";
 import { TerminalChannel } from "../alerts/terminal-channel.ts";
 import { readOpenAiBaseUrl, readOpenAiKey, readProviderLimits } from "../config/config.ts";
@@ -6,12 +7,7 @@ import { RunRecorder } from "../database/recorder.ts";
 import { EventName, type RequestEvent } from "../events/events.ts";
 import { createLogger, type Logger } from "../logger/logger.ts";
 import { FirstCandidateChooser } from "../model/chooser.ts";
-import {
-  type CandidateFigures,
-  type FinishedModelCall,
-  type ModelAnswer,
-  ModelRequestHandler,
-} from "../model/handler.ts";
+import { type CandidateFigures, ModelRequestHandler } from "../model/handler.ts";
 import type { ModelRequest } from "../model/provider.ts";
 import { OPENAI_LIMIT_SETTINGS, OpenAiProvider } from "../model/providers/openai.ts";
 import { ModelCallTally } from "../model/tally.ts";
@@ -40,7 +36,7 @@ export const testModel: Command = {
     const request = await modelRequestFrom(commandArguments);
     try {
       return await context.withDatabase((database) =>
-        completeAndRecord(request, handler, new RunRecorder(database)),
+        runAndPrint(request, handler, new RunRecorder(database)),
       );
     } finally {
       // The path of the log first: it is what a person needs if anything after it goes wrong.
@@ -50,54 +46,24 @@ export const testModel: Command = {
   },
 };
 
-/** The name the run's responses are filed under, for the one step this command takes. */
-const STEP = "test-model";
-
-/** One run of the request: recorded as started, each attempt stored, then marked as it ended. */
-async function completeAndRecord(
+/** One run of the hello graph under a new key, which is printed first. */
+async function runAndPrint(
   request: ModelRequest,
   handler: ModelRequestHandler,
   recorder: RunRecorder,
 ): Promise<number> {
   const runKey = randomUUID();
-  await recorder.startRun(runKey, request);
   console.log(`Run: ${runKey}`);
   try {
-    const answer = await handler.complete(request, {
-      onEvent: new StatusPrinter().print,
-      onCallFinished: (call) => storeAttempts(recorder, runKey, call),
-    });
-    await recorder.finishRun(runKey);
+    const answer = await runHello(
+      { runKey, request },
+      { handler, recorder, onEvent: new StatusPrinter().print },
+    );
     printAnswer(answer);
     return EXIT_OK;
   } catch (error) {
-    await recorder.failRun(runKey, String(error));
     printFailure(error);
     return EXIT_FAILED;
-  }
-}
-
-async function storeAttempts(
-  recorder: RunRecorder,
-  runKey: string,
-  call: FinishedModelCall,
-): Promise<void> {
-  const { provider, model, sent } = call;
-  for (const attempt of call.attempts) {
-    await recorder.storeResponse({
-      runKey,
-      step: STEP,
-      service: `${provider} ${model}`,
-      requestKey: attempt.idempotencyKey,
-      attempt: attempt.attempt,
-      request: sent,
-      status: attempt.status,
-      response: attempt.body ?? attempt.error,
-      outcome: attempt.kind,
-      durationMs: attempt.durationMs,
-      sentAt: attempt.sentAt,
-      answeredAt: attempt.answeredAt,
-    });
   }
 }
 
@@ -170,10 +136,10 @@ function statusLineOf(event: Exclude<RequestEvent, { name: EventName.Token }>): 
   }
 }
 
-function printAnswer(answer: ModelAnswer): void {
+function printAnswer(answer: HelloAnswer): void {
   console.log(`Provider: ${answer.provider}`);
   console.log(`Model: ${answer.model}`);
-  console.log(`Attempts: ${answer.attempts.length}`);
+  console.log(`Attempts: ${answer.attempts}`);
 }
 
 function printFailure(error: unknown): void {

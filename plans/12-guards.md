@@ -128,7 +128,8 @@ about, so tone alignment is a weak signal; neither number is read against a fixe
 `src/guards/conditions/`, each exporting one condition, and the wrapper beside them. A
 condition is plain code: it imports no model package and makes no request. Adding a rule is
 adding a file and listing it; the wrapper does not change. The alignment score is not a
-condition and is not listed with them *(proposed: `src/guards/alignment/`)*; it reaches the
+condition and is not listed with them *(proposed: `src/guards/alignment/`; as built, one file,
+`src/guards/alignment.ts`, which is all a stub needs)*; it reaches the
 embedding model only through the agentic request handler, as every model call does
 (`plans/07-agentic-request-handler.md`), so it too imports no model package.
 
@@ -189,9 +190,13 @@ else.
 
 - it runs once per run, after the draft that passed every condition is rendered; never on a
   rejected draft;
-- one embedding request, through the handler, with two inputs: the body and the `company_info`
-  text. The tone texts' vectors are computed once and kept, keyed by the embedding model and a
-  hash of the text, and computed again when either changes (`plans/15-smoke-and-evals.md`);
+- one embedding request, through the handler, with four inputs in this order: the body, the
+  text of the tone asked for, the text of the other tone, and the `company_info` text
+  *(proposed, as built; the plan before had two inputs and the tone texts' vectors kept, keyed
+  by the embedding model and a hash of the text, and computed again when either changes. Keeping
+  them needs a store the stub does not have; embedding the two short tone texts each run costs
+  about a hundred more input tokens, a few millionths of a cent, and the smoke suite's reference
+  vectors (`plans/15-smoke-and-evals.md`) can still keep them later)*;
 - the embedding model is the tool's one embedding model, set by `OPENAI_EMBEDDING_MODEL`,
   `text-embedding-3-small` by default;
 - the two numbers are returned with the email, shown on a line after it, and stored under the
@@ -351,6 +356,17 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   sign-off as the frame; their four events reach the caller's listener; a rejection is
   checkpointed and sent back to the prompt, up to `GUARDS_MAX_DRAFTS` drafts. The request log does
   not record the guards' events yet.
+- 2026-12-23: Built, in commit 22d7435: the alignment score's arithmetic and its one request, as
+  a function the graph is to call (`src/guards/alignment.ts`), from the failing tests in
+  `tests/guards/alignment.test.ts`, which run through the real handler against a local server
+  answering in OpenAI's embeddings shape (`tests/support/alignment-embeddings-server.ts`). It
+  takes the body, the two tone texts and the `company_info` text, and returns both numbers with
+  the embedding model's name, or no numbers and the reason when the request fails after its
+  retries; an empty body raises. The request's four inputs and the single file are written into
+  the edge contracts as proposed. Not built: the call from the graph after the guards pass, the
+  line shown after the email, storing the numbers under the run key, the two alignment events,
+  and the plan's tests that need the graph (no request for a rejected draft, the email returned
+  and stored when the request fails).
 - 2026-12-23: The splitter ends a sentence after closing quotation marks and brackets that
   follow its punctuation. Built with its tests in `868dd4e`.
 - 2026-12-23: Built stages 1 and 2: the shared sentence and word splitting

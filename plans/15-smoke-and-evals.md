@@ -298,8 +298,10 @@ a stub, and `README.md` says so. The simplest thing that meets them *(proposed)*
 full in `plans/12-guards.md`:
 
 - it runs once per run, on the draft that passed the guards, not on rejected drafts;
-- one embedding request, through the handler, with two inputs: the body, and the `company_info`
-  text the model was given. The two tone texts' vectors are the kept reference vectors;
+- one embedding request, through the handler, with four inputs: the body, the two tone texts,
+  and the `company_info` text the model was given *(proposed, as built; the plan before had two
+  inputs, with the tone texts' vectors kept as reference vectors. The stub has no store to keep
+  them in, and embedding them each run adds about a hundred input tokens)*;
 - two numbers come back with the email: **tone alignment** and **correlation between input and
   output**, as defined above, each with the embedding model's name;
 - they are stored under the run key with the email, and the embedding call is stored whole like
@@ -502,6 +504,11 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in commit 22d7435: Rollout stage 2 in part, the guard-side alignment score
+  as a function (`src/guards/alignment.ts`) using `src/evals/cosine.ts`, tested through the real
+  handler against a local server (`tests/guards/alignment.test.ts`). The tone texts are embedded
+  in the same request as the body each run, not kept; written into The guard-side alignment score
+  as proposed. Not built: its call from the graph, storing the scores, the per-paragraph scores.
 - 2026-12-23: The structure check and the paragraph scores written into The scores and Known
   checks. Not built.
 - 2026-12-23: Built, in the commit that adds this entry: the arithmetic of Rollout stage 3, from

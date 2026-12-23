@@ -8,8 +8,11 @@
 checklist rows C21 to C26 of `docs/challenge-criteria.md`). It takes the stream of events of one
 model request, collects the model's text into a draft, and once the request has succeeded runs
 every rule on the whole email. It reports what it found and does nothing more: it does not
-checkpoint, does not ask the model for anything and does not count drafts. The plan is
+checkpoint and does not count drafts, and no condition asks a model for anything. The plan is
 `plans/12-guards.md`.
+
+Beside the conditions, `src/guards/alignment.ts` holds the alignment score, a stub: a quick
+embedding check of a finished email that returns two numbers with it and never rejects it.
 
 Nothing calls it yet. Attaching it to a step of the agent, and handling a rejection, is stage 3
 of the plan.
@@ -29,6 +32,10 @@ of the plan.
 | `verdictOf`, `issueOf` | `src/guards/condition.ts` | Build a verdict and an issue for a condition, so every condition fills them the same way. |
 | `BRIEF_CONDITIONS` | `src/guards/conditions/brief-conditions.ts` | The six conditions, in the brief's order. |
 | `sentencesOf`, `wordsOf`, `firstWordForComparisonOf`, `KNOWN_PREFIXES` | `src/guards/sentences.ts` | The one definition of a sentence and a word that the conditions share. |
+| `scoreAlignment(embedder, email)` | `src/guards/alignment.ts` | The alignment score of a finished email: answers with an `AlignmentScore`. Raises `EmptyBodyError` for a body that is empty or only spaces. |
+| `FinishedEmailToScore` | `src/guards/alignment.ts` | The body (without the greeting and sign-off), the `tone` segment's text the model was given, the other tone's text, and the `company_info` segment's text. |
+| `AlignmentScore` | `src/guards/alignment.ts` | Either scored (`toneAlignment`, `inputOutputCorrelation`, `embeddingModel`) or unavailable (`reason`). |
+| `Embedder` | `src/guards/alignment.ts` | What the score needs of the model request handler: `embed(texts)`. |
 
 ## How it works
 
@@ -58,6 +65,15 @@ A word is a string broken by spaces, so a hyphenated word is one word. Two rules
 first words of sentences: they compare them in lower case and without the punctuation around
 them, so "Furthermore," is the word furthermore.
 
+**The alignment score** (`src/guards/alignment.ts`). One embeddings request, through the model
+request handler, with four texts in this order: the body, the tone asked for, the other tone, the
+company's details. From the four vectors, with `cosineSimilarity` of `src/evals/cosine.ts`: tone
+alignment is the body's similarity to the tone asked for minus its similarity to the other tone;
+input-output correlation is its similarity to the company's details. When the request fails after
+the handler's retries, the failure is caught and returned as unavailable with its message,
+because the owner ruled the score does not gate; this is the one place in the package where a
+failure becomes a value. Nothing is rejected on either number.
+
 **The six conditions**, one file each under `src/guards/conditions/`:
 
 | File | Fails when | The issue's excerpt |
@@ -76,6 +92,9 @@ A condition imports no model package and makes no request.
 
 - [Events](events.md): the request's events it reads, and the guards' event names, events and
   issue type it emits.
+- [Evals](evals.md): `cosineSimilarity` of `src/evals/cosine.ts`, for the alignment score.
+- [Model](model.md): the `ModelEmbeddings` answer (`src/model/embeddings.ts`) of the handler's
+  `embed(texts)`, for the alignment score. It imports no model package.
 
 ## Used by
 
@@ -85,5 +104,9 @@ A condition imports no model package and makes no request.
 
 ## Configuration and data
 
-None. The limits it enforces (one exclamation mark, 30 words) are named constants in their
+The alignment score's embedding model is whichever the handler's providers offer for embedding,
+set by `OPENAI_EMBEDDING_MODEL` (`text-embedding-3-small` by default); the score names the model
+that answered. It stores nothing.
+
+The conditions have none. The limits it enforces (one exclamation mark, 30 words) are named constants in their
 condition's file, as the brief fixes them.

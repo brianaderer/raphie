@@ -301,11 +301,14 @@ describe("the most drafts of one email", () => {
     expect(readSettings({ GUARDS_MAX_DRAFTS: "2" }).maxDrafts).toBe(2);
   });
 
-  test.each(["0", "-1", "two", "1.5"])("GUARDS_MAX_DRAFTS set to %j is refused, naming it", (value) => {
-    const read = () => readSettings({ GUARDS_MAX_DRAFTS: value });
-    expect(read).toThrow(InvalidSettingError);
-    expect(read).toThrow(/^GUARDS_MAX_DRAFTS/);
-  });
+  test.each(["0", "-1", "two", "1.5"])(
+    "GUARDS_MAX_DRAFTS set to %j is refused, naming it",
+    (value) => {
+      const read = () => readSettings({ GUARDS_MAX_DRAFTS: value });
+      expect(read).toThrow(InvalidSettingError);
+      expect(read).toThrow(/^GUARDS_MAX_DRAFTS/);
+    },
+  );
 });
 
 describe("the helper's slow limit", () => {

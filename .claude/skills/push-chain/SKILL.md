@@ -49,13 +49,21 @@ stage 3 changes:
   second pass. See below.
 - **The boot test runs once**, from GitHub after `main` has moved (stage 6), not before the
   push as well.
+- **`main` does not wait for the run on GitHub** (ruled 2026-12-23). Stage 4 is left out: no
+  release branch is pushed. Once 3.8 has recorded HEAD, the release goes straight to `main`
+  (stage 5), through git's own check, which has just run the whole of the project's checks on
+  this machine. The push starts the run on GitHub, on `main`; it is watched in the background
+  and its result reported when it arrives, while the boot test and the next release go ahead.
+  A red run there is told to the owner at once with the failing step and its output, and is
+  then handled as a defect in the full way, outside fast mode: reproduced, a failing test, a
+  fix on a branch, and a run of the chain that does wait for GitHub.
 - **Reviewers and boot tests make no copy of the project** and install nothing; they run what
   they need in the release worktree, one test file at a time. Each copy is about 676 MB, and
   copies filled the disk on 2026-12-23.
 
 What fast mode never skips: the build and the tests of stage 2, git's own check on the push,
-the run on GitHub before `main` moves, and the check that no branch with a held-back commit
-is gathered.
+and the check that no branch with a held-back commit is gathered. The run on GitHub still
+happens and is still reported; fast mode only stops waiting for it.
 
 ## The laundry list
 

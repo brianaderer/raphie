@@ -141,6 +141,13 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: In fast mode `main` moves without waiting for the run on GitHub. The release is
+  pushed straight to `main` once git's own check has passed the whole of the project's checks
+  on this machine; the run on GitHub still happens, is watched afterwards and is reported. A
+  red run there is handled outside fast mode. Outside fast mode the release branch is still
+  pushed and its run watched before `main` moves. The reason: the same checks had just passed
+  locally, no release had gone red on GitHub after passing here, and each wait cost several
+  minutes of every release.
 - 2026-12-23: Findings that do not hold a release go on a laundry list, in `README.md` under
   "Known gaps". After each release the list is handed to subagents in one batch, each on its
   own branch; the next release gathers what they finished. The list never holds a release.
@@ -187,6 +194,9 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Fast mode no longer waits for the run on GitHub before `main` moves, as ruled
+  under Decided: written into `.claude/skills/push-chain/SKILL.md` and `AGENTS.md`, rule 12,
+  in the commit that adds this entry. An instruction an agent follows: no script changed.
 - 2026-12-23: The push chain's fast mode and the laundry list, both ruled under Decided, are written
   into `.claude/skills/push-chain/SKILL.md` and `AGENTS.md`, rule 12 (`d14977e`). They are
   instructions an agent follows: no script changed, so no test covers them.

@@ -327,6 +327,9 @@ No change is finished until its documentation is. It is written with the code, n
    stop and explain it to the owner, who decides whether to push.
    In the chain's fast mode (`/push-chain --fast`, ruled 2026-12-23) there is one review pass
    and only a critical finding is fixed before the push; the skill says what critical means.
+   In fast mode `main` also moves without waiting for the run on GitHub (ruled 2026-12-23):
+   the checks have just passed on this machine, the run is watched afterwards, and a red one
+   is reported at once and handled outside fast mode.
    What is listed and not fixed goes on the laundry list, in `README.md` under "Known gaps",
    and never holds a release: after each release it is handed to subagents in one batch, each
    on its own branch, and the next release gathers what they finished.

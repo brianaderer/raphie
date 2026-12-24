@@ -24,6 +24,11 @@ const A_TYPE_ERROR = "Found 1 error. Watching for file changes.";
 // permission: macOS answers EPERM, not ESRCH, for a group whose processes have all exited.
 const GROUP_HAS_GONE = ["ESRCH", "EPERM"];
 
+// The test tool colours its lines where colour is switched on, as it is on GitHub's machines,
+// and the codes fall inside the very lines waited for.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the escape character opens every colour code
+const COLOUR_CODE = /\u001b\[[0-9;]*m/g;
+
 /** `npm run dev`, started in its own process group so that it can be stopped whole, as Ctrl-C does. */
 class DevScript {
   private output = "";
@@ -50,13 +55,18 @@ class DevScript {
   /** Resolves once `text` has appeared; fails if the script exits or the wait runs out first. */
   async waitFor(text: string): Promise<void> {
     const deadline = Date.now() + WAIT_FOR_OUTPUT_MS;
-    while (!this.output.includes(text)) {
+    while (!this.shown().includes(text)) {
       if (this.child.exitCode !== null || this.child.signalCode !== null)
-        throw new Error(`npm run dev exited before "${text}" appeared:\n${this.output}`);
+        throw new Error(`npm run dev exited before "${text}" appeared:\n${this.shown()}`);
       if (Date.now() > deadline)
-        throw new Error(`"${text}" did not appear in time:\n${this.output}`);
+        throw new Error(`"${text}" did not appear in time:\n${this.shown()}`);
       await pause(200);
     }
+  }
+
+  /** What the script has printed so far, as a person reads it: without the colour codes. */
+  private shown(): string {
+    return this.output.replace(COLOUR_CODE, "");
   }
 
   /** Sends Ctrl-C to the whole group, as a terminal does, and waits for npm to exit. */

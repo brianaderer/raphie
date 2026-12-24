@@ -438,6 +438,20 @@ uses the database at a time: a second one started meanwhile shares the first one
 the first ends and stops it (OPEN-44 in `plans/90-open-questions.md`). Docker is not used:
 the tool is not production-ready, and a container makes the data harder to get in and out.
 
+Every clone and git worktree on one machine uses port `54329` unless `DATABASE_PORT` says
+otherwise. A run that is killed, not ended, leaves its Postgres running and holding that port,
+and the next run from any other folder stops with `Address already in use`
+(OPEN-53 in `plans/90-open-questions.md`). To find the server holding the port:
+
+```bash
+lsof -nP -iTCP:54329 -sTCP:LISTEN
+ps -o command= -p <pid>
+```
+
+The second command prints the server's command line, and the folder after `-D` is the clone it
+belongs to. Stop it with `kill <pid>`, which shuts Postgres down in order and deletes nothing,
+or run on another port for one command: `DATABASE_PORT=54330 npm run cli -- ...`.
+
 The tables are declared in `src/database/schema.ts`. After changing that file, run
 `npm run database:migration`, which writes the change as a new numbered SQL file in
 `migrations/`; commit it with the change. Migrations are applied by themselves when the database

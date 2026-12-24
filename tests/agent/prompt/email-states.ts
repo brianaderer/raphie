@@ -58,7 +58,7 @@ export function withConfidence(confidence: number | undefined): EmailState {
 
 /** The helper's answer as the hints step keeps it: with the treatment its confidence earns. */
 export function answered(hints: CompanyHints): HelperAnswer {
-  return { kind: "answered", hints, treatment: treatmentOf(hints.confidence, CONFIDENCE_LINES) };
+  return { hints, treatment: treatmentOf(hints.confidence, CONFIDENCE_LINES) };
 }
 
 export function issue(rule: string, location: string): DraftIssue {

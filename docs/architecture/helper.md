@@ -36,11 +36,16 @@ request handler (`src/alerts/alerter.ts`).
 
 ## Used by
 
-- [The agent](agent.md): the email graph's hints step.
+- [The agent](agent.md): the email graph's hints step, which lets `HelperUnavailableError` end
+  the run.
+- [The command line](cli.md): `write-email` builds the client (`src/cli/write-email.ts`) and
+  shows `HelperUnavailableError` as the run's failure (`src/cli/email-outcome.ts`).
 - `tests/helper/helper-client.test.ts`, against the helper's stand-in and local servers.
 
 ## Configuration and data
 
-It reads no settings itself. The caller gives it `HELPER_URL` (the real endpoint by default) and
+It reads no settings itself. The caller gives it the address to ask (for a command, `helperUrlOf(context)` in
+`src/cli/command.ts`: the stand-in's, or `HELPER_URL` when a person set one; for the smoke suite,
+always the stand-in's) and
 `HELPER_SLOW_ALERT_MS` (5000 by default), both read by `readSettings`; the requester's limits are
 the `HELPER_` limits. It stores nothing; the caller stores the finished call.

@@ -39,7 +39,7 @@ function headerOf(report: SuiteReport): string[] {
     ["Most drafts per email", String(report.maxDrafts)],
     ["Writing model", report.models.writing.join(", ")],
     ["Embedding model", report.models.embedding.join(", ")],
-    ["Helper", report.helperUrl],
+    ["Helper", "the tool's own stand-in, playing the scenario each case names"],
   ];
   const stop = report.stop === undefined ? [] : [`**Stopped early.** ${report.stop}`, ""];
   return [`# Smoke suite run ${report.suiteKey}`, "", ...tableOf(["", ""], rows), "", ...stop];
@@ -54,17 +54,10 @@ function emailsOfCase(smokeCase: CaseReport): string[] {
     "",
     `Inputs: ${inputs.recipientName}; ${inputs.companyName}; "${inputs.companyDescription}"; ${inputs.tone}.`,
     "",
-    ...helperOfCase(smokeCase),
+    `Helper's stand-in plays: ${smokeCase.helperScenario}.`,
+    "",
     ...(smokeCase.passes.length === 0 ? ["No pass of this case ran.", ""] : []),
     ...smokeCase.passes.flatMap((pass) => passOf(pass, smokeCase)),
-  ];
-}
-
-function helperOfCase(smokeCase: CaseReport): string[] {
-  if (smokeCase.helperStub === undefined) return [];
-  return [
-    `Helper: the helper's stand-in on this machine, playing the scenario ${smokeCase.helperStub}, in place of the helper above.`,
-    "",
   ];
 }
 
@@ -194,7 +187,6 @@ function totalsOf(totals: Usage): string[] {
 
 function helperOf(helper: HelperAnswer | undefined): string {
   if (helper === undefined) return "not recorded";
-  if (helper.kind === "failed") return `gave nothing (${helper.reason}); treatment no_hints`;
   return `answered ${JSON.stringify(helper.hints)}; treatment ${helper.treatment}`;
 }
 

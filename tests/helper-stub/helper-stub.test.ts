@@ -1,9 +1,11 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test } from "vitest";
+import { createHelperMock } from "../../src/helper-mock/helper-mock.ts";
 import {
   type HelperStub,
   StubScenario,
+  startHelperServer,
   startHelperStub,
 } from "../../src/helper-stub/helper-stub.ts";
 import { TSX } from "../support/run-cli.ts";
@@ -168,5 +170,40 @@ describe("closing the stand-in while a slow answer is still waiting", () => {
     );
     const exitCode = await new Promise((resolve) => program.on("close", resolve));
     expect(exitCode).toBe(0);
+  });
+});
+
+describe("the server under the modelled scenario", () => {
+  const MODELLED_FACTS = { vertical: "other" };
+  // The mock's draws: not refused, not held, and the confidence.
+  const ANSWERED_WITH_HALF_CONFIDENCE = [0.9, 0.9, 0.5];
+
+  async function modelledServer() {
+    const mock = createHelperMock({
+      analyse: async () => MODELLED_FACTS,
+      random: drawing(...ANSWERED_WITH_HALF_CONFIDENCE),
+      secretsToHide: [],
+    });
+    stub = await startHelperServer(mock);
+    return stub;
+  }
+
+  test("a body with a description and no name is accepted, and answered when worked out", async () => {
+    const { url } = await modelledServer();
+    const answer = await post(url, '{"description":"Sells odds feeds."}');
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ ...MODELLED_FACTS, confidence: 0.5 });
+  });
+
+  test("a body with neither a name nor a description gets 400", async () => {
+    const { url } = await modelledServer();
+    expect((await post(url, '{"description":"  "}')).status).toBe(400);
+  });
+
+  test("a body that is not JSON gets 400, a GET and another path 404, as in every scenario", async () => {
+    const { url } = await modelledServer();
+    expect((await post(url, '{"name": ')).status).toBe(400);
+    expect((await fetch(url)).status).toBe(404);
+    expect((await post(new URL("/elsewhere", url).href, '{"name":"x"}')).status).toBe(404);
   });
 });

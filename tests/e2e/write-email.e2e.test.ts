@@ -66,6 +66,15 @@ async function checkEveryEmailHolds(result: CliResult, inputs: EmailInputs): Pro
   expect(result.stderr).not.toContain(body);
 }
 
+/** What holds when the helper gives nothing after its retries: the failure is reported, and no email. */
+function checkNoEmailIsWritten(result: CliResult): void {
+  expect(result.exitCode, result.stderr).toBe(1);
+  expect(result.stdout).toBe("");
+  expect(result.stderr).toMatch(/^No email: the helper was unavailable/m);
+  expect(result.stderr).toMatch(/^ {2}attempt \d: answered, unavailable \(503\)/m);
+  expect(result.stderr).not.toMatch(/^Draft /m);
+}
+
 // Slow alerts depend on how fast the real model answered, which a replay cannot repeat, so they
 // are set beyond any answer; the helper's retries are cut short so the unavailable case is quick.
 const STEADY_SETTINGS = {
@@ -102,7 +111,8 @@ describe(`the email command, end to end, on the ${path.mode} path`, () => {
   });
 
   test("write-email riverline direct helper unavailable", async ({ task }) => {
-    await runCase(writeEmailCase(task.name, "always-unavailable", RIVERLINE));
+    const emailCase = writeEmailCase(task.name, "always-unavailable", RIVERLINE);
+    await runCase({ ...emailCase, checkLiveRun: checkNoEmailIsWritten });
   });
 });
 

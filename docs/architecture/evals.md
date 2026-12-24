@@ -6,8 +6,8 @@
 
 `src/evals/` holds the smoke suite of `plans/15-smoke-and-evals.md` and the arithmetic of its
 scores. The suite runs the real email graph a chosen number of passes over a chosen set of cases,
-against the live model and the real helper (or, for a case that names a scenario, the helper's
-stand-in on this machine), runs the guards and every other known check on each
+against the live model and the program's own stand-in helper playing the scenario each case
+names, runs the guards and every other known check on each
 email, scores each email with embeddings, and writes a report for a person and the same as JSON
 for comparing two suite runs. A person runs it (`npm run smoke`); nothing `npm test`,
 `npm run check` or continuous integration runs starts it. Its own tests drive it end to end
@@ -23,9 +23,9 @@ the guards' alignment score (`src/guards/alignment.ts`).
 | `npm run smoke -- [--cases <name,...>] [--passes <n>] [--limit-usd <dollars>]` | `src/evals/smoke.ts` | The command. Exit 0 when the suite ran, whatever it found; 1 when the spending limit, or reference texts that could not be embedded, stopped it, or the database could not start; 2 for an option or setting written wrong or missing, with a line for each. |
 | `npm run smoke:compare -- <first folder> <second folder>` | `src/evals/compare-results.ts` | Prints two suite runs side by side. Exit 2 when a folder holds no `results.json`. |
 | `runSmokeCommand(commandLine, environment)`, `NotReadyError` | `src/evals/smoke-command.ts` | The command's work, and the refusal that names everything missing before any call. |
-| `runSuite(plan, parts)`, `CaseHelper` | `src/evals/suite.ts` | The reference texts, then every pass the limit allows, each case's against the helper `parts.helperFor` gives for it, released after the case; then each case's figures. |
+| `runSuite(plan, parts)` | `src/evals/suite.ts` | The reference texts, then every pass the limit allows, then each case's figures. |
 | `runPass(smokeCase, pass, parts)` | `src/evals/pass.ts` | One run of the email graph under a new run key, its checks and its scores. |
-| `readCases(folder?)`, `chosenCases(cases, names)`, `UnknownCaseError`, `UnknownScenarioError` | `src/evals/cases.ts` | The cases in `evals/cases/` (or the folder given), each with its sample from `evals/samples/` when it has one and the stand-in's scenario when it names one; a scenario that does not exist is refused, naming the case and the scenarios. |
+| `readCases()`, `chosenCases(cases, names)`, `UnknownCaseError` | `src/evals/cases.ts` | The cases in `evals/cases/`, each with its sample from `evals/samples/` when it has one. |
 | `checksOf(email)`, `recordCheckOf(stored, drafts)` | `src/evals/checks.ts` | The checks beside the guards. |
 | `paragraphsOf(text)`, `bodyOfEmail(email)` | `src/evals/paragraphs.ts` | Paragraphs cut at each empty line; the body between the greeting and the sign-off. |
 | `textsToEmbed(texts)`, `scoresOf(texts, book)`, `SCORE` | `src/evals/scores.ts` | The scores of one email, by name. |
@@ -51,22 +51,22 @@ case's sample whole and paragraph by paragraph) are embedded in one request. If 
 suite stops before any case runs, since no score could be computed. They are kept for the suite
 run only, not between runs.
 
-**A case's helper.** Before a case's passes the suite asks for its helper. A case that names no
-scenario gets the helper at `HELPER_URL`. A case that names one (the field `helperStub` in its
-file) gets a helper client pointed at the helper's stand-in (`src/helper-stub/helper-stub.ts`),
-started on this machine for that case, playing that scenario; it is closed after the case's
-passes, however they end, a failed pass or a spending stop included. An open stand-in would keep
-the command from ending, which the tests rely on. The case's report carries the scenario.
-
 **A pass** runs `writeEmail` (`src/agent/email-graph.ts`) under a new run key, with the real
-handler, the case's helper, the recorder and the checkpointer, and guards that keep
-their reports. Whatever way the run ends, the pass reads back the helper's answer and treatment
+handler, the recorder and the checkpointer, guards that keep their reports, and a helper of its
+own: `parts.helperPlaying(case.helperScenario)` (`src/evals/smoke-parts.ts`) starts the stand-in
+on the case's scenario through `startHelperStandIn` and gives back the helper's client pointed
+at it, and the pass closes it when the run has ended. The suite reads neither `HELPER_URL` nor
+`HELPER_STUB`. `readCases` refuses a case file whose `helperScenario` is missing or is no
+scenario, and reads another folder when `SMOKE_CASES_DIRECTORY` names one. The report names each
+case's scenario (`CaseReport.helperScenario`; the line `Helper's stand-in plays: <scenario>.`). Whatever way the run ends, the pass reads back the helper's answer and treatment
 from the run's last checkpoint and the stored calls from the database. Every way the graph can end
-without an email is the pass's failure, with its reason; the suite goes on. For an email: the
+without an email is the pass's failure, with its reason; the suite goes on. A helper that fails
+after its retries is one of those ways: the pass has no email, no writing call and no recorded
+helper answer, and its reason is the helper's failure. For an email: the
 body is the email without its first paragraph (the greeting) and its last (the sign-off); the
 checks run; then one embedding request holds every text not yet embedded: the body, its three
 paragraphs when it has three, and the `company_info` text the model was given, rebuilt from the
-inputs and the helper's answer by the prompt's own segment. A failed request leaves the email and
+inputs and the helper's answer (taken from the run's result) by the prompt's own segment. A failed request leaves the email and
 its checks, with no scores and the reason.
 
 **The checks**: C6, the first name in the greeting; C7, the company's name or its first word in
@@ -93,8 +93,9 @@ each written beside its place and moved in.
 - [The guards](guards.md): `Guards`, the brief's conditions, and `scoreAlignment`.
 - [The model handler](model.md): `ModelRequestHandler`, `OpenAiProvider`, `OPENAI_WRITING_MODELS`.
 - [The helper](helper.md): `GoToMarketHelper`.
-- [The helper's stand-in](helper-stub.md): `startHelperStub` and `StubScenario`, for a case that
-  names a scenario.
+- [The command line](cli.md): `startHelperStandIn` (`src/cli/helper-stand-in.ts`) and the
+  scenario names (`src/cli/stub-flag.ts`), for the stand-in each pass asks
+  ([helper-stub.md](helper-stub.md), [helper-mock.md](helper-mock.md)).
 - [The database](database.md): `openDatabase`, `RunRecorder`; the checkpointer.
 - [Settings](config.md): `readSettings`, `readSmokeSettings`, `readSpendingLimit`, `readOpenAiKey`.
 - [The logger](logger.md) and [the alerts](alerts.md), as every run uses them.
@@ -113,8 +114,7 @@ and a local helper, over real HTTP and a real Postgres.
 - Settings: `OPENAI_API_KEY`, `SMOKE_LIMIT_USD`, `SMOKE_PRICES`, `SMOKE_PASSES_PER_CASE`,
   `SMOKE_RESULTS_DIRECTORY`, `OPENAI_EMBEDDING_MODEL`, and every setting a run of the email graph
   reads.
-- `evals/cases/*.json`: one case per file, `{ why, inputs, sample?, helperStub? }`, where
-  `helperStub` is one of the stand-in's scenario names.
+- `evals/cases/*.json`: one case per file, `{ why, inputs, sample? }`.
 - `evals/samples/brief-example-1.txt` and `-2.txt`: the brief's two output emails, word for word,
   each paragraph on one line. Reference texts only: they never enter a prompt, which the tests
   check.

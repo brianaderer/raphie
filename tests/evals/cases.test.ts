@@ -1,14 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { Tone } from "../../src/agent/email-state.ts";
-import {
-  chosenCases,
-  readCases,
-  UnknownCaseError,
-  UnknownScenarioError,
-} from "../../src/evals/cases.ts";
-import { StubScenario } from "../../src/helper-stub/helper-stub.ts";
+import { chosenCases, readCases, UnknownCaseError } from "../../src/evals/cases.ts";
+
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
 
 const BRIEF = readFileSync(new URL("../../docs/challenge-brief.md", import.meta.url), "utf8");
@@ -64,35 +59,39 @@ describe("the brief's two examples", () => {
   });
 });
 
-describe("a case that names a scenario of the helper's stand-in", () => {
-  let folder: string;
-
-  beforeEach(() => {
-    folder = createScratchFolder("cases");
+describe("the answer the helper's stand-in plays for a case", () => {
+  test("is named by every case, and is a scenario the stand-in has", () => {
+    expect(cases.map((each) => [each.name, each.helperScenario])).toEqual([
+      ["brief-operator", "high-confidence"],
+      ["brief-payments", "low-confidence"],
+      ["not-an-operator", "low-confidence"],
+      ["operator-warm", "high-confidence"],
+      ["payments-direct", "low-confidence"],
+      ["thin-description", "low-confidence"],
+    ]);
   });
 
-  afterEach(() => removeScratchFolder(folder));
+  function folderWithACaseNaming(helperScenario: string | undefined): string {
+    const folder = createScratchFolder("cases");
+    const { inputs } = cases[0] as { inputs: object };
+    const written = { why: "A case written by a test.", inputs, helperScenario };
+    writeFileSync(join(folder, "written-by-a-test.json"), JSON.stringify(written));
+    return folder;
+  }
 
-  test("carries the scenario it names", () => {
-    expect(caseNamed("thin-description")?.helperStub).toBe(StubScenario.LowConfidence);
+  test("may be the modelled scenario", () => {
+    const folder = folderWithACaseNaming("modelled");
+    expect(readCases(folder).map((each) => each.helperScenario)).toEqual(["modelled"]);
+    removeScratchFolder(folder);
   });
 
-  test("a case that names none carries none", () => {
-    expect(caseNamed("brief-operator")).not.toHaveProperty("helperStub");
-  });
-
-  test("a scenario that does not exist is refused, naming the case and the scenarios there are", () => {
-    const inputs = {
-      recipientName: "A",
-      companyName: "B",
-      companyDescription: "C",
-      tone: "direct",
-    };
-    const file = { why: "w", inputs, helperStub: "half-confidence" };
-    writeFileSync(join(folder, "made-up.json"), JSON.stringify(file));
-    const read = () => readCases(folder);
-    expect(read).toThrow(UnknownScenarioError);
-    expect(read).toThrow(/made-up.*half-confidence.*as-specified.*low-confidence/s);
+  test.each([
+    ["names no scenario", undefined],
+    ["names something that is no scenario", "sideways"],
+  ])("a case file that %s is refused, saying which scenarios there are", (_what, named) => {
+    const folder = folderWithACaseNaming(named);
+    expect(() => readCases(folder)).toThrow(/helperScenario.*high-confidence.*modelled/s);
+    removeScratchFolder(folder);
   });
 });
 

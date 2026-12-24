@@ -1,6 +1,5 @@
-import { type EmailInputs, Tone } from "../agent/email-state.ts";
-import { toneSegment } from "../agent/prompt/tone.ts";
-import type { GoToMarketHelper } from "../helper/helper-client.ts";
+import { Tone } from "../agent/email-state.ts";
+import { toneText } from "../agent/prompt/tone.ts";
 import { caseFiguresOf } from "./case-figures.ts";
 import type { SmokeCase } from "./cases.ts";
 import { paragraphsOf } from "./paragraphs.ts";
@@ -19,15 +18,7 @@ export interface SuitePlan {
   passesPerCase: number;
 }
 
-/** The helper one case's passes ask, and how to let it go once they are done. */
-export interface CaseHelper {
-  helper: GoToMarketHelper;
-  release(): Promise<void>;
-}
-
-export interface SuiteParts extends Omit<PassParts, "helper"> {
-  /** The configured helper, or for a case that names a scenario, the stand-in playing it. */
-  helperFor(smokeCase: SmokeCase): Promise<CaseHelper>;
+export interface SuiteParts extends PassParts {
   spending: SpendingLimit;
   /** Told of each pass as it ends, so a person can follow the run. */
   onPass?: (smokeCase: SmokeCase, pass: PassReport) => void;
@@ -69,7 +60,7 @@ async function embedReferenceTexts(
   cases: readonly SmokeCase[],
   parts: SuiteParts,
 ): Promise<TokensUsed[]> {
-  const tones = [Tone.Direct, Tone.Warm].map((tone) => toneSegment(stateWithTone(tone)));
+  const tones = [Tone.Direct, Tone.Warm].map(toneText);
   const samples = cases.flatMap((smokeCase) =>
     smokeCase.sample === undefined
       ? []
@@ -81,11 +72,6 @@ async function embedReferenceTexts(
   return calls;
 }
 
-function stateWithTone(tone: Tone) {
-  const inputs: EmailInputs = { recipientName: "", companyName: "", companyDescription: "", tone };
-  return { inputs, helper: { kind: "failed" as const, reason: "" }, drafts: [] };
-}
-
 /** Runs each case's passes in turn; answers why it stopped early, or nothing when every pass ran. */
 async function runEveryPass(
   plan: SuitePlan,
@@ -93,39 +79,22 @@ async function runEveryPass(
   passes: Map<SmokeCase, PassReport[]>,
 ): Promise<string | undefined> {
   for (const smokeCase of plan.cases) {
-    const stop = await runPassesOfCase(smokeCase, plan.passesPerCase, parts, passes);
-    if (stop !== undefined) return stop;
-  }
-  return undefined;
-}
-
-/** One case's passes, against the helper the parts give for it, released however they end. */
-async function runPassesOfCase(
-  smokeCase: SmokeCase,
-  passesPerCase: number,
-  parts: SuiteParts,
-  passes: Map<SmokeCase, PassReport[]>,
-): Promise<string | undefined> {
-  const { helper, release } = await parts.helperFor(smokeCase);
-  try {
-    for (let pass = 1; pass <= passesPerCase; pass += 1) {
+    for (let pass = 1; pass <= plan.passesPerCase; pass += 1) {
       if (!parts.spending.allowsAnotherPass(parts.settings.maxDrafts)) {
         return parts.spending.stopReason(parts.settings.maxDrafts);
       }
-      const report = await runAndCountPass(smokeCase, pass, { ...parts, helper });
+      const report = await runAndCountPass(smokeCase, pass, parts);
       passes.get(smokeCase)?.push(report);
       parts.onPass?.(smokeCase, report);
     }
-    return undefined;
-  } finally {
-    await release();
   }
+  return undefined;
 }
 
 async function runAndCountPass(
   smokeCase: SmokeCase,
   pass: number,
-  parts: SuiteParts & PassParts,
+  parts: SuiteParts,
 ): Promise<PassReport> {
   const outcome = await runPass(smokeCase, pass, parts);
   parts.spending.record(outcome.calls);

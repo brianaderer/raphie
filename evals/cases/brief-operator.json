@@ -1,5 +1,6 @@
 {
   "why": "The brief's first example (C32), compared with its output email.",
+  "helperScenario": "high-confidence",
   "inputs": {
     "recipientName": "Jane Doe",
     "companyName": "Riverline Sportsbook",

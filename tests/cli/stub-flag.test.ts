@@ -44,6 +44,10 @@ describe("checking a scenario's name", () => {
     expect(checkedScenario("always-unavailable")).toBe(StubScenario.AlwaysUnavailable);
   });
 
+  test("modelled, the helper mock, is a known name", () => {
+    expect(checkedScenario("modelled")).toBe("modelled");
+  });
+
   test("an unknown name is the person's to fix, and the message lists the scenarios", () => {
     expect(() => checkedScenario("sideways")).toThrow(UsageError);
     expect(() => checkedScenario("sideways")).toThrow(/--helper-stub.*always-unavailable/);

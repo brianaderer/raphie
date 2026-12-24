@@ -152,6 +152,10 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   spans add up exactly (`src/agent/timeline.ts`, `tests/checkpointer/timeline.test.ts`). Not
   built: requests' keys derived from the run's key (rollout step 3); the stop with an error
   naming the step when a checkpoint cannot be saved, and its test (OPEN-26); `show-run`.
+- 2026-12-23: Two things this plate relies on are built (`dbb4ed7`): a run of `test-model` has a key,
+  which is printed, and each stored call carries when it was sent and answered, as UTC to the
+  millisecond, in the columns `sent_at` and `answered_at` where this plate proposed `recorded_at`. The
+  checkpointer itself, `--resume`, and requests' keys derived from the run's key are not built.
 - 2026-12-23: The complete record and the UTC millisecond time on every record written into
   the data model and the tests. Not built.
 - 2026-12-23: Plate written.

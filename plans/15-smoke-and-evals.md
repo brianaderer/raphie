@@ -88,10 +88,23 @@ pipeline, by the same path a person's answers do.
 depend on the real helper, which answered only errors on 2026-12-23
 (`docs/helper-endpoint-outage.md`). A flag lets a person use the real helper instead.
 
-*As built (2026-12-23), by the owner's direction for this build:* each pass uses the real helper
-through the graph, as a real run does, at `HELPER_URL` (the real endpoint unless set). A case
-holds no helper answer, and nothing is played; the report gives, per pass, what the helper gave
-and the confidence treatment it earned. Playing a case's answer through the stand-in is not built.
+*As built (decided 2026-12-23, below; this replaces the build in which each pass asked the
+address in `HELPER_URL`):* every case file names, in `helperScenario`, one of the scenarios of
+the program's own stand-in helper (`plans/06-helper-stub.md`): `high-confidence`,
+`low-confidence`, `as-specified`, `always-unavailable`, or `modelled`
+(`plans/14-helper-mock.md`). A case file that names none, or something that is no scenario, is
+refused. Each pass starts the stand-in on the case's scenario, points the helper's client at it
+and nowhere else, runs the graph, and closes it. The suite reads neither `HELPER_URL` nor
+`HELPER_STUB`, so no setting changes which helper a case gets, and no path leads from the suite
+to any other helper. A fixed scenario makes the case the same on every run; `modelled` makes it
+vary, and its model calls are the stand-in's own and are not counted against the spending
+limit *(proposed: left uncounted, since no case uses it yet)*. The report names each case's
+scenario under the case, and gives per pass what the helper answered and the treatment it
+earned. A case cannot yet carry hints of its own or a confidence between the two fixed ones.
+
+A helper that fails after its retries ends the run with no email (`plans/10-agent.md`,
+Decided), so a pass of a case whose scenario is `always-unavailable` is a failed pass with the
+helper's failure as its reason, no writing call and no scores.
 
 *As built (2026-12-23), in part:* a case file may name a scenario of the helper's stand-in
 (`src/helper-stub/helper-stub.ts`) in the field `helperStub`. For such a case the suite starts the
@@ -177,7 +190,7 @@ Proposed beyond the two, each with why it exists:
 | `confidence-middle` | as above | the same hints, confidence 0.55 | none | the middle treatment: only the broad kind of company, as likely |
 | `confidence-low` | as above | the same hints, confidence 0.15 | none | the bottom treatment: C16, 0.15 against 0.85 |
 | `confidence-missing` | as above | the same hints, no confidence field | none | a missing confidence takes the bottom treatment |
-| `helper-fails` | as above | 503 on every attempt | none | C15: an email is still written |
+| `helper-fails` | as above | 503 on every attempt | none | C15: no email is written, and the pass gives the helper's failure as its reason *(superseded: an email is still written)* |
 | `not-an-operator` | an invented affiliate: a site that reviews sportsbooks and sends them players | affiliate, confidence 0.85 | none | C19: the kind of company steers the email; the brief names affiliates |
 | `rewrite` | as `brief-operator` | as `brief-operator` | sample 1 | the path after a rejection: the run is resumed from a checkpoint holding a recorded first draft that breaks two rules, so the live call is the rewrite |
 
@@ -185,12 +198,28 @@ The three confidence cases and the missing one share every input but the confide
 difference between them is the treatment's. `confidence-high` against `confidence-low` is the
 pair C16 asks to be seen to differ.
 
-*As built:* five cases (a sixth, `thin-description`, follows below), one file each under `evals/cases/`: `brief-operator`, `brief-payments`,
-`operator-warm`, `payments-direct` and `not-an-operator` (an invented affiliate, Oddsfinder
-Media). The two samples are the brief's output emails word for word, in
-`evals/samples/brief-example-1.txt` and `-2.txt`, a test holding them to the brief. The
-confidence cases, `helper-fails` and `rewrite` are not built: with the real helper there is no
-answer to set per case, and `rewrite` needs a recorded first draft.
+*As built:* six cases, one file each under `evals/cases/`, each with the scenario the stand-in
+plays for it:
+
+| Case | Scenario | What the stand-in answers |
+|---|---|---|
+| `brief-operator` | `high-confidence` | the operator's hints, confidence 0.85: every hint as fact |
+| `operator-warm` | `high-confidence` | the same |
+| `brief-payments` | `low-confidence` | the payments supplier's hints, confidence 0.15: no hint is given |
+| `payments-direct` | `low-confidence` | the same |
+| `not-an-operator` (an invented affiliate, Oddsfinder Media) | `low-confidence` | a company the stand-in does not know, confidence 0.15: no hint is given |
+| `thin-description` (Northgate Play, a one-line description) | `low-confidence` | the same |
+
+The scenarios of `brief-operator` and `brief-payments` are decided; the other four are
+*(proposed)*. `not-an-operator` was meant to show the kind of company steering the email (C19)
+through a hint that says "affiliate"; no fixed scenario answers that for a company the stand-in
+does not know, so as built the case shows only what the description alone gives. The two
+samples are the brief's output emails word for word, in `evals/samples/brief-example-1.txt` and
+`-2.txt`, a test holding them to the brief. The middle and missing confidence cases,
+`helper-fails` and `rewrite` are not built: a case cannot carry hints or a confidence of its
+own, and `rewrite` needs a recorded first draft. `SMOKE_CASES_DIRECTORY` names another folder of
+case files to run in place of `evals/cases/`; the tests use it to run a case whose helper is
+always unavailable.
 
 *As built (2026-12-23):* a sixth case, `thin-description` *(wording proposed)*: Morgan Reyes,
 Northgate Play, the description "An online sportsbook and casino operator.", warm, no sample,
@@ -326,7 +355,7 @@ Decision E said OpenAI's evaluation product is used if OpenAI offers one. It no 
   to grade outputs already made, with `--model-outputs` (`https://www.promptfoo.dev/docs/configuration/expected-outputs/`).
 
 So the condition of decision E is not met, and nothing of OpenAI's evaluation product is used.
-Promptfoo, its named successor, is not used either (OPEN-38): the suite is the project's own
+Promptfoo, its named successor, is not used either (OPEN-46): the suite is the project's own
 code, so that every call it makes goes through the request handler.
 
 ## The guard-side alignment score
@@ -355,7 +384,7 @@ The smoke suite computes the same two scores the same way, by the same code, and
 
 ## Edge contracts
 
-**The embedding model** is `text-embedding-3-small` (decision J; OPEN-37). The same
+**The embedding model** is `text-embedding-3-small` (decision J; OPEN-45). The same
 model serves both uses, the suite's scores and the guards' alignment score, so a score from one
 can be read beside a score from the other. It is set by `OPENAI_EMBEDDING_MODEL`, with that
 model as its default, like the provider's other settings. It is written into the OpenAI
@@ -439,8 +468,8 @@ npm run smoke -- [--cases <name,...>] [--runs <n>] [--limit-usd <amount>] [--rea
 
 *As built:* `npm run smoke -- [--cases <name,...>] [--passes <n>] [--limit-usd <dollars>]`, from
 `src/evals/smoke.ts`, with the exit codes above; a database that cannot start also ends it with 1.
-`--real-helper` is not needed (the real helper is the default) and `--accept-baseline` is not
-built (Rollout stage 5). `npm run smoke:compare -- <first folder> <second folder>`
+`--real-helper` is not built and will not be (decided 2026-12-23, below), and
+`--accept-baseline` is not built (Rollout stage 5). `npm run smoke:compare -- <first folder> <second folder>`
 (`src/evals/compare-results.ts`) prints, per case, the shares and each score's median and spread
 in the two suite runs side by side.
 
@@ -525,14 +554,19 @@ Written first, under `tests/evals/`, offline: no live model, played back from re
 
 ## Open in this plan
 
-Nothing is logged as open. The items marked *(proposed)* await sign-off.
+Nothing is logged as open (OPEN-48 is resolved: see Decided). The items marked *(proposed)*
+await sign-off.
 
 ## Decided
 
+- 2026-12-23: OPEN-48: the smoke suite asks only the program's own stand-in helper; each case
+  plays a named answer through it. Runs kept before this ruling were all written with no hints
+  and are not comparable with later runs. This replaces each pass asking the helper at the
+  address in the settings.
 - 2026-12-23: One case of the smoke suite has a thin description and runs with the helper's
   stand-in at low confidence, and a case may name a scenario of the stand-in. For the cases that
   name a scenario, this replaces the earlier decision to leave cases that set the helper's
-  answer out for now.
+  answer out for now. *(superseded the same day: every case now names a scenario, and the suite asks only the stand-in)*
 - 2026-12-23: Smoke suite runs are kept in the repository, in a `performance` folder, each
   pinned to its commit, its date and its figures, so that the emails' scores can be tracked
   over time.
@@ -547,9 +581,9 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 - 2026-12-23: The suite checks the three-paragraph structure the agent is told to write
   (`plans/10-agent.md`): an introduction with tailored background, the problems Raphie can solve
   for this company, and the call to action.
-- 2026-12-23: OPEN-38: the suite stays the project's own code, with every call through the
+- 2026-12-23: OPEN-46: the suite stays the project's own code, with every call through the
   request handler. Promptfoo is not used.
-- 2026-12-23: OPEN-37: the embedding model is `text-embedding-3-small`.
+- 2026-12-23: OPEN-45: the embedding model is `text-embedding-3-small`.
 - 2026-12-23: The embedding model is added to the OpenAI provider's module as a model
   definition, and embedding requests go through the model handler, as every model call does.
 - 2026-12-23: The tool needs an embedding model. The same model serves the smoke suite's scores
@@ -563,7 +597,7 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 - 2026-12-23: The aim is a full evaluation suite.
 - 2026-12-23: If OpenAI offers an evaluation product or model for this, it is used as well.
   *(Its condition is not met: OpenAI's evaluation product shut down on 2026-11-30; see above and
-  OPEN-38.)*
+  OPEN-46.)*
 - 2026-12-23: The smoke suite runs the guards and every other known check the project has.
 - 2026-12-23: Suggestions that make the suite more accurate are welcome, each with its cost.
 - 2026-12-23: The brief's two example emails are the samples. A similarity score is produced from
@@ -574,13 +608,31 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The suite moved onto the stand-in helper, in the commit that adds this entry.
+  `src/evals/cases.ts` reads each case's `helperScenario` and refuses a file without a known
+  one; `src/evals/pass.ts` starts the stand-in for each pass through `helperPlaying` and closes
+  it; `src/evals/smoke-parts.ts` builds that from `startHelperStandIn`
+  (`src/cli/helper-stand-in.ts`); the report (`src/evals/suite-report.ts`,
+  `src/evals/markdown-report.ts`) names each case's scenario and no longer holds a helper
+  address. The five case files gained their scenario, and `evals/cases/thin-description.json`
+  was added. `SMOKE_CASES_DIRECTORY` added to `src/config/config.ts`. Tests in
+  `tests/evals/cases.test.ts` and `tests/evals/smoke-command.test.ts`, seen to fail with the
+  client pointed back at the address in the settings. Nothing under `performance/` was changed
+  and no run was kept for this change.
+- 2026-12-23: A pass whose helper fails is now a failed pass, in the commit that adds this
+  entry, because the email graph no longer writes an email without the helper's answer
+  (`plans/10-agent.md`). `src/evals/pass.ts` takes the helper's answer of a produced email from
+  the run's result and no longer puts a stand-in "failed" answer where none was recorded;
+  `src/evals/suite.ts` reads the two tone texts directly. A test in
+  `tests/evals/smoke-command.test.ts` holds the failed pass. The consequence for runs against
+  the real endpoint is logged as OPEN-48. No suite run was made for this change.
 - 2026-12-23: Built, in the commit that adds this entry, from the failing tests in
   `tests/evals/cases.test.ts` and `tests/evals/smoke-command.test.ts`: a case may name a scenario
   of the helper's stand-in, whose passes then ask the stand-in, started for the case and closed
   after it; an unknown scenario is refused when the cases are read; the report names the
   scenario per case. The case `evals/cases/thin-description.json` added. Written into The
   helper's answer in a case and The cases, as built; `README.md` and
-  `docs/architecture/evals.md` updated.
+  `docs/architecture/evals.md` updated. *(superseded the same day: every case now names a scenario, and the suite asks only the stand-in)*
 - 2026-12-23: The six runs kept in `performance/` removed, in the commit that adds this
   entry. Every pass of each had found the real helper endpoint unavailable, so the figures
   measured only emails written without hints. The `smoke-it` skill now refuses to keep a run
@@ -626,8 +678,8 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   into the edge contracts: why vectors are logged whole, the float encoding, the failure for
   missing vectors, and what is not built. No real embedding call has been made.
 
-- 2026-12-23: OPEN-37 and OPEN-38 resolved and written into the edge contracts.
+- 2026-12-23: OPEN-45 and OPEN-46 resolved and written into the edge contracts.
 - 2026-12-23: Plate written. Nothing of it is built. It depends on changes to
   `plans/07-agentic-request-handler.md` (the embedding call) and `plans/09-database.md` (where
-  scores and reference vectors are kept), which are listed here and not made. OPEN-37 and
-  OPEN-38 logged.
+  scores and reference vectors are kept), which are listed here and not made. OPEN-45 and
+  OPEN-46 logged.

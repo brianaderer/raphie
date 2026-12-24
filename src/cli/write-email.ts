@@ -14,7 +14,7 @@ import { GoToMarketHelper } from "../helper/helper-client.ts";
 import { createLogger, type Logger } from "../logger/logger.ts";
 import type { ModelRequestHandler } from "../model/handler.ts";
 import { createRequester } from "../requester/requester.ts";
-import { type Command, type CommandContext, EXIT_FAILED, EXIT_OK } from "./command.ts";
+import { type Command, type CommandContext, EXIT_FAILED, EXIT_OK, helperUrlOf } from "./command.ts";
 import { type EmailRequest, emailRequestFrom } from "./email-inputs.ts";
 import { showEmail, showFailure } from "./email-outcome.ts";
 import { askForWhatIsMissing } from "./email-questions.ts";
@@ -31,6 +31,7 @@ import { modelHandlerFor } from "./model-handler.ts";
  */
 export const writeEmailCommand: Command = {
   name: "write-email",
+  asksTheHelper: true,
   usage:
     "write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct|warm] | --resume <run key>",
   summary:
@@ -64,7 +65,7 @@ async function emailPartsFor(context: CommandContext, made: Made): Promise<Email
     helper: new GoToMarketHelper({
       requester: createRequester({ logger, policy: settings.requestPolicy }),
       alerter,
-      url: settings.helperUrl,
+      url: helperUrlOf(context),
       slowAlertMs: settings.helperSlowAlertMs,
     }),
     recorder: new RunRecorder(database, settings.log.secretValues ?? []),

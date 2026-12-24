@@ -25,6 +25,9 @@ it can be piped to a file. After it come the alignment score, the run's key and 
 path. A run that stopped part-way is resumed by its key (`plans/11-checkpointer.md`). The four
 answers can also be given as options, so the command runs without typing.
 
+Three more commands work on recorded runs, and are built: `show-email`, the viewer of
+`plans/13-email-viewer.md`; and `list-checkpoints` and `resume`, of `plans/11-checkpointer.md`.
+
 What the brief fixes for this command is stated as the brief's, with its row in
 `docs/challenge-criteria.md`; the rest is marked *(proposed)*.
 
@@ -379,6 +382,9 @@ its options, the program with no command running it, and its exit codes.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: The goal now names the three commands on recorded runs, `show-email` (ff2fb6e),
+  `list-checkpoints` (ba39dfb) and `resume` (ba39dfb, then 4b71b8e for both graphs), which it had
+  left out. Text only.
 - 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry. The
   answer with no text keeps its line, and like every other unfinished run it now says
   `To resume it: npm run cli -- resume <key>`: main's two tests that expected

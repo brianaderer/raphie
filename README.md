@@ -7,7 +7,8 @@ brief is kept word for word in `docs/challenge-brief.md`.
 **Where it stands:** the command that asks the brief's four questions and writes the email is
 built: `npm run cli` with nothing after it starts it. So are the commands it is built on, which can
 be run by hand: one that calls an endpoint, one that sends a prompt to the model, and one that shows
-the log. A written email is stored with its run and checkpoints, but not yet as a row of the
+the log. Three more look back at a run by its key: one shows the email it wrote, one lists its
+checkpoints, and one resumes it from a checkpoint. A written email is stored with its run and checkpoints, but not yet as a row of the
 database's `emails` table.
 
 ## Getting started
@@ -474,7 +475,7 @@ cases than the basics. The plan is `plans/16-end-to-end-tests.md`.
 | Command | What it needs | What it does |
 |---|---|---|
 | `npm run test:e2e` | Nothing: no key, no network | Plays each case's recording, from `tests/e2e/recordings/`, to the program, and checks that it prints exactly what it printed when the case was recorded. This is the one CI runs. |
-| `npm run test:e2e:hot` | `OPENAI_API_KEY` in the environment, and the network | Runs each case against the real model and checks only what must hold whatever the model writes. It costs a model call per case. |
+| `npm run test:e2e:hot` | `OPENAI_API_KEY` in the environment, and the network | Runs each case against the real model and checks only what must hold whatever the model writes. It costs real model calls, and embedding calls for the email cases. |
 | `npm run test:e2e:record` | The same as hot | A hot run that also writes each case's recording again, only when its checks hold. Add `-- -t "<case>"` for one case. Read the new file before you commit it. |
 
 The key is read from the environment, not from `.env`, so load it first in the same shell, for

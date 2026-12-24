@@ -136,9 +136,9 @@ is never taken for an empty answer (`write-email` takes it as a `UsageError`, `s
 person leaving). When input is not a terminal, nothing is echoed, so the question's line is ended
 by the module.
 
-**Output.** Results go to standard output; questions, failures and alerts go to standard error. The two
+**Output.** Results go to standard output; questions, failures and alerts go to standard error. The
 commands that make a request print the log file's path after the result, whether it worked or not.
-`test-model` prints the tally's figures after the path, so that a fault in reading them cannot cost the
+`test-model` and a hello run's `resume` print the tally's figures after the path, so that a fault in reading them cannot cost the
 person the path. When the stand-in is answering, `test-endpoint` says so before it sends.
 
 `src/cli/attempts.ts` prints a failed request's attempts, for those commands and `write-email`.

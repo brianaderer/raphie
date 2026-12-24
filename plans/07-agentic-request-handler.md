@@ -311,6 +311,11 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built for resuming a run (`plans/11-checkpointer.md`). In ba39dfb, `callFor` says
+  what a completion would send, without sending it. In d7b1b8d, `chosenModel` names the model a
+  completion would go to now, and `keptTo` gives the same handler with its completions kept to a
+  named model; embeddings are still chosen as before, and a model no provider offers any more is
+  refused before anything is sent. The tests are in `tests/model/handler.test.ts`.
 - 2026-12-23: The text now names the hot and record paths of the end-to-end tests as the one
   exception to a test never calling a live model, and says how recording and replay are built
   by them (`plans/16-end-to-end-tests.md`), replacing the earlier proposal of a provider that

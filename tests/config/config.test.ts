@@ -12,6 +12,7 @@ import {
   readOpenAiPromptCaching,
   readSettings,
 } from "../../src/config/config.ts";
+import { SHORTEST_SECRET } from "../../src/logger/secrets.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
 
 const NOTHING_SET = {};
@@ -243,6 +244,38 @@ describe("the secrets the log must never hold", () => {
 
   test("with no key set, there are none", () => {
     expect(readSettings({}).log.secretValues).toEqual([]);
+  });
+});
+
+describe("a secret too short to be searched for", () => {
+  const shortKey = "k".repeat(SHORTEST_SECRET - 1);
+
+  test("an OpenAI key shorter than the shortest searched is refused, naming the variable", () => {
+    expect(() => readOpenAiKey({ OPENAI_API_KEY: shortKey })).toThrow(MalformedSecretError);
+    expect(() => readOpenAiKey({ OPENAI_API_KEY: shortKey })).toThrow(/OPENAI_API_KEY/);
+  });
+
+  test("the refusal says how long a key must be and does not repeat it", () => {
+    let message = "";
+    try {
+      readOpenAiKey({ OPENAI_API_KEY: shortKey });
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).toContain(String(SHORTEST_SECRET));
+    expect(message).not.toContain(shortKey);
+  });
+
+  test("an OpenAI key exactly as long as the shortest searched is taken", () => {
+    const shortestKey = "k".repeat(SHORTEST_SECRET);
+    expect(readOpenAiKey({ OPENAI_API_KEY: shortestKey })).toBe(shortestKey);
+  });
+
+  test("a database password that short is accepted, and only the whole address is searched for", () => {
+    const local = "postgres://raphie:raphie@127.0.0.1:54329/raphie";
+    const settings = readSettings({ DATABASE_URL: local });
+    expect(settings.database.url).toBe(local);
+    expect(settings.log.secretValues).toEqual([local]);
   });
 });
 

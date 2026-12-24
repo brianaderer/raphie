@@ -183,6 +183,14 @@ describe("test-model, when a service repeats the key back", () => {
     expect(result.exitCode).toBe(2);
     expect(everythingPrinted(result)).not.toContain("second-half");
   });
+
+  test("a key too short to be searched for is refused before any request, and not shown", async () => {
+    const result = await testModel([HELLO], { OPENAI_API_KEY: "dummy77" });
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("OPENAI_API_KEY");
+    expect(everythingPrinted(result)).not.toContain("dummy77");
+    expect(server?.received).toHaveLength(0);
+  });
 });
 
 describe("test-model's record in the database", () => {

@@ -56,7 +56,9 @@ value that raises an error when it is read as `[Unreadable: <the error's name>]`
 **What the hiding does not catch**
 
 - A secret of the program's own that is shorter than eight characters is not searched for, because it
-  could be an ordinary word. It is hidden only under one of the names above.
+  could be an ordinary word. [Configuration](config.md) refuses an OpenAI key that short at start-up,
+  so this applies only to a short database password, which is accepted; the whole database address
+  is still searched for.
 - A secret split across separate lines is not recognised. The pieces of a model's answer are logged
   one to a line at `trace`, which the default level leaves out (OPEN-21 in
   `plans/90-open-questions.md`).
@@ -90,6 +92,7 @@ run's id is left out. A line that is not a log event is shown as it is, after
 - [The smoke suite](evals.md) creates a logger for its runs.
 - [The database](database.md) hides secrets in what it stores, by name and by value, with both
   functions in `src/logger/secrets.ts`.
+- [Configuration](config.md) refuses a key shorter than `SHORTEST_SECRET`.
 - [The helper mock](helper-mock.md) hides secrets in the 503 bodies it sends, with both functions
   in `src/logger/secrets.ts`.
 

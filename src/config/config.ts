@@ -1,4 +1,5 @@
 import { config as loadDotEnv } from "dotenv";
+import { SHORTEST_SECRET } from "../logger/secrets.ts";
 
 /** The one place the program reads its environment (plans/04-groundwork.md). */
 
@@ -170,6 +171,18 @@ export function hasCredentials(url: string): boolean {
   return username !== "" || password !== "";
 }
 
+/**
+ * A key too short to be searched for by its value, so that nothing could keep it out of the log
+ * and the screen. The value is never repeated.
+ */
+export class SecretTooShortError extends MalformedSecretError {
+  constructor(variable: string) {
+    super(variable);
+    this.message = `${variable} is shorter than ${SHORTEST_SECRET} characters, too short to be kept out of the log and the screen by its value, so it is refused. Its value is not shown here.`;
+    this.name = "SecretTooShortError";
+  }
+}
+
 export class MissingSettingError extends Error {
   constructor(variable: string) {
     super(`${variable} is not set. Put it in ${ENVIRONMENT_FILE} (see .env.example).`);
@@ -203,6 +216,7 @@ export function readOpenAiKey(environment: Environment): string {
   const key = environment[OPENAI_KEY_VARIABLE]?.trim();
   if (!key) throw new MissingSettingError(OPENAI_KEY_VARIABLE);
   if (!PRINTABLE_WITHOUT_SPACES.test(key)) throw new MalformedSecretError(OPENAI_KEY_VARIABLE);
+  if (key.length < SHORTEST_SECRET) throw new SecretTooShortError(OPENAI_KEY_VARIABLE);
   return key;
 }
 
@@ -345,13 +359,16 @@ function readSecretValues(environment: Environment): string[] {
 
 /**
  * A database's address carries its password, so the whole address and the password are secret
- * values too: the password as the address writes it, and as it reads once decoded.
+ * values too: the password as the address writes it, and as it reads once decoded. A password
+ * too short to be searched for is not refused, unlike a key: a local Postgres is often reached
+ * with one, such as the tool's own `raphie`, which is also the name of its role and database
+ * and would be cut from every line that names them. The whole address is still searched for.
  */
 function secretsInDatabaseUrl(url: string | undefined): string[] {
   if (url === undefined || !URL.canParse(url)) return [];
   const { password } = new URL(url);
-  if (password === "") return [url];
-  return [url, password, decodedOrAsWritten(password)];
+  const passwordForms = [password, decodedOrAsWritten(password)];
+  return [url, ...passwordForms.filter((form) => form.length >= SHORTEST_SECRET)];
 }
 
 function decodedOrAsWritten(component: string): string {

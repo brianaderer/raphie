@@ -130,6 +130,11 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Decided
 
+- 2026-12-23 *(proposed)*: An OpenAI key shorter than 8 characters, the shortest value the log
+  searches for, is refused at start-up with exit code 2 and without being repeated, so no key the
+  program uses is ever silently left unsearched. A database password that short is accepted, since
+  a local Postgres is often reached with one, such as the tool's own `raphie`, which is also its
+  role's and database's name; only the whole address is searched for then.
 - 2026-12-23: OPEN-19: the readable log shows basic metadata for each event. The complete
   record, every call and every response, is kept in Postgres under the run's key
   (`plans/09-database.md`, `plans/11-checkpointer.md`); the log is for a person watching,
@@ -148,6 +153,10 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry: a key shorter than 8 characters is refused
+  (`SecretTooShortError`, exit 2); a database password that short is left out of the values
+  searched for, and the whole address stays in. Tests in `tests/config/config.test.ts` and
+  `tests/cli/test-model.test.ts`.
 - 2026-12-23: In the commit that adds this entry: a logger's settings must carry the program's
   secret values; leaving them out no longer compiles, where before it built a logger that
   searched for nothing. Every command already passed them; the fallbacks to an empty list are gone.

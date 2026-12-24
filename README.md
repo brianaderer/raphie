@@ -410,16 +410,24 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | `SMOKE_PASSES_PER_CASE` | `5` | How many passes the smoke suite runs on each case; `--passes` wins |
 | `SMOKE_RESULTS_DIRECTORY` | `evals/results` | Where the smoke suite makes one results folder per suite run |
 | `HELPER_MOCK_SHORTEST_HOLD_MS`, `HELPER_MOCK_LONGEST_HOLD_MS` | `5700`, `14900` | Under `--helper-stub modelled`, the shortest and longest time a held answer is held, from the request's arrival |
-| `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. It may carry a name and password; the address and its password are kept out of the log and out of every stored record of a run. |
+| `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. It may carry a name and password; the address and its password are kept out of the log and out of every stored record of a run. A password shorter than 8 characters is accepted, but only the whole address is searched for, not the password alone. |
 | `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
 | `DATABASE_PORT` | `54329` | The port the tool's own Postgres listens on |
 
-The OpenAI key must be on one line with no spaces inside it. `HELPER_URL` and `OPENAI_BASE_URL` must not
+The OpenAI key must be on one line with no spaces inside it, and at least 8 characters long; a
+shorter value could not be told apart from ordinary words, so it could not be kept out of the log
+and the screen. `HELPER_URL` and `OPENAI_BASE_URL` must not
 carry a name and password (`https://name:password@...`). Otherwise a command that uses the setting
 stops with exit code 2 and a message that names the setting and does not repeat its value:
 
 ```
 OPENAI_API_KEY is not in a form that can be used. It must be one line with no spaces, and a URL must not carry a name and password. Its value is not shown here.
+```
+
+or, for a key that is too short:
+
+```
+OPENAI_API_KEY is shorter than 8 characters, too short to be kept out of the log and the screen by its value, so it is refused. Its value is not shown here.
 ```
 
 To correct a key, copy it again from https://platform.openai.com/api-keys and put it after

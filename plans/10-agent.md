@@ -465,6 +465,13 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The industry knowledge in `src/agent/prompts/background.md` condensed, in the
+  commit that adds this entry *(wording proposed)*, from 1,605 words to 1,130. The list of
+  terms no longer defines words a model already holds; it keeps only where they are easy to
+  get wrong: the American and British pairs, the terms with a narrower place than they seem
+  to have, and Raphie's own two. The account of how support works keeps what bears on support
+  work and drops the named British race meetings, the detail of state and British complaint
+  deadlines, the approval some states require to void bets, and affiliates.
 - 2026-12-23: `src/agent/prompts/background.md` gained the industry knowledge and vocabulary,
   in three parts under the part about Raphie: how support works in the industry, the words the
   industry uses, and how to use the section. Its last paragraph was replaced by the third. The

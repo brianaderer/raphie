@@ -37,11 +37,17 @@ export type RecordedResponse =
  */
 export type RecordedEvent = { event?: string; data: unknown } | { comment: string };
 
-/** What the program printed and how it ended, with the parts that vary by run put as placeholders. */
-export interface RecordedOutcome {
+/** What one command printed and how it ended, with the parts that vary by run put as placeholders. */
+export interface PrintedOutcome {
   exitCode: number | null;
   stdout: string[];
   stderr: string[];
+}
+
+/** What the case's last command printed, and for a case of several commands what each before it printed. */
+export interface RecordedOutcome extends PrintedOutcome {
+  /** For a case of several commands, as a person continues a run: each command before the last, in order. */
+  commandsBefore?: PrintedOutcome[];
   /** What the database held of the run, for a case that reads it. */
   storedRun?: unknown;
 }

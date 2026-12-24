@@ -29,3 +29,31 @@ export class FirstCandidateChooser implements ModelChooser {
     return first;
   }
 }
+
+/** A model by the names a run keeps of it: the provider's and the model's own. */
+export interface ModelChoice {
+  provider: string;
+  model: string;
+}
+
+/** The model named is no longer offered by any provider the handler was given. */
+export class ModelNotOfferedError extends Error {
+  constructor(choice: ModelChoice) {
+    super(`No provider offers the model ${choice.provider} ${choice.model} any more.`);
+    this.name = "ModelNotOfferedError";
+  }
+}
+
+/** Chooses one model, named in advance: the one a run first used, so a resume asks it again. */
+export class NamedModelChooser implements ModelChooser {
+  constructor(private readonly choice: ModelChoice) {}
+
+  choose(candidates: readonly ModelCandidate[]): ModelCandidate {
+    const named = candidates.find(
+      ({ provider, model }) =>
+        provider.name === this.choice.provider && model === this.choice.model,
+    );
+    if (named === undefined) throw new ModelNotOfferedError(this.choice);
+    return named;
+  }
+}

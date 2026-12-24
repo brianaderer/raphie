@@ -1,6 +1,6 @@
 # 11 — Checkpointer (DRAFT)
 
-[← Index](00-index.md) · [09 Database](09-database.md) · [10 Agent](10-agent.md) · [12 Guards](12-guards.md) · [Open questions](90-open-questions.md)
+[← Index](00-index.md) · [09 Database](09-database.md) · [10 Agent](10-agent.md) · [12 Guards](12-guards.md) · [17 Moving further onto LangGraph](17-moving-further-onto-langgraph.md) · [Open questions](90-open-questions.md)
 
 ## Goal
 
@@ -8,8 +8,9 @@ Every run of the pipeline is checkpointed for its whole life, under its idempote
 the database. After each step, what the run knows is saved. That serves two things:
 
 - **Resuming.** A run that stopped part-way (a crash, an interruption, a failed step) is
-  picked up from its last checkpoint under the same key. Steps that finished are not run
-  again, so a model call that was paid for is not paid for twice.
+  picked up from its last checkpoint, or from one the person names, by the one `resume`
+  command. Steps that finished are not run again, so a model call that was paid for is not
+  paid for twice.
 - **Evals.** The saved history of a run, step by step, is what an evaluation reads: what went
   in, what each step produced, what each guard said, what came out.
 
@@ -23,14 +24,16 @@ It depends on the database (`plans/09-database.md`) and attaches to the graph
 
 ```mermaid
 flowchart TD
-  S[a run starts] --> K{was a key given?}
-  K -- no --> N[a new key is made, and printed]
-  K -- yes --> L{checkpoints exist under it?}
-  L -- no --> N2[a new run under that key]
-  L -- "yes, and the run finished" --> D[its saved result is returned; nothing is run again]
-  L -- "yes, and it stopped part-way" --> R[the run continues from its last checkpoint]
+  S[a new run starts] --> K{a run already has its key?}
+  K -- no --> N[the run is recorded under its key, which is printed]
+  K -- yes --> T[refused, naming the key, exit 2: nothing is written or sent]
+  RS[resume: a run key, and a checkpoint id or none] --> RK{a run has that key?}
+  RK -- no --> RX[refused, naming the key, exit 2: no run is created]
+  RK -- yes --> RC{the checkpoint named, or the run's last, exists?}
+  RC -- no --> CX[refused, naming it, exit 2: nothing is sent]
+  RC -- "yes, and nothing is left to run" --> D[its saved result is printed; nothing is run again]
+  RC -- "yes, and steps are left" --> R[LangGraph continues the graph from it, on the model the run first used]
   N --> G[step runs]
-  N2 --> G
   R --> G
   G --> C[the state after the step is saved under the key]
   C -- cannot be saved --> F[the run stops and says so: a step with no checkpoint could be repeated on resume]
@@ -77,8 +80,52 @@ the same `pg` pool.
 **Attaching**: the graph is compiled with the saver; a run is invoked with its key as the
 thread. Nothing in a step knows it is being checkpointed.
 
-**The command line**: a command that runs the pipeline prints the run's key, and accepts
-`--resume <key>` *(spelling proposed)* to continue or re-read a run.
+**The command line**: a command that runs the pipeline prints the run's key. *(Superseded: it
+accepted `--resume <key>` to continue or re-read a run; removed by OPEN-25.)* A new run is
+never given a key a run already has: that is refused with `RunKeyTakenError`, naming the key,
+exit code 2, writing nothing. Two commands *(names proposed)*, both built:
+- `list-checkpoints <run key>`: the run's checkpoints, oldest first, one line each: its id,
+  the step whose result it holds, and its UTC time to the millisecond. The copy of a checkpoint
+  that a resumed run begins with (LangGraph's own) is named for the step of the checkpoint it
+  copies and says which one it was resumed from.
+- `resume <run key> [--from <checkpoint id>]`: runs the steps after that checkpoint again, or
+  after the run's last checkpoint when none is named, under the same key, asking for nothing.
+  It resumes a run of any graph: the run's row names the graph that made it, and the command
+  opens the run with that graph. Its new checkpoints are added beside the old, which are kept.
+  From a checkpoint with nothing left to run it prints the saved result and sends nothing. No
+  other command has a resume option.
+- A run key or checkpoint id that names nothing is an error naming it, with exit code 2, and
+  creates no run.
+
+**The one resume** (`src/agent/resume.ts`): every resume goes through `resumeRun(graph, { runKey,
+checkpointId? }, recorder)`. It is a thin layer over LangGraph's checkpointer, which does the
+storing and the restarting. It adds only our run keys (it confirms a run has the key, from the
+runs table), our errors (`RunNotFoundError`, `CheckpointNotFoundError`, and
+`RunWithoutCheckpointsError` for a run recorded before LangGraph saved its first checkpoint),
+and the run's row, marked started again as the resume begins and finished or failed as it
+ends. Each step stores its own calls, as on a new run. It holds no state of its own: the state
+is LangGraph's.
+
+**Which graph made a run**: the runs table's `graph` column, `hello` or `email`, written when
+the run starts (migration `migrations/0004_runs_name_their_graph.sql`, which names an earlier
+run `email` when its input names a company, as only the email graph's does, and `hello`
+otherwise). The column stays for now (OPEN-48); moving it into LangGraph's own checkpoint
+metadata is the first candidate in `plans/17-moving-further-onto-langgraph.md`, left open.
+
+**The model a run first used**: chosen by the request handler as the run starts and saved in
+the graph's state, so it is in every checkpoint. Every call the run makes, every call rebuilt
+from a checkpoint, and every resume asks the handler for that model, whatever it would choose
+now. A model no provider offers any more is refused with `ModelNotOfferedError`, naming it,
+before anything is sent.
+
+**Rebuilding a call**: from any checkpoint, the prompt is the request the state holds, or, in
+the first checkpoint, the input as given, which LangGraph keeps under its first step (START);
+the call is what the model request handler would send for that prompt (`callFor`), kept to the
+model the checkpoint holds. The body is equal to the first, byte for byte. Two things in a
+resent call are not the first's: the request's id and its idempotency key, which the requester
+makes fresh for every request until requests' keys are derived from the run's key (rollout
+step 3). *(Superseded: the model was the handler's choice at the time of the resume and not
+read from the checkpoint; OPEN-28, resolved.)*
 
 **History** (`src/agent/`): `historyOf(runKey)` returns the run's checkpoints in order, for
 an evaluation to read. `show-run <key>` on the command line prints it *(proposed)*.
@@ -92,16 +139,32 @@ Written first, against a real Postgres:
 
 - `tests/agent/checkpointer.test.ts`:
   - a finished run has a checkpoint for each step, in order, under its key;
-  - a run whose second step fails, then run again under the same key, does not repeat the
-    first step: the service the first step calls receives one request in all;
-  - a finished run invoked again under its key returns the saved result and calls nothing;
+  - a run whose second step fails, then resumed, does not repeat the first step: the service
+    the first step calls receives one request in all *(superseded: "then run again under the
+    same key")*;
+  - a finished run resumed returns the saved result and calls nothing;
+  - a new run under a key a run already has is refused and calls nothing;
   - two runs under different keys do not see each other's state;
   - a guard's verdict is in the checkpoint after the guard;
   - when the checkpoint cannot be written, the run stops with an error naming the step;
   - no checkpoint holds the model's key.
-- `tests/cli/test-model.test.ts`: the key is printed; `--resume` with it prints the saved
-  answer and the model's service receives no second request.
+- `tests/cli/test-model.test.ts`: the key is printed; `--resume` is refused. *(Superseded:
+  `--resume` with the key printed the saved answer and sent no second request.)*
+- `tests/cli/resume.test.ts`: `list-checkpoints` lists each checkpoint's id, step and time, in
+  order; `resume` from an early checkpoint sends the identical call and asks nothing; without
+  `--from` it continues from the last checkpoint; unknown keys and ids exit 2 naming them,
+  printing nothing before the error and creating no run; an email-graph run is listed, shown
+  and resumed through the same commands.
+- `tests/agent/resume.test.ts`: both graphs resumed through `resumeRun`, from the last
+  checkpoint and from one named; each asks the model the run first used though the handler
+  would now choose another; a key no run has, a checkpoint the run does not have, and a run
+  with no checkpoint are refused, naming them, sending nothing.
+- `tests/cli/run-key-taken.test.ts`: a new run under a used key is the person's mistake (exit
+  2), prints nothing, writes nothing and sends nothing.
 
+- `tests/checkpointer/rebuild.test.ts`: from any checkpoint of a run, the prompt and the call
+  that followed it are rebuilt and equal, byte for byte, what was first sent, for the model the
+  run first used; a run resumed from that checkpoint sends that same call.
 - `tests/checkpointer/timeline.test.ts`: every checkpoint and every stored call and response
   of a run carries a UTC time to the millisecond; read back in order by the run's key, they
   give each step's duration, and the durations add up to the run's.
@@ -115,10 +178,47 @@ Written first, against a real Postgres:
 
 ## Open in this plan
 
-Nothing is logged as open. The items marked *(proposed)* await sign-off.
+- OPEN-26: a checkpoint that cannot be saved does not stop the run with an error naming the
+  step.
+- OPEN-49: how far, and when, to move onto LangGraph's own facilities
+  (`plans/17-moving-further-onto-langgraph.md`); left open and not being worked on.
+
+The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The run's row keeps the `graph` column for now; nothing is changed. Which graph made
+  a run is a fact about the run, said once, and the viewer stays out of LangGraph's own tables
+  (OPEN-48).
+- 2026-12-23: The system leans on LangGraph only lightly today; as it grows, the intent is to
+  move fully onto LangGraph's own facilities. That move is not being acted on now and is left
+  open (OPEN-49, `plans/17-moving-further-onto-langgraph.md`).
+- 2026-12-23: A resume asks for the model the run first used. The model is saved in the run's
+  state when the run starts, so every checkpoint holds it, and every call and every resume asks
+  the request handler for it (OPEN-28).
+- 2026-12-23: The same function resumes the hello graph and the email graph.
+- 2026-12-23: The resume is thin. LangGraph's checkpointer keeps doing the storing and the
+  restarting; our layer adds only run keys, our errors and the record of calls. There is no
+  second state model.
+- 2026-12-23: There is one resume: a thin layer of our own over LangGraph's checkpointer, and
+  one function that every resume goes through. It takes a run key and an optional checkpoint
+  id, confirms both exist, and continues the graph. One `resume` command calls it; with no
+  checkpoint named it resumes from the run's last checkpoint. An unknown run key or checkpoint
+  id is an error naming it, with exit code 2, and creates no run. No other command has a
+  resume option, and there is no second path that resumes: a new run is never continued under
+  a key a run already has.
+- 2026-12-23: The checkpoint tables are not searched for the program's secrets (OPEN-27). This
+  is a known limit, accepted: the model is never given the key and so has nothing to repeat; the
+  only ways a secret reaches a checkpoint are a person typing it into a prompt or a faulty
+  service echoing it. The saver's serializer is left as LangGraph made it, so a checkpoint stays
+  exactly what was sent.
+- 2026-12-23: `test-model --resume <key>` is removed (OPEN-25). A resume reads no prompt and
+  never starts a new run: a run key or a checkpoint id that no run has is an error that names
+  it, with exit code 2.
+- 2026-12-23: Resuming is from a checkpoint. The command line lists a run's checkpoints by
+  its idempotency key, and a run is resumed from a chosen checkpoint. A checkpoint holds
+  enough to rebuild the prompt and the call that followed it exactly and identically, so a
+  resume asks the person for nothing.
 - 2026-12-23: Everything is recorded and keyed to the run's key: every call, every response,
   every checkpoint, whole. Every record carries its time as UTC to the millisecond, so an
   evaluation can rebuild turn times exactly and a run can be paused, resumed and evaluated at
@@ -129,6 +229,54 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The email line joined again at `bfb6041`, in 8d772bb: `resume` and
+  `list-checkpoints` make their `RunRecorder` with the settings' secret values, and the run a
+  resume continues is recorded by the same printers as before. OPEN-42 and OPEN-43 are renumbered
+  OPEN-48 and OPEN-49.
+- 2026-12-23: The rulings on where a run records its graph and on moving further onto LangGraph
+  recorded, with the stub plate `plans/17-moving-further-onto-langgraph.md`, in the commit that
+  adds this entry. Nothing built.
+- 2026-12-23: The resume driven end to end, in ca80fc3: `tests/e2e/resume.e2e.test.ts` runs a
+  finished `test-model` run resumed from its last checkpoint (nothing sent, the saved answer
+  printed), one resumed from its first (the identical request sent again), a `write-email` run
+  resumed from its last checkpoint and from the ones holding the hints and the passed draft, a
+  checkpoint the run does not have and a run key no run has (exit 2, nothing sent, no run
+  created), against recordings (`plans/16-end-to-end-tests.md`). The migration that adds
+  `graph` is now `migrations/0004_runs_name_their_graph.sql` (f1b594b), after the released
+  `0002_emails_without_a_subject.sql`, and names the email runs recorded before it `email`.
+- 2026-12-23: Built, in d7b1b8d, 4b71b8e, 99994d4 and 4ead97b, the one resume and the model a
+  run first used. `resumeRun` in `src/agent/resume.ts` is the only code that continues a run;
+  `resumeHello` and `resumeEmail` call it, and `resume <run key> [--from <checkpoint id>]`
+  (`src/cli/resume.ts`) picks the graph from the runs table's new `graph` column (migration
+  0003; OPEN-48 logged on where that is recorded). `resumeCheckpointed` is gone, and
+  `runCheckpointed` only starts new runs: a used key raises `RunKeyTakenError`, which the
+  command line says alone with exit 2. The handler can be kept to a named model
+  (`src/model/handler.ts`, `keptTo` and `chosenModel`); both graphs save the model in their
+  state and ask it on every call, and `rebuiltHelloCall` rebuilds for it, resolving OPEN-28.
+  Flow, edge contracts and tests above changed to match. Still not built: requests' keys
+  derived from the run's key; a named failure when a checkpoint cannot be saved (OPEN-26);
+  `show-run`.
+- 2026-12-23: The two lines of work joined, in the merge commit that adds this entry: a run
+  resumed from a chosen checkpoint also waits for each step's checkpoint before the next step
+  starts, as a new or continued run does; the rebuilt call carries the step's kind of request,
+  as the call first sent did.
+- 2026-12-23: OPEN-27 resolved as a known limit, in the commit that adds this entry: the
+  checkpoint tables are not searched for the program's secrets, and the saver's serializer is
+  not changed. The limit is stated in `docs/architecture/agent.md` and
+  `docs/architecture/database.md`. Nothing built.
+- 2026-12-23: Built, in the commit that adds this entry: `list-checkpoints <run key>` and
+  `resume <run key> --from <checkpoint id>`, on the proposed names (`src/cli/list-checkpoints.ts`,
+  `src/cli/resume.ts`); `resumeHello` and `rebuiltHelloCall` in `src/agent/hello.ts`, over
+  `resumeCheckpointed` and `savedChannelsAt` in `src/agent/checkpointed-run.ts`; the handler's
+  `callFor`, which says what it would send without sending it. `test-model --resume` removed
+  (OPEN-25). Checkpoints in the history now carry their id, and the step each holds is read
+  from the checkpoint it was made from, so a resumed run's branch is named right. Tested first in
+  `tests/checkpointer/rebuild.test.ts` and `tests/cli/resume.test.ts`. A resent call's body is
+  the first's, byte for byte; its request id and idempotency key are new (rollout step 3 not
+  built), and its model is chosen again (OPEN-28, logged).
+- 2026-12-23: Resuming from a chosen checkpoint decided; the commands are in
+  `plans/13-email-viewer.md` and `plans/02-command-line.md`. Not built: what exists resumes a
+  run by its key alone.
 - 2026-12-23: The email graph is compiled with the saver and run under the run's key, as the
   hello graph is (`plans/10-agent.md`, 2ae906b). The run waits for each step's checkpoint to be
   saved before the next step starts; LangGraph's default saved it while the next step ran. A

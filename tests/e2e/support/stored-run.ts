@@ -21,7 +21,7 @@ export async function storedRunOf(databaseUrl: string, runKey: string): Promise<
   );
   const emails = await runQuery(
     databaseUrl,
-    `select sender_name, recipient_name, company_name, company_description, hints, hints_used,
+    `select recipient_name, company_name, company_description, hints, hints_used,
        hints_confidence, body, word_count, provider, model
      from emails where run_key = $1 order by id`,
     [runKey],

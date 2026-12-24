@@ -63,7 +63,7 @@ const STATUS_OF_A_COMPLETED_STREAM = 200;
 
 export class OpenAiProvider implements ModelProvider {
   readonly name = PROVIDER_NAME;
-  readonly models = MODELS;
+  readonly models: readonly string[] = MODELS;
   readonly limits: ProviderLimits;
   readonly promptCaching: boolean;
   readonly embeddingModels: readonly string[];
@@ -149,7 +149,7 @@ export class OpenAiProvider implements ModelProvider {
    * opening on its own; the key, the request's kind, routes requests of one kind together so
    * that the opening is more often found.
    */
-  private bodyFor(model: string, { kind, instructions, input }: ModelRequest) {
+  bodyFor(model: string, { kind, instructions, input }: ModelRequest) {
     const body = { model, instructions, input, stream: true } as const;
     return this.promptCaching ? { ...body, prompt_cache_key: kind } : body;
   }

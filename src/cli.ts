@@ -4,29 +4,33 @@ import {
   EXIT_FAILED,
   EXIT_OK,
   EXIT_USAGE_ERROR,
-  UsageError,
+  isForThePersonToFix,
 } from "./cli/command.ts";
 import { startHelperStandIn } from "./cli/helper-stand-in.ts";
+import { listCheckpoints } from "./cli/list-checkpoints.ts";
+import { resume } from "./cli/resume.ts";
+import { showEmail } from "./cli/show-email.ts";
 import { showLog } from "./cli/show-log.ts";
 import { type ProgramArguments, SCENARIOS, STUB_FLAG, withoutStubFlag } from "./cli/stub-flag.ts";
 import { testEndpoint } from "./cli/test-endpoint.ts";
 import { testModel } from "./cli/test-model.ts";
 import { writeEmailCommand } from "./cli/write-email.ts";
-import {
-  InvalidSettingError,
-  loadEnvironmentFile,
-  MalformedSecretError,
-  MissingSettingError,
-  readSettings,
-  type Settings,
-} from "./config/config.ts";
+import { loadEnvironmentFile, readSettings, type Settings } from "./config/config.ts";
 import type { Database } from "./database/database.ts";
 import { openDatabase } from "./database/open-database.ts";
 import { DatabaseStartUpError } from "./database/start-up-error.ts";
 import type { HelperStub } from "./helper-stub/helper-stub.ts";
 
 /** Every command the program has. A new command is added here and nowhere else. */
-const COMMANDS: readonly Command[] = [writeEmailCommand, testEndpoint, testModel, showLog];
+const COMMANDS: readonly Command[] = [
+  writeEmailCommand,
+  testEndpoint,
+  testModel,
+  listCheckpoints,
+  resume,
+  showLog,
+  showEmail,
+];
 
 /** What runs when no command is named: what a newcomer following README.md expects. */
 const DEFAULT_COMMAND = writeEmailCommand;
@@ -41,7 +45,7 @@ async function main(programArguments: string[]): Promise<number> {
     return await runCommand(withoutStubFlag(programArguments, COMMAND_NAMES));
   } catch (error) {
     if (error instanceof DatabaseStartUpError) return refuseToRunWithoutTheDatabase(error);
-    if (!isTheUsersToFix(error)) throw error;
+    if (!isForThePersonToFix(error)) throw error;
     console.error(error.message);
     return EXIT_USAGE_ERROR;
   }
@@ -50,15 +54,6 @@ async function main(programArguments: string[]): Promise<number> {
 function refuseToRunWithoutTheDatabase(error: DatabaseStartUpError): number {
   console.error(error.message);
   return EXIT_FAILED;
-}
-
-function isTheUsersToFix(error: unknown): error is Error {
-  return (
-    error instanceof UsageError ||
-    error instanceof InvalidSettingError ||
-    error instanceof MalformedSecretError ||
-    error instanceof MissingSettingError
-  );
 }
 
 async function runCommand({ stubScenario, commandLine }: ProgramArguments): Promise<number> {

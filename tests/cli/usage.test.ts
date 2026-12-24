@@ -23,6 +23,14 @@ describe("help", () => {
   });
 });
 
+describe("help, on continuing a run", () => {
+  test("offers one way: the resume command, and no command with a resume option", async () => {
+    const result = await runCli(["help"]);
+    expect(result.stdout).toMatch(/^ {2}resume <run key>/m);
+    expect(result.stdout).not.toContain("--resume");
+  });
+});
+
 describe("the command line, given a command it does not know", () => {
   test("prints the usage line and exits 2", async () => {
     const result = await runCli(["make-coffee"]);

@@ -15,6 +15,7 @@ export class InputEndedError extends Error {
     this.name = "InputEndedError";
   }
 }
+
 export class Terminal {
   private readonly lines: Interface;
   private readonly unreadLines: string[] = [];

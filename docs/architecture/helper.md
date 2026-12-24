@@ -37,7 +37,8 @@ request handler (`src/alerts/alerter.ts`).
 ## Used by
 
 - [The agent](agent.md): the email graph's hints step.
-- [The command line](cli.md): `src/cli/write-email.ts` makes the client.
+- [The command line](cli.md): `src/cli/email-run.ts` makes the client, for `write-email` and an
+  email run's `resume`.
 - [The smoke suite](evals.md) makes one for its passes.
 - `tests/helper/helper-client.test.ts`, against the helper's stand-in and local servers.
 

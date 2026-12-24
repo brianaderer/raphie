@@ -104,7 +104,8 @@ A condition imports no model package and makes no request.
 - [The agent](agent.md): the email graph's guards step checks every draft with the brief's six and
   `noSalutationInBody`, handing it the draft's kept stream and the greeting and sign-off as the
   frame; its alignment step calls `scoreAlignment` for the draft that passed.
-  `src/agent/salutation.ts` refuses a body with `salutationsIn`.
+  `src/agent/salutation.ts` refuses a body with `salutationsIn`, and tells a title before the
+  recipient's name with `KNOWN_PREFIXES` and `wordsOf` (`src/guards/sentences.ts`).
 - [The command line](cli.md): `src/cli/email-outcome.ts` prints the score and a condition's failure.
 - [The smoke suite](evals.md) runs the conditions and `scoreAlignment` on every pass.
 

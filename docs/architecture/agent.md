@@ -123,7 +123,9 @@ runs it; the definitions are not tied to one provider. `AVAILABLE_TOOLS` is empt
 segment is empty and left out. Nothing calls a tool's `run`.
 
 **The greeting and the sign-off.** The model writes the body only. `withSalutation` puts "Hi",
-the first word of the recipient's name and a comma on the first line, then a blank line, the
+the recipient's first name and a comma on the first line (the first word typed, or the word
+after a title from `KNOWN_PREFIXES` in `src/guards/sentences.ts`; a title with one word after it
+is kept whole, as in "Hi Ms. Lee,"), then a blank line, the
 body trimmed of the space around it, a blank line, and the sign-off: "Best," for the direct tone
 and "Warm regards," for the warm one, then "Raphie". It refuses a body whose first line, or whose
 last or second-to-last line, ends with a comma, or whose last line is the sender's name: the

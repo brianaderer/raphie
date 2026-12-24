@@ -782,6 +782,15 @@ From the review of the email viewer and the one resume:
 - `email.txt` from step 3 of Getting started is not ignored by git.
 - `Sir` and `Major` are not known titles, so `Sir Ian McKellen` is greeted `Hi Sir,`.
 
+From the review of the database and settings fixes:
+
+- When the tool's Postgres fails to start and then fails to stop, the two failures are printed
+  with a stack trace, not as one line for the person, and a failing close of the database can
+  still hide the failure that came before it.
+- Cleanups: the refusal of a low limit above a high one is written twice in the config module,
+  the check of the stand-in's hold range returns a value nobody uses, and `.env.example` does
+  not say that the shortest hold may not exceed the longest.
+
 ### Infrastructure
 
 This is a dev level stub, built as a modular monolith. In a basic deploy, I would hoist it to

@@ -23,7 +23,6 @@ export enum EventName {
   GuardsPass = "guards pass",
   HintsRequested = "hints requested",
   HintsReceived = "hints received",
-  HintsUnavailable = "hints unavailable",
   DraftRequested = "draft requested",
 }
 
@@ -101,8 +100,8 @@ export type GuardsEventListener = (event: GuardsEvent) => void;
 
 /**
  * What the email graph's hints step reports, in order: the helper is being asked, then what it
- * gave, or that it gave nothing and why (plans/10-agent.md). The helper's own request events
- * come between the two.
+ * gave (plans/10-agent.md). The helper's own request events come between the two. A helper that
+ * fails ends the run with an error, so nothing follows the first.
  */
 export type HintsEvent =
   | { name: EventName.HintsRequested; companyName: string }
@@ -112,8 +111,7 @@ export type HintsEvent =
       treatment: string;
       /** Absent when the helper gave none. */
       confidence?: number;
-    }
-  | { name: EventName.HintsUnavailable; reason: string };
+    };
 
 /**
  * What the email graph's write step reports: the model is being asked for a draft, numbered as

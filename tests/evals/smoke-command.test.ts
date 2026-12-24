@@ -222,7 +222,7 @@ describe("five passes on each of the brief's two examples, and nothing else", ()
       passed: true,
       body: PASSING_BODY,
       paragraphCount: 3,
-      helper: { kind: "answered", treatment: "known_facts", hints: HIGH_CONFIDENCE_HINTS },
+      helper: { treatment: "known_facts", hints: HIGH_CONFIDENCE_HINTS },
     });
     expect(pass?.email).toContain(PASSING_BODY);
     expect(pass?.drafts).toHaveLength(1);
@@ -295,6 +295,20 @@ describe("a pass that fails is a result, and the suite goes on", () => {
     expect(failed).toMatchObject({ passed: false, failure: expect.stringMatching(/draft 1/) });
     expect(failed?.email).toBeUndefined();
     expect(passed).toMatchObject({ passed: true, body: PASSING_BODY });
+  });
+
+  test("a helper that fails leaves the pass failed with its reason, no email, and no writing call", async () => {
+    await startStandIns({ helperReply: replyWith(503, { error: "unavailable" }) });
+    const result = await smoke([...ONE_EXAMPLE, "--passes", "1"]);
+    const pass = resultsOf().cases[0]?.passes[0];
+    expect(result.exitCode).toBe(0);
+    expect(pass).toMatchObject({
+      passed: false,
+      failure: expect.stringMatching(/HelperUnavailableError: .*answered, unavailable/),
+    });
+    expect(pass?.email).toBeUndefined();
+    expect(pass?.usage.writingCalls).toBe(0);
+    expect(reportOf()).toMatch(/Helper: not recorded/);
   });
 
   test("every draft rejected leaves each draft's guard verdicts and issues, and no email", async () => {

@@ -54,11 +54,13 @@ run only, not between runs.
 handler, the real helper at `HELPER_URL`, the recorder and the checkpointer, and guards that keep
 their reports. Whatever way the run ends, the pass reads back the helper's answer and treatment
 from the run's last checkpoint and the stored calls from the database. Every way the graph can end
-without an email is the pass's failure, with its reason; the suite goes on. For an email: the
+without an email is the pass's failure, with its reason; the suite goes on. A helper that fails
+after its retries is one of those ways: the pass has no email, no writing call and no recorded
+helper answer, and its reason is the helper's failure. For an email: the
 body is the email without its first paragraph (the greeting) and its last (the sign-off); the
 checks run; then one embedding request holds every text not yet embedded: the body, its three
 paragraphs when it has three, and the `company_info` text the model was given, rebuilt from the
-inputs and the helper's answer by the prompt's own segment. A failed request leaves the email and
+inputs and the helper's answer (taken from the run's result) by the prompt's own segment. A failed request leaves the email and
 its checks, with no scores and the reason.
 
 **The checks**: C6, the first name in the greeting; C7, the company's name or its first word in

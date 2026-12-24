@@ -38,7 +38,11 @@ The `smoke-it` skill (`.claude/skills/smoke-it/SKILL.md`) does these steps.
 - The dollar figures inside the reports were computed from a guessed price for the writing
   model and are not costs. The token counts are real.
 - Every run so far was made while the real helper endpoint answered 503 to every request, so
-  every email in them was written without the helper's hints.
+  every email in them was written without the helper's hints. Since the change that ends a run
+  when the helper fails (`plans/10-agent.md`, decided 2026-12-23), the tool no longer writes
+  such an email: a suite run against the real endpoint, while it answers as it does today,
+  ends every pass with no email, and the runs above cannot be repeated on a later commit
+  without a helper that answers (`plans/90-open-questions.md`, OPEN-42).
 
 This is a first version, kept by hand. A fuller one would have the suite write the entry
 itself and refuse a run from a working tree that differs from its commit.

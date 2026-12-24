@@ -93,6 +93,13 @@ through the graph, as a real run does, at `HELPER_URL` (the real endpoint unless
 holds no helper answer, and nothing is played; the report gives, per pass, what the helper gave
 and the confidence treatment it earned. Playing a case's answer through the stand-in is not built.
 
+*Since 2026-12-23* a helper that fails after its retries ends the run with no email
+(`plans/10-agent.md`, Decided), so such a pass is a failed pass with the helper's failure as
+its reason, no writing call and no scores. The real endpoint answers 503 to every request
+today (`docs/helper-endpoint-outage.md`), so a suite run against it produces no email at all;
+it produces emails only with `HELPER_URL` set to a helper that answers. What the suite should
+do about that is OPEN-42.
+
 **A suite run**: its own key; when it started; the cases, the runs per case, the spending limit,
 the models (writing and embedding) and the commit of the code; what it spent; how it ended.
 
@@ -168,7 +175,7 @@ Proposed beyond the two, each with why it exists:
 | `confidence-middle` | as above | the same hints, confidence 0.55 | none | the middle treatment: only the broad kind of company, as likely |
 | `confidence-low` | as above | the same hints, confidence 0.15 | none | the bottom treatment: C16, 0.15 against 0.85 |
 | `confidence-missing` | as above | the same hints, no confidence field | none | a missing confidence takes the bottom treatment |
-| `helper-fails` | as above | 503 on every attempt | none | C15: an email is still written |
+| `helper-fails` | as above | 503 on every attempt | none | C15: no email is written, and the pass gives the helper's failure as its reason *(superseded: an email is still written)* |
 | `not-an-operator` | an invented affiliate: a site that reviews sportsbooks and sends them players | affiliate, confidence 0.85 | none | C19: the kind of company steers the email; the brief names affiliates |
 | `rewrite` | as `brief-operator` | as `brief-operator` | sample 1 | the path after a rejection: the run is resumed from a checkpoint holding a recorded first draft that breaks two rules, so the live call is the rewrite |
 
@@ -509,7 +516,10 @@ Written first, under `tests/evals/`, offline: no live model, played back from re
 
 ## Open in this plan
 
-Nothing is logged as open. The items marked *(proposed)* await sign-off.
+- OPEN-42: what the suite asks for hints, now that a run with no helper answer writes no email
+  and the real endpoint answers only 503s.
+
+The items marked *(proposed)* await sign-off.
 
 ## Decided
 
@@ -553,6 +563,13 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: A pass whose helper fails is now a failed pass, in the commit that adds this
+  entry, because the email graph no longer writes an email without the helper's answer
+  (`plans/10-agent.md`). `src/evals/pass.ts` takes the helper's answer of a produced email from
+  the run's result and no longer puts a stand-in "failed" answer where none was recorded;
+  `src/evals/suite.ts` reads the two tone texts directly. A test in
+  `tests/evals/smoke-command.test.ts` holds the failed pass. The consequence for runs against
+  the real endpoint is logged as OPEN-42. No suite run was made for this change.
 - 2026-12-23: `performance/` added, in the commit that adds this entry, with the first three
   runs: the prompt before the three-paragraph form, with it, and with the closing paragraph
   refined. Kept by hand; the suite does not write the entry itself.

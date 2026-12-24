@@ -10,7 +10,7 @@ import { instructionSegment } from "../../../src/agent/prompt/instruction.ts";
 import { toneSegment } from "../../../src/agent/prompt/tone.ts";
 import { turnHistorySegment } from "../../../src/agent/prompt/turn-history.ts";
 import { voiceSegment } from "../../../src/agent/prompt/voice.ts";
-import { afterDrafts, answered, draft, firstDraftState, issue } from "./email-states.ts";
+import { afterDrafts, answered, draft, firstDraftState, HINTS, issue } from "./email-states.ts";
 
 /** The caching decisions of plans/10-agent.md, one test each, and the order they rest on. */
 
@@ -23,7 +23,7 @@ const OTHER_COMPANY: EmailState = firstDraftState({
     companyDescription: "A casino operator with slow identity checks",
     tone: Tone.Warm,
   },
-  helper: { kind: "failed", reason: "503" },
+  helper: answered({ ...HINTS, confidence: 0.1 }),
 });
 
 const OTHER_COMPANY_DIRECT: EmailState = {

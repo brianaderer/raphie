@@ -33,9 +33,8 @@ before the email graph is built on it.
 flowchart TD
   S[a run starts with the recipient, the company, the description, the tone, and the run's key] --> H[step hints: ask the helper about the company, through the requester]
   H -- answered --> B[the hints and their confidence go into the state]
-  H -- "fails after the requester's retries" --> B0[the state records that there are no hints, and why; the run goes on]
+  H -- "fails after the requester's retries" --> X0[the run ends failed; the failure says why and carries each attempt; the model is never asked and no email is written]
   B --> P[step prompt: build the prompt from its segments, from the state alone]
-  B0 --> P
   P --> W[step write: the model streams a draft, through the handler]
   W -- "fails after the requester's retries, or the stream breaks off" --> X1[the run ends failed; the failure carries each attempt]
   W --> G["step guards: every condition is run on the draft; one more, proposed, checks the body alone for a greeting or sign-off of its own"]
@@ -58,7 +57,8 @@ would have been, and no draft already paid for is asked for again.
 **The graph's state**: what is carried from step to step, and what the checkpointer saves.
 
 - the inputs: the recipient's name, the company's name, the description, the tone;
-- the hints: the helper's answer and its confidence, or that there are none and why;
+- the hints: the helper's answer and its confidence, with the treatment the confidence earned
+  (a run whose helper failed ends at the hints step, so its state holds none);
 - the drafts, in order: each with its number, its text, and the guards' verdicts and issues;
 - the result: the email that passed, or the failure;
 - the alignment score of the email that passed, or that there is none and why *(proposed)*, so a
@@ -125,7 +125,7 @@ specific hint into a general remark.
 |---|---|---|
 | high confidence | every hint, as fact | states what bears on the company's support work plainly, as the brief's first example does |
 | middling confidence | only the industry and the kind of company, as likely | as someone looking from outside, as the brief's second example does; nothing specific beyond the description |
-| low confidence, no answer, or a confidence that is missing or outside 0 to 1 | nothing beyond the description | from the description, with what it leaves out filled from `background`: what Raphie sees across businesses of that kind, never as a claim about this one |
+| low confidence, or a confidence that is missing or outside 0 to 1 | nothing beyond the description | from the description, with what it leaves out filled from `background`: what Raphie sees across businesses of that kind, never as a claim about this one |
 
 *(Proposed: the two lines are 0.7 and 0.4, each an environment variable with that default.
 They are judgement: the brief gives only the two anchors, and the real helper has answered
@@ -207,7 +207,8 @@ built it is `writeEmail({ runKey, inputs }, parts)` in `src/agent/email-graph.ts
 settings (`maxDrafts`, the confidence lines), the guards (the brief's six by default) and a
 listener. It answers with the email, greeting and sign-off included, the run's key, how many
 drafts it took, what the helper gave, the provider and the model. It raises one named error for
-each way of failing: `ModelFailedError` (the model, after the requester's retries, with every
+each way of failing: `HelperUnavailableError` (the helper, after the requester's retries, with
+every attempt), `ModelFailedError` (the model, after the requester's retries, with every
 attempt), `EveryDraftRejectedError` (with the last draft and its issues) and
 `ConditionCouldNotRunError` (a condition's code raised). *(Proposed: a body that arrived with a
 greeting or a sign-off in it is no longer a failure, `SalutationInBodyError`, but a rejected
@@ -225,21 +226,27 @@ saved before the next starts; LangGraph's default saves it while the next step r
 found the rejected draft not yet saved when the rewrite was requested.
 
 **The hints step** calls the helper through the requester (`plans/01-requester.md`), with the
-company's name as the brief gives it. A helper that fails after the requester's retries does
-not fail the run: the brief says to use the helper when it responds successfully, so the
-email is written without hints and the state says why.
+company's name as the brief gives it. A helper that fails after the requester's retries fails
+the run (decided 2026-12-23, below): the step raises the client's `HelperUnavailableError`, with
+why and every attempt, the run is recorded as failed, the model is never asked, and no email is
+written. The attempts at the helper are stored under the step `hints` before the failure is
+raised. Nothing of the step is checkpointed, so the same key run again asks the helper again.
+A helper that answers with a low confidence is a different case: it answered, and the email is
+written from the description (How the helper's confidence is handled, above).
 
 As built, the client is `src/helper/helper-client.ts`: one `POST` of `{ "name": <company> }` to
 `HELPER_URL`, through the requester, each attempt reported to the alerter as `helper` and
 judged slow past `HELPER_SLOW_ALERT_MS`, 5000 by default *(proposed: no plan set the helper's slow
 limit)*, and the finished call stored under the step `hints`. An answer that is not an object
-counts as the helper failing, and a field of the wrong type is left out *(proposed)*. The step
+counts as the helper failing, which since 2026-12-23 ends the run with no email (OPEN-43), and
+a field of the wrong type is left out *(proposed)*. The step
 chooses the confidence's treatment when the helper answers and keeps it with the answer in the
 state, so a resumed run builds the same prompt even if the lines changed meanwhile; the prompt
 reads the treatment from the state, not the lines (this replaces the confidence lines passed
-beside the state, below). The step tells the listener three events of its own *(names
-proposed)*: hints requested, then hints received (the treatment and the confidence) or hints
-unavailable (why), for the command's waiting and hints lines (`plans/02-command-line.md`).
+beside the state, below). The step tells the listener two events of its own *(names
+proposed)*: hints requested, then hints received (the treatment and the confidence), for the
+command's waiting and hints lines (`plans/02-command-line.md`). When the helper fails there is
+no second event: the raised failure says why.
 
 **The model call inside a step** goes through the agentic request handler, as every model
 call does (the invariant of `plans/07-agentic-request-handler.md`). A graph step is given a
@@ -339,9 +346,9 @@ Written first, against a local server speaking the provider's wire format
   - `background` is the same text whatever the company, the hints or the confidence;
   - `background` holds a part on the industry under its own heading, after the part on Raphie,
     the same on every run;
-  - `company_info` says nothing else is known when the helper failed, and gives every hint,
-    only the two broad ones, or none for a confidence above the upper line, between the
-    lines, and below the lower line; exactly at a line counts as above it;
+  - `company_info` gives every hint, only the two broad ones, or none (saying nothing else is
+    known) for a confidence above the upper line, between the lines, and below the lower line;
+    exactly at a line counts as above it;
   - a confidence that is missing, below 0 or above 1 is treated as the lowest;
   - `turn_history` is empty for a first draft, and after a rejection holds that draft whole;
     after two, it holds both drafts and the first one's issues;
@@ -368,8 +375,10 @@ Written first, against a local server speaking the provider's wire format
   appears in the segment with its name, description and arguments.
 - `tests/agent/email-graph.test.ts`:
   - a run with hints asks the helper once and the model once, and returns the email;
-  - a helper that answers 503 on every attempt still gives an email, and the state says there
-    were no hints;
+  - a helper that answers 503 on every attempt ends the run with the helper's failure, carrying
+    every attempt; the model is never asked; the run is recorded as failed with why; every
+    attempt at the helper is stored; and the same key run again asks the helper again and, when
+    it answers, writes the email;
   - a first draft that breaks a rule and a second that does not: the model is asked twice,
     and only the passing draft is returned;
   - when every draft breaks a rule, the model is asked exactly three times, the run fails,
@@ -405,11 +414,17 @@ Written first, against a local server speaking the provider's wire format
 ## Open in this plan
 
 - OPEN-36: whether the `alert` segment keeps its name.
+- OPEN-43: whether a helper answer that is not an object of hints ends the run, as it does now,
+  or is treated as an answer with no confidence.
 
 The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: When the helper is unavailable after the requester's retries, no email is
+  written; the command reports the failure and exits non-zero. This replaces the decision that
+  the email is written without hints. A helper that answers with a low confidence still gets an
+  email, written from the description.
 - 2026-12-23: The background segment also holds working knowledge of the sports betting industry
   and its vocabulary: what players dispute with operators, when betting peaks, how regulation
   shapes support work, what suppliers do, and the trade's own words with their American and
@@ -465,6 +480,16 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: A helper that fails after its retries now ends the run, in the commit that adds
+  this entry. The hints step (`src/agent/email-steps.ts`) no longer catches the helper client's
+  `HelperUnavailableError`; `writeEmail` raises it after the run is recorded as failed, and no
+  writing or embeddings request is made. The state's helper answer (`src/agent/email-state.ts`)
+  lost its "failed, and why" form and is now always the hints with their treatment; the event
+  `hints unavailable` is removed from `src/events/events.ts`. The flow, the data model, the
+  table of treatments, the hints step's contract and the tests above were changed to match.
+  `src/agent/prompts/` needed no change: no prompt text spoke of a helper that failed, and the
+  text sent for a low confidence is the same as before. Tests in
+  `tests/agent/email-graph.test.ts`, each seen to fail with the old step restored.
 - 2026-12-23: `src/agent/prompts/background.md` gained the industry knowledge and vocabulary,
   in three parts under the part about Raphie: how support works in the industry, the words the
   industry uses, and how to use the section. Its last paragraph was replaced by the third. The

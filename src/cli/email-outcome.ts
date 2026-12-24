@@ -2,6 +2,7 @@ import { EveryDraftRejectedError, ModelFailedError } from "../agent/email-errors
 import type { WrittenEmail } from "../agent/email-graph.ts";
 import type { AlignmentScore } from "../guards/alignment.ts";
 import { ConditionCouldNotRunError } from "../guards/guards.ts";
+import { HelperUnavailableError } from "../helper/helper-client.ts";
 import { printRequestFailure } from "./attempts.ts";
 
 /**
@@ -29,10 +30,18 @@ export function showFailure(failure: unknown, runKey: string): void {
     showEveryDraftRejected(failure);
     return;
   }
-  if (failure instanceof ModelFailedError) printRequestFailure(failure);
+  if (failure instanceof HelperUnavailableError) showHelperUnavailable(failure);
+  else if (failure instanceof ModelFailedError) printRequestFailure(failure);
   else if (failure instanceof ConditionCouldNotRunError) console.error(failure.message);
   else throw failure;
   console.error(`To resume it: npm run cli -- write-email --resume ${runKey}`);
+}
+
+function showHelperUnavailable(failure: HelperUnavailableError): void {
+  console.error(
+    "No email: the helper was unavailable, and no email is written without its answer.",
+  );
+  printRequestFailure(failure);
 }
 
 // The last draft is shown so the person can see what was refused, and labelled so it is never

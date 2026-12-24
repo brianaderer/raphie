@@ -185,7 +185,6 @@ function totalsOf(totals: Usage): string[] {
 
 function helperOf(helper: HelperAnswer | undefined): string {
   if (helper === undefined) return "not recorded";
-  if (helper.kind === "failed") return `gave nothing (${helper.reason}); treatment no_hints`;
   return `answered ${JSON.stringify(helper.hints)}; treatment ${helper.treatment}`;
 }
 

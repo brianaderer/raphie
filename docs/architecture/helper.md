@@ -36,7 +36,10 @@ request handler (`src/alerts/alerter.ts`).
 
 ## Used by
 
-- [The agent](agent.md): the email graph's hints step.
+- [The agent](agent.md): the email graph's hints step, which lets `HelperUnavailableError` end
+  the run.
+- [The command line](cli.md): `write-email` builds the client (`src/cli/write-email.ts`) and
+  shows `HelperUnavailableError` as the run's failure (`src/cli/email-outcome.ts`).
 - `tests/helper/helper-client.test.ts`, against the helper's stand-in and local servers.
 
 ## Configuration and data

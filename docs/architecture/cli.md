@@ -15,7 +15,7 @@ command is named; the others exercise the parts it is built on.
 
 | Command | What it does |
 |---|---|
-| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions an option did not answer, runs the email graph ([agent.md](agent.md)) under a new run key, and prints the email alone on standard output, once, with its greeting and sign-off. On standard error: the questions, `Run: <key>`, the wait on the helper, what its hints add or why there are none, each draft's status (writing, checking, passed or rejected with each issue), then the alignment score or why there is none, the key again and the log's path. |
+| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions an option did not answer, runs the email graph ([agent.md](agent.md)) under a new run key, and prints the email alone on standard output, once, with its greeting and sign-off. On standard error: the questions, `Run: <key>`, the wait on the helper, what its hints add, each draft's status (writing, checking, passed or rejected with each issue), then the alignment score or why there is none, the key again and the log's path. |
 | `write-email --resume <run key>` | Runs under that key with the inputs saved with it: a run that stopped part-way continues from its last checkpoint; a finished run prints its saved email and score, or its saved failure, and calls nothing. A key with nothing saved asks the questions and starts a run under it. Refused with a 2 when an input option is given with it. |
 | `help` | Prints the usage, exit 0. |
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the status, the attempts, the time and the answer; or, when it fails, each attempt's outcome. It asks for whichever of the two was not given, offering the helper's address and a sample body. |
@@ -65,8 +65,10 @@ makes the alignment score's embeddings request, and the helper's client with one
 and hands `writeEmail` a listener: `src/cli/email-status.ts` turns the run's events into the status
 lines, never printing a token, and starts a timer on each attempt at the helper so a wait past
 `HELPER_SLOW_ALERT_MS` prints `Still waiting on the helper` while it goes on.
-`src/cli/email-outcome.ts` prints the email, or the run's failure: the model's, with each attempt
-and the resume command; a condition that raised, by name, with the resume command; every draft
+`src/cli/email-outcome.ts` prints the email, or the run's failure: the helper's, as
+`No email: the helper was unavailable, and no email is written without its answer.`, then why,
+each attempt and the resume command, with exit code 1 and nothing on standard output; the
+model's, with each attempt and the resume command; a condition that raised, by name, with the resume command; every draft
 rejected, with the last draft labelled as rejected and not an email, line by line, and its issues.
 Any other error is raised. The key and the log's path are printed last, on every ending. The
 email is not written to the `emails` table: its `subject` column needs a value and the email has

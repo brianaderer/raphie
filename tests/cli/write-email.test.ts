@@ -130,19 +130,35 @@ describe("write-email, a run whose first draft passes", () => {
 });
 
 describe("write-email, when the helper fails or is slow", () => {
-  test("a helper that answers 503 on every attempt: the email is still written, and standard error says there were no hints", async () => {
+  test("a helper that answers 503 on every attempt: nothing on standard output; why, each attempt, the key and how to resume; exit 1", async () => {
     const result = await writeEmail({
       model: [modelWriting(PASSING_BODY)],
       helper: [HELPER_UNAVAILABLE],
     });
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toBe(PASSING_EMAIL);
-    expect(result.stderr).toMatch(
-      /^No hints: .+\. The email is written from the description alone\.$/m,
-    );
-    expect(
-      result.stderr.match(/^· helper, attempt \d: answered, unavailable \(503\)/gm),
-    ).toHaveLength(3);
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    const positions = positionsIn(result.stderr, [
+      /^No email: the helper was unavailable, and no email is written without its answer\.$/m,
+      /^No usable answer after 3 attempt\(s\): answered, unavailable\.$/m,
+      /^ {2}attempt 3: answered, unavailable \(503\)/m,
+      /^To resume it: npm run cli -- write-email --resume \S+$/m,
+      /^Log: \S+$/m,
+    ]);
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(result.stderr.match(/^ {2}attempt \d: answered, unavailable \(503\)/gm)).toHaveLength(3);
+    expect(result.stderr).not.toMatch(A_STACK_TRACE);
+  });
+
+  test("a helper that answers 503 on every attempt: no draft is asked for, and the model is never called", async () => {
+    const result = await writeEmail({
+      model: [modelWriting(PASSING_BODY)],
+      helper: [HELPER_UNAVAILABLE],
+    });
+    expect(result.stderr).not.toMatch(/^Draft /m);
+    expect(result.stderr).not.toContain("description alone");
+    expect(openAi?.responsesReceived()).toHaveLength(0);
+    expect(openAi?.embeddingsReceived()).toHaveLength(0);
   });
 
   test("a helper slower than its slow limit: a still-waiting line comes before the hints line", async () => {

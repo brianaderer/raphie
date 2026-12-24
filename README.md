@@ -97,8 +97,48 @@ questions and the progress still on the screen. The four answers can be given as
 npm run cli -- --helper-stub high-confidence write-email --recipient 'Jordan Quill' --company 'Riverline Sportsbook' --description 'A sportsbook with many settlement questions on weekend fixtures' --tone direct
 ```
 
+**Without the stand-in, no email is written today.** When the helper gives no usable answer
+after the tool's retries (it answers 503 every time, or never answers), the tool writes no
+email: it reports the failure and ends with exit code 1, and the model is never asked. The real
+endpoint answers 503 to every valid request today (`docs/helper-endpoint-outage.md`), so against
+it the command reports that failure, and an email is produced only with the `--helper-stub`
+stand-in. To see it, run the same command with the stand-in always unavailable:
+
+```bash
+npm run cli -- --helper-stub always-unavailable write-email --recipient 'Jordan Quill' --company 'Riverline Sportsbook' --description 'A sportsbook with many settlement questions on weekend fixtures' --tone direct
+```
+
+You should see nothing on standard output, and this on standard error, with your own key, port,
+times and path, after about two seconds of retries:
+
+```
+Run: dafabe5c-ad7c-4a6e-9225-5441b07b09c4
+Asking the helper about Riverline Sportsbook. Waiting up to 60 seconds in all, at most 20 for each attempt.
+· helper, attempt 1: answered, unavailable (503), 10 ms
+ALERT  helper  failed  http://127.0.0.1:58429/company-analysis  10 ms  attempt 1: answered, unavailable (503)
+· helper, retry in 575 ms
+· helper, attempt 2: answered, unavailable (503), 3 ms
+ALERT  helper  failed  http://127.0.0.1:58429/company-analysis  3 ms  attempt 2: answered, unavailable (503)
+· helper, retry in 854 ms
+· helper, attempt 3: answered, unavailable (503), 3 ms
+ALERT  helper  failed  http://127.0.0.1:58429/company-analysis  3 ms  attempt 3: answered, unavailable (503)
+No email: the helper was unavailable, and no email is written without its answer.
+No usable answer after 3 attempt(s): answered, unavailable.
+  attempt 1: answered, unavailable (503), 10 ms  {"error":"Failed to analyze company go-to-market hints","message":"API service temporarily unavailable"}
+  attempt 2: answered, unavailable (503), 3 ms  {"error":"Failed to analyze company go-to-market hints","message":"API service temporarily unavailable"}
+  attempt 3: answered, unavailable (503), 3 ms  {"error":"Failed to analyze company go-to-market hints","message":"API service temporarily unavailable"}
+To resume it: npm run cli -- write-email --resume dafabe5c-ad7c-4a6e-9225-5441b07b09c4
+Run: dafabe5c-ad7c-4a6e-9225-5441b07b09c4
+Log: /path/to/raphie/logs/2026-12-23.log
+```
+
+A helper that answers with a low `confidence` is a different case: it answered, and the email is
+written from the description
+([How the tool handles confidence](#how-the-tool-handles-confidence)).
+
 A run that stopped part-way prints `To resume it:` and the command that continues it from its last
-checkpoint without paying again for a draft already written. Without a key it prints
+checkpoint without paying again for a draft already written. A run that ended because the helper
+was unavailable asks the helper again when resumed. Without a key it prints
 `OPENAI_API_KEY is not set. Put it in .env (see .env.example).` and asks nothing.
 
 ### 4. Call the helper's stand-in
@@ -181,7 +221,7 @@ Run `npm run cli -- help` to see this list. `npm run cli` with nothing after it 
 
 | Command | What it does |
 |---|---|
-| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions, leaving out any an option answered, writes the email through the agent, and prints it alone on standard output; the questions, the progress, the alignment score, the run's key and the log's path go to standard error. Ends with 1 when no email could be written, and 2 when an option is wrong or input ends before the four are answered. |
+| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions, leaving out any an option answered, writes the email through the agent, and prints it alone on standard output; the questions, the progress, the alignment score, the run's key and the log's path go to standard error. Ends with 1 when no email could be written (the helper unavailable after its retries, the model failing, or every draft rejected), and 2 when an option is wrong or input ends before the four are answered. |
 | `write-email --resume <run key>` | Continues a run that stopped part-way from its last checkpoint, or prints a finished run's saved email and score (or its failure) without calling anything. A key with nothing saved under it starts a new run under that key. |
 | `help` | Prints this list. |
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
@@ -197,7 +237,7 @@ your machine answer in place of the real helper for that run:
 | Scenario | What it does |
 |---|---|
 | `as-specified` | What the brief describes: mostly quick, about one in ten a 503, about one in ten slow (3 to 8 seconds). Used when no scenario is named. |
-| `always-unavailable` | Always a 503, so you can watch the retries fail. |
+| `always-unavailable` | Always a 503, so you can watch the retries fail; `write-email` then writes no email and ends with exit code 1. |
 | `high-confidence` | Always answers, with `confidence` 0.85. |
 | `low-confidence` | Always answers, with `confidence` 0.15. |
 
@@ -266,11 +306,14 @@ writing call so far, and the largest embedding request so far) to what has been 
 no pass that would cross the limit; the passes already run are kept and reported, and it ends
 with exit code 1. The first pass always starts, since nothing has been seen to price it by.
 
-A pass that fails (the model down, every draft rejected) is a result in the report, with its
+A pass that fails (the helper unavailable, the model down, every draft rejected) is a result in the report, with its
 reason, and the suite goes on. A body that does not have three paragraphs fails its pass. The
 helper is the real one unless `HELPER_URL` points elsewhere; on 2026-12-23 the real one answered
 only errors (`docs/helper-endpoint-outage.md`), and while it does each pass waits out the helper's
-retries (up to `HELPER_TOTAL_BUDGET_MS`) and is written without hints, which the report shows.
+retries (up to `HELPER_TOTAL_BUDGET_MS`) and then fails with no email and no writing call, the
+helper's failure as its reason in the report. So against the real endpoint as it answers today
+the suite produces no email; it produces emails only with `HELPER_URL` set to a helper that
+answers.
 
 The suite uses the tool's database like any run, so it starts the tool's own Postgres unless
 `DATABASE_URL` is set. How it is built: `docs/architecture/evals.md`.
@@ -373,8 +416,8 @@ database and the real checkpointer. Only the model is either the real one or a r
 This is a first version: the framework and the basic cases, and it is expected to be improved on.
 The cases are the email command on the brief's two examples (the first direct with the helper's
 stand-in at high confidence, the second warm at low confidence), the first example again with the
-helper always unavailable, which is what every real user meets today, and the `test-model`
-command saying hello. A fuller version adds a case that resumes a run once the `resume` command
+helper always unavailable, which is what every real user meets today and ends with the failure
+reported, no email and exit code 1, and the `test-model` command saying hello. A fuller version adds a case that resumes a run once the `resume` command
 exists, a check against the real helper, a case whose recording holds a rejected draft and its
 rewrite, and more cases than the basics. The plan is `plans/16-end-to-end-tests.md`.
 
@@ -461,7 +504,11 @@ It answers with these fields:
 What the brief requires of the tool here:
 
 - **It can be slow.** Answers are usually fast and occasionally take several seconds.
-- **It can fail.** Under load it sometimes answers 503. The email must still be written.
+- **It can fail.** Under load it sometimes answers 503. The tool retries within a stated budget
+  (three attempts and 60 seconds in all, by default). When the helper is still unavailable after
+  that, no email is written: the command reports the failure and ends with exit code 1. The
+  brief's sentence says the endpoint may answer 503; it does not ask for an email without the
+  helper.
 - **Confidence must change what the tool does.** `confidence` says how much the endpoint knows
   about the company. A low-confidence answer must be handled differently from a high-confidence
   one. Where the line is drawn, and what "differently" means, is ours to decide and must be
@@ -489,14 +536,15 @@ treatment and a test can prove it.
 |---|---|---|
 | `confidence` of 0.7 or more | the description and every hint, as facts | It states what bears on the company's support work plainly. |
 | `confidence` from 0.4 up to 0.7 | the description, and only `vertical` and `companyType`, as likely and not certain | It speaks as someone looking at the company from outside, and claims nothing specific beyond the description. |
-| `confidence` under 0.4; or missing, below 0 or above 1; or the helper failed | the description alone | It works from the description and fills what that leaves out from what Raphie sees across businesses of that kind, never as a claim about this company. |
+| `confidence` under 0.4; or missing, below 0 or above 1 | the description alone | It works from the description and fills what that leaves out from what Raphie sees across businesses of that kind, never as a claim about this company. |
 
 **Why three treatments.** The brief gives two anchors, 0.85 and 0.15, and says they must not be
 treated alike. Its two example emails show two ways of speaking about a company. The first
 states specifics as known ("the operational complexity that comes with US requirements"). The
 second speaks from outside ("From the outside, ApexPay Gaming looks like the kind of business
 where…"). The top treatment follows the first example, the middle one follows the second, and
-the bottom one is for an answer the helper itself says it knows little about.
+the bottom one is for an answer the helper itself says it knows little about. A helper that
+gives no answer at all, after the tool's retries, gets none of the three: no email is written.
 
 **Why the specific hints need more confidence than the broad ones.** `vertical` and
 `companyType` are broad: if they are slightly off, the email is still roughly right. The other
@@ -582,8 +630,8 @@ Left out on purpose, and what each would add:
   pass, so a case cannot choose the helper's confidence or make it fail. With an option that
   plays a case's helper answer through the local stand-in, the suite could show the low, middle
   and high confidence treatments side by side, a helper that fails, and a draft that is rejected
-  and rewritten. Today the real helper answers 503 to every request, so the suite shows only
-  the path with no hints.
+  and rewritten. Today the real helper answers 503 to every request, so every pass of the suite
+  ends with no email.
 - **A limit on the first pass of a smoke suite run.** The spending limit is judged from the
   calls already made, so nothing limits the first pass; the overspend is at most one pass. A
   starting estimate, given as a setting, would close that.

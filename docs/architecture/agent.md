@@ -20,7 +20,7 @@ the greeting and sign-off the program puts round the model's body.
 
 | Name | File | What it does |
 |---|---|---|
-| `writeEmail(run, parts)` | `src/agent/email-graph.ts` | Runs the email graph under `run.runKey` on `run.inputs` (the recipient's name, the company's name, its description, the tone). `parts` are the model request handler, the embedder (what makes the alignment score's one embeddings request; the command passes the handler), the helper client, the recorder, the checkpointer, the settings (`maxDrafts`, `helperConfidenceLines`), optionally the guards (by default the brief's six conditions and `no salutation in the body`) and a listener. A new key starts a run; a run that stopped part-way continues from its last checkpoint, repeating no finished step; a finished run answers with what it saved and calls nothing. Answers with the email (greeting, body and sign-off), the run's key, how many drafts it took, what the helper gave (with the treatment its confidence earned, or that it gave nothing and why), the provider, the model, and the alignment score (both numbers and the embedding model, or that there is none and why). Raises `ModelFailedError`, `EveryDraftRejectedError` or `ConditionCouldNotRunError`, after the run has been recorded as failed. A body with its own greeting or sign-off is a rejected draft, not a failure. |
+| `writeEmail(run, parts)` | `src/agent/email-graph.ts` | Runs the email graph under `run.runKey` on `run.inputs` (the recipient's name, the company's name, its description, the tone). `parts` are the model request handler, the embedder (what makes the alignment score's one embeddings request; the command passes the handler), the helper client, the recorder, the checkpointer, the settings (`maxDrafts`, `helperConfidenceLines`), optionally the guards (by default the brief's six conditions and `no salutation in the body`) and a listener. A new key starts a run; a run that stopped part-way continues from its last checkpoint, repeating no finished step; a finished run answers with what it saved and calls nothing. Answers with the email (greeting, body and sign-off), the run's key, how many drafts it took, what the helper gave (with the treatment its confidence earned), the provider, the model, and the alignment score (both numbers and the embedding model, or that there is none and why). Raises `HelperUnavailableError` (the helper gave no usable answer after its retries; no email is written without one, and the model is never asked), `ModelFailedError`, `EveryDraftRejectedError` or `ConditionCouldNotRunError`, after the run has been recorded as failed. A body with its own greeting or sign-off is a rejected draft, not a failure. |
 | `inputsSavedUnder(runKey, parts)` | `src/agent/email-graph.ts` | The inputs a run was started with, from its latest checkpoint, or none when nothing is saved under the key; the command reads them to resume. |
 | `emailHistory(runKey, parts)` | `src/agent/email-graph.ts` | The email run's checkpoints, oldest first, each with the step whose result it holds. |
 | `EmailParts`, `EmailRun`, `EmailSettings`, `WrittenEmail`, `EmailRunEvent`, `EmailStep` | `src/agent/email-graph.ts`, `src/agent/email-steps.ts` | What `writeEmail` takes, what it answers, what its listener is told (request, guards, hints and draft-requested events), and the names of its steps: `hints`, `prompt`, `write`, `guards`, `alignment`, and `rejected`, where a run whose every draft was rejected ends. |
@@ -76,8 +76,8 @@ answers, and kept with the answer in the state, so a resumed run builds the same
 the lines have changed since. `companyInfoSegment` sends the block of the layout the stored
 treatment names: every hint as fact at or above the upper line, only the
 industry and the kind of company as likely from the lower line up to the upper, and nothing else
-known below the lower line, for a confidence that is missing, not a number, below 0 or above 1,
-or when the helper failed. Hints are written in plain words (`src/agent/prompt/hint-words.ts`):
+known below the lower line or for a confidence that is missing, not a number, below 0 or above
+1. Hints are written in plain words (`src/agent/prompt/hint-words.ts`):
 underscores become spaces, a few codes have their own spelling, true or false is yes or no, and a
 list is joined by commas. A hint the helper did not return, returned as unknown, or returned as
 an empty list is left out with its label; a treatment left with no hint to give is sent as
@@ -136,9 +136,10 @@ draft's number and email, and the alignment score. Each step is one function fro
 
 - `hints` tells the listener the helper is being asked, asks it through the helper client, and
   stores the call under `hints`. An answer is kept with the treatment `treatmentOf` gives its
-  confidence under the settings of that moment. A `HelperUnavailableError` is kept as the reason
-  there are no hints, and the run goes on; any other error fails the run. Either way the listener
-  is told what the step found.
+  confidence under the settings of that moment, and the listener is told what was received. Any
+  error fails the run, the helper client's `HelperUnavailableError` included: it passes through
+  unchanged, with why and every attempt, nothing of the step is checkpointed, and no later step
+  runs, so no email is written. The same key run again asks the helper again.
 - `prompt` builds the request with `buildEmailPrompt` from the inputs, the helper's answer and the
   rejected drafts, nothing else, so a rewrite comes from the checkpointed state.
 - `write` tells the listener the draft is requested, with its number, then sends that request

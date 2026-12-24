@@ -58,12 +58,18 @@ Unique on (`request_key`, `attempt`), so writing the same attempt twice changes 
 other tables. `id`, `run_key` (references `pipeline_runs`; one run may produce more than one
 email if it is resumed or re-run), `sender_name`, `recipient_name`, `company_name`, `tone` (an
 enum: direct, warm), `company_description` (what the person typed), `hints` (the helper's
-answer as it was used, JSON, or null when the helper gave none), `hints_used` (whether the
+answer as it was used, JSON), `hints_used` (whether the
 hints shaped the email, and the confidence that decided it), `body`, `word_count`,
 `provider`, `model`, `created_at`. *(The columns are proposed; they follow from the four
 answers the brief asks a person for, the helper's hints and the email itself.)* As built,
 `hints_used` is two columns: `hints_used` (true or false) and `hints_confidence` (the helper's
-confidence that decided it, or null when there were no hints), so each holds one kind of value. An email is
+confidence that decided it, or null when the helper's answer carried no confidence), so each
+holds one kind of value. No email is written when the helper failed (decided 2026-12-23,
+below), so a row always has the helper's answer in `hints`; the column still allows null in
+the database, and no migration tightens it. *(Superseded: `hints` is null when the helper gave
+none, and `hints_confidence` is null when there were no hints.)* A run whose helper failed
+leaves its row in `pipeline_runs` as failed, with why, and its attempts in `api_responses`
+under the step `hints`. An email is
 never updated: a new attempt at the same run is a new row.
 
 **Checkpoint tables**: created and owned by the checkpointer's package, in the same database.
@@ -167,6 +173,9 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: When the helper is unavailable after the requester's retries, no email is
+  written; the command reports the failure and exits non-zero. This replaces the decision that
+  the email is written without hints.
 - 2026-12-23: The `emails` table has no subject column. The email has no subject line, so the
   column was never used.
 - 2026-12-23: Every call and every response is stored whole under the run's key, each with
@@ -185,6 +194,9 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The `emails` columns' descriptions changed, in the commit that adds this entry:
+  with no email written when the helper fails, a row never lacks the helper's answer. The
+  comments in `src/database/schema.ts` say the same. No column and no migration changed.
 - 2026-12-23: The `subject` column dropped from `emails`, in the commit that adds this entry:
   `migrations/0002_emails_without_a_subject.sql`, from a failing test in
   `tests/database/migrations.test.ts`. No row had been written to the table. Not built: the

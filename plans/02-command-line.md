@@ -77,9 +77,8 @@ flowchart TD
   KEY --> G[the email graph, plan 10]
   G --> HW[status: waiting on the helper, with its limit]
   HW -- "answered" --> HY[status: what the hints add, by their confidence]
-  HW -- "fails after the requester's retries" --> HN[status: no hints, and why; the email is written from the description alone]
+  HW -- "fails after the requester's retries" --> HX[no email: that the helper was unavailable, why, each attempt's outcome; the key, how to resume, the log; exit 1]
   HY --> DR[per draft: writing, checking, then passed or rejected with each issue's rule and place]
-  HN --> DR
   DR -- "the model fails after the requester's retries" --> MX[each attempt's outcome; the key, how to resume, the log; exit 1]
   DR -- "a condition raises" --> CX[the condition's name and error; the key, how to resume, the log; exit 1]
   DR -- "a checkpoint cannot be saved" --> SX[say so; the key, the log; exit 1]
@@ -185,8 +184,8 @@ answers into a run that cannot be saved. The run's key is made once all four are
    never silence.
 3. What the hints add: one line naming the confidence and which of the three treatments of
    `plans/10-agent.md` it gave (every hint, the broad kind of company only, or the description
-   alone). When the helper failed after its retries (row C15), the line says there are no hints
-   and why, and that the email is written from the description alone. The run goes on.
+   alone). When the helper failed after its retries (row C15) there is no such line and no
+   draft: the run ends there, as the table of failures below says.
 4. Each draft's status, from the guards' events and never the draft's text
    (`plans/12-guards.md`): `Draft 1: writing`, `checking`, then `passed`, or `rejected` followed
    by each issue's rule and where in the draft it falls. The model's tokens are not printed. A
@@ -218,8 +217,8 @@ succeed, 2 written wrong).
 | How the run ends | What the person sees (standard error) | Standard output | Exit |
 |---|---|---|---|
 | an email, with hints | as above | the email | 0 |
-| an email, the helper down after its retries (row C15) | the line saying there were no hints and why, then as above | the email | 0 |
 | an email, no alignment score | as above, with the line saying why there is no score | the email | 0 |
+| the helper fails after the requester's retries (row C15) | `No email: the helper was unavailable, and no email is written without its answer.`, then why and each attempt's outcome, the key, that the run can be resumed with `--resume <key>` (the helper is asked again), the log; no draft is asked for | nothing | 1 |
 | the model fails after the requester's retries | each attempt's outcome, the key, that the run can be resumed with `--resume <key>`, the log | nothing | 1 |
 | every draft rejected | a failure: the last draft, labelled as rejected and not an email, with each of its issues, and how many drafts were written; the key, the log | nothing | 1 |
 | a condition raises | the condition's name and its error, the key, that the run can be resumed, the log | nothing | 1 |
@@ -275,8 +274,9 @@ a live model or the real helper.
 - standard error holds, in order: the run's key, the waiting line for the helper, the hints
   line, the draft's statuses, the alignment line, the key again and the log's path;
 - no token of a draft appears on standard error;
-- a helper that answers 503 on every attempt: the email is still on standard output, standard
-  error says there were no hints, exit 0;
+- a helper that answers 503 on every attempt: standard output is empty; standard error says
+  no email was written because the helper was unavailable, why, each attempt, the key and how
+  to resume; no draft line appears and the model is never called; exit 1;
 - a helper slower than its slow limit, then answering: the still-waiting line is shown before
   the hints line;
 - a first draft that breaks a rule and a second that does not: standard error shows draft 1
@@ -352,6 +352,9 @@ its options, the program with no command running it, and its exit codes.
 
 ## Decided
 
+- 2026-12-23: When the helper is unavailable after the requester's retries, no email is
+  written; the command reports the failure and exits non-zero. This replaces the decision that
+  the email is written without hints.
 - 2026-12-23: The command line gets a third command, `test-model [prompt]`, which sends a prompt through the agentic request handler and prints the request's events and the model's text as they arrive.
 - 2026-12-23: A second command, `show-log [file]`, prints a log file in readable form through the log
   module's reader, today's file by default (OPEN-8). This replaces "one command".
@@ -363,6 +366,13 @@ its options, the program with no command running it, and its exit codes.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: `write-email` reports a helper that failed after its retries and exits 1, in the
+  commit that adds this entry. `src/cli/email-outcome.ts` shows the failure (that the helper was
+  unavailable, why, each attempt, how to resume); `src/cli/email-status.ts` lost the line that
+  said the email is written from the description alone after a failure. The flow, the list of
+  what the person sees, the table of failures and the tests above were changed to match. The
+  exit code is 1, the code `src/cli/command.ts` gives to a command that was understood and did
+  not succeed, as for a model that fails.
 - 2026-12-23: `write-email` built on branch `build/write-email`, rollout steps 3 to 7 (85f3d77),
   with the graph's alignment score (5b6bf2c) and the guards' salutation condition (e58f8de):
   `src/cli/write-email.ts`, its options in `src/cli/email-inputs.ts`, its questions in

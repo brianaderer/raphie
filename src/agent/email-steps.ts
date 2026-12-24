@@ -2,18 +2,14 @@ import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { EventName, type GuardsIssue } from "../events/events.ts";
 import { scoreAlignment } from "../guards/alignment.ts";
 import type { Guards } from "../guards/guards.ts";
-import {
-  type CompanyHints,
-  HELPER_SERVICE,
-  HelperUnavailableError,
-} from "../helper/helper-client.ts";
+import { HELPER_SERVICE } from "../helper/helper-client.ts";
 import type { ModelRequest } from "../model/provider.ts";
 import { storeModelCall, storeServiceCall } from "./call-record.ts";
 import { treatmentOf } from "./confidence.ts";
 import { isKept, type KeptStream, replayOf, textOf } from "./draft-stream.ts";
 import { asModelFailure } from "./email-errors.ts";
 import type { EmailGraphState, EmailParts } from "./email-graph.ts";
-import { type DraftIssue, type EmailState, type HelperAnswer, Tone } from "./email-state.ts";
+import { type DraftIssue, type EmailState, Tone } from "./email-state.ts";
 import { HandlerChatModel } from "./handler-chat-model.ts";
 import { companyInfoSegment } from "./prompt/company-info.ts";
 import { buildEmailPrompt } from "./prompt/email-prompt.ts";
@@ -61,43 +57,24 @@ export enum EmailStep {
   Rejected = "rejected",
 }
 
-/** Asks the helper; a helper that fails after its retries leaves the state saying why, and the run goes on. */
+/**
+ * Asks the helper. A helper that fails after its retries ends the run with its
+ * `HelperUnavailableError`: no email is written without its answer (plans/10-agent.md, Decided).
+ */
 export function hintsStep(parts: StepParts) {
   const tell = parts.onEvent ?? (() => {});
+  const where = { runKey: parts.runKey, step: EmailStep.Hints };
   return async ({ inputs }: EmailGraphState): Promise<StateUpdate> => {
     tell({ name: EventName.HintsRequested, companyName: inputs.companyName });
-    const helper = await helperAnswerFor(inputs.companyName, parts);
-    tell(hintsEventOf(helper));
-    return { helper };
-  };
-}
-
-async function helperAnswerFor(companyName: string, parts: StepParts): Promise<HelperAnswer> {
-  const where = { runKey: parts.runKey, step: EmailStep.Hints };
-  try {
-    const hints = await parts.helper.hintsFor(companyName, {
+    const hints = await parts.helper.hintsFor(inputs.companyName, {
       onEvent: parts.onEvent,
       onCallFinished: (call) =>
         storeServiceCall(parts.recorder, where, { service: HELPER_SERVICE, ...call }),
     });
-    return answered(hints, parts);
-  } catch (failure) {
-    if (!(failure instanceof HelperUnavailableError)) throw failure;
-    return { kind: "failed", reason: failure.message };
-  }
-}
-
-function answered(hints: CompanyHints, parts: StepParts): HelperAnswer {
-  const treatment = treatmentOf(hints.confidence, parts.settings.helperConfidenceLines);
-  return { kind: "answered", hints, treatment };
-}
-
-function hintsEventOf(helper: HelperAnswer) {
-  if (helper.kind === "failed") {
-    return { name: EventName.HintsUnavailable, reason: helper.reason } as const;
-  }
-  const { treatment, hints } = helper;
-  return { name: EventName.HintsReceived, treatment, confidence: hints.confidence } as const;
+    const treatment = treatmentOf(hints.confidence, parts.settings.helperConfidenceLines);
+    tell({ name: EventName.HintsReceived, treatment, confidence: hints.confidence });
+    return { helper: { hints, treatment } };
+  };
 }
 
 /** Builds the next request from the state alone, so a resumed run builds the same one. */

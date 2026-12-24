@@ -26,6 +26,7 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 11: requests' keys are not derived from the run's key. Each request keeps a fresh key shared by its retries; a run's calls are already tied to it by being stored under its key, and a resume from an earlier checkpoint is meant to ask the model again. | 2026-12-23 |
 | — | Plate 05: findings that do not hold a release go on a laundry list in `README.md` under "Known gaps"; after each release subagents clear it in one batch, each on its own branch, and the next release gathers what they finished. | 2026-12-23 |
 | — | Plate 05: the push chain has a fast mode, `/push-chain --fast`, with one review pass in which only a critical finding is fixed before the push. | 2026-12-23 |
 | OPEN-42 | Plates 09 and 10 *(gap)*: the `emails` table could not take an email as plate 10 decides it, having a subject and a sender's name. Fixed by the two migrations that drop them: `migrations/0002_emails_without_a_subject.sql` and `migrations/0003_emails_without_a_sender.sql`; held by `tests/database/migrations.test.ts`. | 2026-12-23 |

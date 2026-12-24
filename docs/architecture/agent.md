@@ -7,7 +7,7 @@
 Runs the model pipeline as LangGraph graphs. The email graph turns the four inputs a person types
 into a finished cold outreach email: it asks the helper for hints, builds the prompt, has the
 model write a draft and the guards check it, and sends a rejected draft back for a rewrite, up to
-a limit. No command runs it yet; the command and the smoke suite are to call `writeEmail`.
+a limit. The `write-email` command and the smoke suite call it, through `writeEmail`.
 
 The hello graph is the first stub, one step that asks the model to say hello; `test-model` runs
 it.
@@ -199,14 +199,6 @@ included), a missing field, an empty region list, or a field the schema does not
 the hello graph it has no run recorder: its calls are in the request log whole, and not in the
 database (OPEN-43 in `plans/90-open-questions.md`).
 
-**The email's prompt, drafted and not used yet.** Every other file in `src/agent/prompts/` is draft
-text for the graph that will write the email (`plans/10-agent.md`): the fixed segments `identity.md`,
-`voice.md`, `background.md` and `instruction.md`, one text for each tone (`tone-direct.md`,
-`tone-warm.md`), and three layouts for the parts filled in on each run (`company-info.layout.md`,
-`turn-history.layout.md`, `alert.layout.md`). No code reads them. The build copies them into `dist/`
-with the rest of the folder. How the helper's confidence will be handled is in `README.md`, under "How
-the tool handles confidence"; no code applies that yet either.
-
 **Prompts are not reformatted.** `biome.json` leaves Markdown under `src/` out of the formatter and the
 linter, so the text a model reads changes only when a person changes it.
 
@@ -235,8 +227,9 @@ linter, so the text a model reads changes only when a person changes it.
   prints from the events and the answer; `src/cli/helper-stand-in.ts` gives `analyseCompany` to
   the helper mock.
 - [The helper mock](helper-mock.md) names `CompanyAnswerMisfitError`.
-- `tests/agent/`, with `tests/support/email-graph.ts` for the email graph's tests. The smoke suite
-  (`plans/15-smoke-and-evals.md`) is to call `writeEmail` too.
+- [The smoke suite](evals.md) runs `writeEmail`, reads `emailHistory`, and uses the `tone` and
+  `company_info` segments.
+- `tests/agent/`, with `tests/support/email-graph.ts` for the email graph's tests.
 
 ## Configuration and data
 

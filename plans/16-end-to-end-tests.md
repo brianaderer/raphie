@@ -398,6 +398,9 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The three email cases recorded again (`bfb6041`), because the closing paragraph's
+  wording in the prompt had changed (`01f0a77`) and the old recordings no longer matched what the
+  program sends. The cases themselves are unchanged.
 - 2026-12-23: Built, in the commit that adds this entry: the three email cases, recorded with six
   real model requests (a writing request and an embeddings request each, every first draft
   passing), and the stored run in the cold path's comparison. The first recordings had lost the

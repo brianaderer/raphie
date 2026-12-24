@@ -14,8 +14,8 @@ It is stubbed in now, ahead of the email itself, with those commands.
 `test-endpoint` exists to drive the requester and the log by hand against a real service before
 anything is built on them.
 
-A fourth command, `write-email` *(name proposed)*, is the one the brief asks for and is not
-built. It asks the brief's four questions at the terminal (the recipient's name, the company's
+A fourth command, `write-email` *(name proposed)*, is the one the brief asks for, and is built
+(`85f3d77`). It asks the brief's four questions at the terminal (the recipient's name, the company's
 name, a short description of the company, and the tone, "direct" or "warm"), runs the email
 graph of `plans/10-agent.md` on the answers, and prints the finished email. While it runs, the
 person is told when the tool is waiting on the helper and is shown the status of each draft as
@@ -363,6 +363,11 @@ its options, the program with no command running it, and its exit codes.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Where this plate stands now that the email line is merged (`e41d42d`): `write-email`
+  is built (`85f3d77`) and is what the program runs when no command is named. The older entries
+  below that call it planned or not built describe the time before that commit. The goal's
+  sentence on it changed to match. Still not built: a named message for a checkpoint that cannot
+  be saved (OPEN-26), and a row for the email in `emails` (OPEN-47).
 - 2026-12-23: `write-email` built on branch `build/write-email`, rollout steps 3 to 7 (85f3d77),
   with the graph's alignment score (5b6bf2c) and the guards' salutation condition (e58f8de):
   `src/cli/write-email.ts`, its options in `src/cli/email-inputs.ts`, its questions in

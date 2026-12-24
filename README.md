@@ -217,7 +217,7 @@ while the real helper is down:
 npm run cli -- --helper-stub modelled test-endpoint --body '{"name":"Big Bet Sports"}'
 ```
 
-Press Return at the URL question, as in step 3. After a few seconds you should see `Status: 200` and
+Press Return at the URL question, as in step 4. After a few seconds you should see `Status: 200` and
 the seven hints. The hints are made up, for testing: the model gives a plausible answer for every
 field, whether or not it knows the company, and never answers `unknown`. The `confidence` is not the
 model's; it is drawn at random, evenly between 0 and 1, to two decimal places, so any company's name
@@ -311,16 +311,16 @@ The suite uses the tool's database like any run, so it starts the tool's own Pos
 ## The database
 
 The tool keeps a Postgres database: what it reads back about a run of the model pipeline, and
-the responses outside services gave it. Today only `test-model` uses it, for its run and the
-model's answers. The request log stays the full account for a person to read.
+the responses outside services gave it. `write-email`, `test-model` and the smoke suite use it, for
+their runs, the answers and the checkpoints a run is resumed from. The request log stays the full account for a person to read.
 
 **For now, the tool runs Postgres itself, as a stand-in.** `npm ci` installs real Postgres
 binaries through the `embedded-postgres` package; the tool starts them when it needs the
 database and stops them when it exits. The data is kept in `data/postgres` inside the clone,
 which git ignores, and stays from one run to the next; the server listens only on `127.0.0.1`,
 port `54329`. This is not how it would run in production: there the tool would be given the
-address of a managed Postgres in `DATABASE_URL`, and would start nothing. Run one `test-model` at
-a time: a second one started meanwhile shares the first one's Postgres, and cannot store its run once
+address of a managed Postgres in `DATABASE_URL`, and would start nothing. Run one command that
+uses the database at a time: a second one started meanwhile shares the first one's Postgres, and cannot store its run once
 the first ends and stops it (OPEN-44 in `plans/90-open-questions.md`). Docker is not used:
 the tool is not production-ready, and a container makes the data harder to get in and out.
 
@@ -376,8 +376,8 @@ To correct a key, copy it again from https://platform.openai.com/api-keys and pu
 
 The logs are never deleted by the tool. They hold the full text of every request and answer. The
 OpenAI key is replaced by its length wherever it appears in a line; what this does not catch is listed
-in `docs/architecture/logger.md`. The database holds the full text of what `test-model` sent and got
-back, with the key replaced by its length in the same way.
+in `docs/architecture/logger.md`. The database holds the full text of what `write-email`, `test-model` and the
+smoke suite sent and got back, with the key replaced by its length in the same way.
 
 ## Working on the code
 
@@ -444,8 +444,8 @@ code is built is described in `docs/architecture/README.md`.
 
 ## Primary objective
 
-This section states what the finished tool must do, taken from the brief. None of the email
-behaviour it describes is built yet; [Getting started](#getting-started) covers what runs today.
+This section states what the finished tool must do, taken from the brief. `write-email` is
+the command that does it; [Getting started](#getting-started) shows it running.
 
 Build a Node.js command-line tool that asks four questions, calls OpenAI's API, and prints an
 email that reads as if a person who understands the recipient's business wrote it.
@@ -584,8 +584,8 @@ Structure:
 The brief's two worked examples, an operator and a payments supplier, show the tailoring
 expected. They are in `docs/challenge-brief.md`.
 
-**The alignment score is a stub.** It is built as a function, `src/guards/alignment.ts`, and
-nothing calls it yet: the email command does not show it. Given a finished email, it makes one
+**The alignment score is a stub.** Once a draft has passed the rules, the program scores it
+(`src/guards/alignment.ts`) and the email command shows the score after the email. It makes one
 request to the embedding model, `text-embedding-3-small`, and returns two numbers with the
 model's name:
 

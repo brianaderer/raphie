@@ -115,10 +115,11 @@ or the start has failed.
 ## Used by
 
 - [The command line](cli.md): `src/cli.ts` opens the database for a command that asks for it;
-  `src/cli/test-model.ts` makes the `RunRecorder` it hands to the agent, with the
-  secret values from the settings.
-- [The agent](agent.md): `src/agent/hello.ts` records the run, and `src/agent/call-record.ts`
-  stores each attempt.
+  `src/cli/test-model.ts` and `src/cli/write-email.ts` make the `RunRecorder` they hand to the
+  agent, with the secret values from the settings.
+- [The agent](agent.md): `src/agent/checkpointed-run.ts` records the run, for the hello and the email
+  graph, `src/agent/call-record.ts` stores each attempt, and `src/agent/checkpointer.ts` uses the pool.
+- [The smoke suite](evals.md) opens the database, records its runs and reads their responses back.
 - `tests/support/database-cluster.ts`: the tests' one Postgres, started before the tests run.
 
 ## Configuration and data

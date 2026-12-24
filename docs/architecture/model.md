@@ -73,7 +73,7 @@ because left unasked the package asks for base64 and decodes it itself, and then
 sent would not be what was sent. The answer's body is kept whole, so the request log holds every
 vector. Vectors are read in the order of each one's `index`, not the order they arrive in. The
 embedding model is `text-embedding-3-small` unless the provider is given another; whoever makes the
-provider reads `OPENAI_EMBEDDING_MODEL` with `readModelName` and passes it in. No command does yet.
+provider reads `OPENAI_EMBEDDING_MODEL` with `readModelName` and passes it in. The smoke suite does; the `write-email` command does not, so it uses the default.
 
 **An empty answer.** When a completed response holds no text, `complete` raises
 `ModelAnswerEmptyError`. The attempt itself counts as a success in the tally, and this error does
@@ -137,14 +137,15 @@ proves that rule bites.
   [the database](database.md), and to the company analysis, whose calls are in the request log
   and the tally, and not in the database.
 - [The guards](guards.md): the alignment score (`src/guards/alignment.ts`) asks `embed(texts)`
-  for its vectors, through a small interface of its own; nothing calls it yet.
+  for its vectors, through a small interface of its own; the email graph calls it.
+- [The smoke suite](evals.md) makes a provider and a handler of its own, for writing and embedding.
 
 ## Configuration and data
 
 - `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_PROMPT_CACHING` and the five `OPENAI_` limits
   ([config.md](config.md)). The command line reads them and hands them in.
 - `OPENAI_EMBEDDING_MODEL`, default `text-embedding-3-small`, stated in
-  `src/model/providers/openai.ts`. No command reads it yet.
+  `src/model/providers/openai.ts`. Only the smoke suite reads it.
 - `model-calls-<YYYY-MM-DD>.log` (UTC) in the log's folder. It holds figures only; what was said is
   in the request log. Nothing deletes or rotates it.
 

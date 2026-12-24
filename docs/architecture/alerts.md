@@ -47,6 +47,7 @@ when there is one, such as the reason OpenAI gave for ending an answer early.
 - [The command line](cli.md): `src/cli/model-handler.ts` is handed the alerter; `test-model` and
   `write-email` create it with the terminal channel, and so does the helper mock's composition
   (`src/cli/helper-stand-in.ts`).
+- [The smoke suite](evals.md) creates one with the terminal channel.
 
 `test-endpoint` does not report its requests to it.
 

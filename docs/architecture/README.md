@@ -7,7 +7,7 @@ the two disagree, the difference is logged in `plans/90-open-questions.md`.
 ## The tool
 
 TypeScript on Node.js, in `src/`. The parts that make requests, record them and report on them are
-built, and so is the graph that writes an email. The command that runs it is not.
+built, and so are the graph that writes an email and `write-email`, the command that runs it.
 
 | Module | Document | What it does |
 |---|---|---|
@@ -31,7 +31,7 @@ How a model request passes through them:
 ```mermaid
 flowchart LR
   C[cli: test-model] --> G[agent: hello graph] --> H[model: handler]
-  E[agent: email graph] --> H
+  CW[cli: write-email] --> E[agent: email graph] --> H
   E --> HC[helper client] --> R
   E --> GU[guards]
   E --> D

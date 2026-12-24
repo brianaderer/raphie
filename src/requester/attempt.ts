@@ -75,8 +75,12 @@ export function httpExchange(request: OutgoingRequest): Operation {
 }
 
 function marked(request: OutgoingRequest, marks: RequestMarks): OutgoingRequest {
-  const markHeaders = { "X-Request-Id": marks.requestId, "Idempotency-Key": marks.idempotencyKey };
-  return { ...request, headers: { ...request.headers, ...markHeaders } };
+  return { ...request, headers: { ...request.headers, ...markHeadersOf(marks) } };
+}
+
+/** The headers that carry a request's marks, the same for every operation that sends them. */
+export function markHeadersOf(marks: RequestMarks): Record<string, string> {
+  return { "X-Request-Id": marks.requestId, "Idempotency-Key": marks.idempotencyKey };
 }
 
 async function exchange(request: OutgoingRequest, signal: AbortSignal): Promise<AttemptOutcome> {

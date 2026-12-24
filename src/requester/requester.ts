@@ -22,6 +22,7 @@ export {
   type AttemptRecord,
   describeError,
   kindOfFailedStatus,
+  markHeadersOf,
   type Operation,
   type OutgoingRequest,
   type ReceivedResponse,

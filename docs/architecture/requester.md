@@ -38,7 +38,7 @@ A failure is one of three errors. Each carries every attempt, in `attempts`:
 | `RequestStreamBrokenError` | The answer stopped after part of it had been handed on. It was not repeated. |
 
 `src/requester/attempt.ts` holds the HTTP exchange (`httpExchange`), the `AttemptRecord` type, and
-two helpers for other operations: `kindOfFailedStatus` and `describeError`.
+three helpers for other operations: `kindOfFailedStatus`, `describeError` and `markHeadersOf`.
 
 The module has four files, each with one reason to change:
 
@@ -74,7 +74,8 @@ piece of text. A model still writing when it runs out is cut off, and the reques
 retry (OPEN-12 in `plans/90-open-questions.md`).
 
 **Marks.** Each request gets a random `X-Request-Id` and `Idempotency-Key`, the same on every
-attempt. The HTTP exchange sends both as headers.
+attempt. `markHeadersOf(marks)`, in `src/requester/attempt.ts`, is the one place the two headers
+are named: the HTTP exchange sends them, and so does the OpenAI provider.
 
 **The record.** `RequestRecord` writes every event to the log; an attempt's line also holds the whole answer, its
 marks and its two times, and the

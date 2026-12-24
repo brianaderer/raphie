@@ -23,7 +23,9 @@ const HINT_FIELDS = [
 const NEITHER = [0.9, 0.9];
 const FAIL = [0.01, 0.9];
 const SLOW = [0.9, 0.01, 0];
-const LONGEST_RUN_MS = 3_000;
+// Starting the program alone was seen to take over 5 seconds on a loaded machine, so the limit
+// is far above that, and still under the test's own 30 seconds.
+const LONGEST_RUN_MS = 20_000;
 const QUICK_SLOW_RANGE = { slowestMs: 200, quickestSlowMs: 200 };
 
 let stub: HelperStub | undefined;

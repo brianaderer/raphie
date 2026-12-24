@@ -454,7 +454,7 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
-- 2026-12-23: The greeting's handling of titles extended, in four commits; the rule for the
+- 2026-12-23: The greeting's handling of titles extended, in five commits; the rule for the
   first name stays proposed: it has not been ruled on.
   - `e19975a`: `src/guards/sentences.ts` exports one function that tells a title,
     `isKnownPrefix`, and both the sentence splitter and `src/agent/salutation.ts` ask it; the

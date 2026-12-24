@@ -197,6 +197,18 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Two known gaps closed, each from a test seen to fail without its code. When the
+  tool's own Postgres cannot be given its database and stopping it fails too, both failures are
+  raised together, the start failure first (`fd59c05`, `tests/groundwork/start-database.test.ts`);
+  before, the stop's failure replaced the start's. That pair is an `AggregateError` and not a
+  start-up error, so `src/cli.ts` does not turn it into exit code 1 with a message: the program
+  ends on it as on any unexpected error. The connection pool keeps unused connections until it
+  is closed (`4f416fd`, `src/database/database.ts`, `tests/database/database.test.ts`), so a
+  command that forgets to close its database never ends and its test reaches its limit; with the
+  driver's 10 seconds it ended late and every test passed. The cost: a connection, at most the
+  pool's ten, stays open until close, and a server that ends unused connections after a while
+  would cause the "lost while unused" line on standard error during a long wait (reasoned, not
+  observed).
 - 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry. Its
   `migrations/0002_emails_without_a_subject.sql` is still unchanged, and this line's 0003 and
   0004 still follow it. The recording of a failed run raises main's `AggregateError` on a

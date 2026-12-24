@@ -142,6 +142,18 @@ describe("--helper-stub modelled", () => {
     expect(result.stdout).not.toContain("Sending POST");
   });
 
+  test("with the shortest hold set above the longest, stops with exit 2 and names both settings", async () => {
+    model = await LocalServer.answering(replyWith(200, {}));
+    const result = await modelled({
+      OPENAI_API_KEY: KEY,
+      OPENAI_BASE_URL: model.url,
+      HELPER_MOCK_SHORTEST_HOLD_MS: "3",
+    });
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toMatch(/HELPER_MOCK_SHORTEST_HOLD_MS.*HELPER_MOCK_LONGEST_HOLD_MS/);
+    expect(result.stdout).not.toContain("Sending POST");
+  });
+
   test("the usage lists the scenario", async () => {
     const result = await run(["help"]);
     expect(result.stdout).toContain("modelled");

@@ -8,8 +8,8 @@ brief is kept word for word in `docs/challenge-brief.md`.
 built: `npm run cli` with nothing after it starts it. So are the commands it is built on, which can
 be run by hand: one that calls an endpoint, one that sends a prompt to the model, and one that shows
 the log. Three more look back at a run by its key: one shows the email it wrote, one lists its
-checkpoints, and one resumes it from a checkpoint. A written email is stored with its run and checkpoints, but not yet as a row of the
-database's `emails` table.
+checkpoints, and one resumes it from a checkpoint. A written email is stored with its run and
+checkpoints, and as a row of the database's `emails` table, which is what the viewer reads.
 
 ## Getting started
 

@@ -200,7 +200,7 @@ policy, so the tests use milliseconds, not seconds.
 ## Open in this plan
 
 - OPEN-12 is resolved: see Decided.
-- OPEN-13: the text of an answer that breaks off part-way is not in the log.
+- OPEN-13 is resolved: the text of an answer that breaks off part-way is on its attempt's line.
 
 The helper fails on every request today (resolved as OPEN-1: the
 build proceeds against the stand-in in `plans/06-helper-stub.md`), so the success path is
@@ -238,6 +238,9 @@ tested against a local server.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry: each piece of a streamed answer is logged by its
+  length, not its text, and the text handed on before an answer broke off is kept on that
+  attempt's line as `textHandedOn` (OPEN-13 resolved). Tests in `tests/requester/requester.test.ts`.
 - 2026-12-23: OPEN-12 resolved; the build already matches, so nothing changes in the code.
 What changed in this plate or in the build of it, newest first.
 

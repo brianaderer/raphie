@@ -269,7 +269,7 @@ Written first. A real HTTP server on a local port stands in for the provider's s
 ## Open in this plan
 
 - OPEN-12 is resolved: one limit covers a whole attempt (`plans/01-requester.md`).
-- OPEN-13: the text of an answer that breaks off part-way is not in the log.
+- OPEN-13 is resolved: the text of an answer that breaks off part-way is on its attempt's line.
 - OPEN-16: the failure for an answer with no text does not carry the attempts.
 
 The items marked *(proposed)* await sign-off.
@@ -311,6 +311,8 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry: OPEN-13 resolved in the requester
+  (`plans/01-requester.md`): the text of an answer that broke off is on its attempt's log line.
 - 2026-12-23: Built for resuming a run (`plans/11-checkpointer.md`). In ba39dfb, `callFor` says
   what a completion would send, without sending it. In d7b1b8d, `chosenModel` names the model a
   completion would go to now, and `keptTo` gives the same handler with its completions kept to a

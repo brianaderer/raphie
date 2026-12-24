@@ -153,6 +153,10 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry: a streamed piece's line holds its length, not its
+  text, in keeping with OPEN-19 (the log holds basic metadata, the full record is in Postgres). The
+  pieces of an answer are therefore no longer a way for a secret to reach the log split across
+  lines (OPEN-21, updated); a secret in another form, such as base64, is still not caught.
 - 2026-12-23: In the commit that adds this entry: a key shorter than 8 characters is refused
   (`SecretTooShortError`, exit 2); a database password that short is left out of the values
   searched for, and the whole address stays in. Tests in `tests/config/config.test.ts` and

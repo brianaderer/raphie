@@ -59,9 +59,9 @@ value that raises an error when it is read as `[Unreadable: <the error's name>]`
   could be an ordinary word. [Configuration](config.md) refuses an OpenAI key that short at start-up,
   so this applies only to a short database password, which is accepted; the whole database address
   is still searched for.
-- A secret split across separate lines is not recognised. The pieces of a model's answer are logged
-  one to a line at `trace`, which the default level leaves out (OPEN-21 in
-  `plans/90-open-questions.md`).
+- A secret split across separate lines is not recognised (OPEN-21 in `plans/90-open-questions.md`).
+  The pieces of a model's answer are no longer such lines: each is logged by its length only, and
+  the whole answer, or the text of one that broke off, is in its attempt's line.
 - A secret written in another form, such as base64, is not recognised (OPEN-21).
 - A URL is written with its query, so a token in it that is not one of the program's own secrets is
   logged.

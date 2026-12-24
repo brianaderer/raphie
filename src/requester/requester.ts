@@ -183,7 +183,7 @@ class RequestRun {
   private readonly attempts: AttemptRecord[] = [];
   private readonly startedAt = Date.now();
   private readonly deadline: number;
-  private tokensHandedOnThisAttempt = 0;
+  private piecesHandedOnThisAttempt: string[] = [];
 
   constructor(
     private readonly operation: Operation,
@@ -235,7 +235,7 @@ class RequestRun {
   private async attempt(signal: AbortSignal): Promise<AttemptOutcome> {
     const attempt = this.attempts.length + 1;
     const sentAt = new Date();
-    this.tokensHandedOnThisAttempt = 0;
+    this.piecesHandedOnThisAttempt = [];
     this.record("debug", { name: EventName.AttemptStarted, attempt });
     const handOnToken = (text: string) => this.handOn(text);
     const outcome = this.asItEnded(
@@ -251,17 +251,23 @@ class RequestRun {
     return outcome;
   }
 
+  // The log gets a piece's length, not its text: a completed answer is logged whole with its
+  // attempt, and the text of one that broke off is kept on the attempt (asItEnded).
   private handOn(text: string): void {
-    this.tokensHandedOnThisAttempt += 1;
-    this.record("trace", { name: EventName.Token, text });
+    this.piecesHandedOnThisAttempt.push(text);
+    const { requestId } = this.marks;
+    this.parts.logger.trace(EventName.Token, { requestId, length: text.length });
+    this.tellListener({ name: EventName.Token, text, requestId });
   }
 
   /** Names what really ended a failed attempt: the total limit, or a break after tokens. */
   private asItEnded(outcome: AttemptOutcome): AttemptOutcome {
     if (outcome.kind === AttemptOutcomeKind.Answered) return outcome;
     // The caller may already have shown the tokens, so a repeat would show them twice.
-    if (this.tokensHandedOnThisAttempt > 0)
-      return { ...outcome, kind: AttemptOutcomeKind.StreamBroken };
+    if (this.piecesHandedOnThisAttempt.length > 0) {
+      const textHandedOn = this.piecesHandedOnThisAttempt.join("");
+      return { ...outcome, kind: AttemptOutcomeKind.StreamBroken, textHandedOn };
+    }
     const totalLimitPassed = Date.now() >= this.deadline;
     if (outcome.kind !== AttemptOutcomeKind.TimedOut || !totalLimitPassed) return outcome;
     return { ...outcome, kind: AttemptOutcomeKind.CutShortByTotalLimit };

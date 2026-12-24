@@ -27,6 +27,11 @@ export interface AttemptOutcome {
   body?: unknown;
   /** The error's text, when there was no answer or the service said why it gave up on one. */
   error?: string;
+  /**
+   * The text handed on before an answer broke off part-way. Each piece is logged only by its
+   * length, so this is where the log keeps the text of an answer that never completed.
+   */
+  textHandedOn?: string;
 }
 
 /** What marks every attempt of one request, so a service and the log can tell them together. */

@@ -375,6 +375,36 @@ describe("an operation handed to the requester", () => {
   });
 });
 
+describe("the pieces of an answer, in the log", () => {
+  test("each piece's line carries its length, not its text", async () => {
+    const requester = createRequester({ logger, policy: QUICK_POLICY });
+    await requester.run(operationPlaying({ tokens: ["Dear ", "Jane"], outcome: ANSWERED }));
+    const pieces = loggedEvents().filter((line) => line.event === LogEvent.Token);
+    expect(pieces.map((line) => line.length)).toEqual([5, 4]);
+    expect(pieces.some((line) => "text" in line)).toBe(false);
+  });
+
+  test("the text handed on before an answer broke off is in that attempt's line", async () => {
+    const requester = createRequester({ logger, policy: QUICK_POLICY });
+    const broken = {
+      tokens: ["Dear ", "Ja"],
+      outcome: { kind: AttemptOutcomeKind.ConnectionFailed, error: "reset" },
+    };
+    await failureOf(requester.run(operationPlaying(broken)));
+    const failed = loggedEvents().find((line) => line.event === LogEvent.AttemptFailed);
+    expect(failed).toMatchObject({ kind: AttemptOutcomeKind.StreamBroken, textHandedOn: "Dear Ja" });
+  });
+
+  test("an attempt that handed nothing on carries no such text", async () => {
+    const requester = createRequester({ logger, policy: QUICK_POLICY });
+    const refused = { kind: AttemptOutcomeKind.ConnectionFailed, error: "refused" };
+    await requester.run(operationPlaying({ outcome: refused }, { outcome: ANSWERED }));
+    const failed = loggedEvents().find((line) => line.event === LogEvent.AttemptFailed);
+    expect(failed).toBeDefined();
+    expect(failed).not.toHaveProperty("textHandedOn");
+  });
+});
+
 describe("the events of a request", () => {
   async function eventsOf(
     ...attempts: Parameters<typeof operationPlaying>

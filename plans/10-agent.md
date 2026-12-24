@@ -421,6 +421,14 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The industry knowledge in the background section stays, in its condensed form.
+  The choice between no industry knowledge, the knowledge in full and the condensed text was
+  left to the agent on the measured results. Fifteen live passes on each, with the stand-in as
+  the helper, did not separate the three on any figure or on a reading of the emails
+  (`performance/index.md`, the runs for `9fd5708`, `ec410b7` and `5018af3`). The condensed text
+  was kept because it holds what no case yet exercises, the American and British words for a
+  company's own market, at about 540 fewer input tokens a request than the full text. Without
+  the knowledge a request is about 960 tokens smaller still, and scored the same.
 - 2026-12-23: OPEN-49: a helper answer that cannot be read as an object of hints ends the run
   with no email, as built. The command's first line for it says the helper's answer could not
   be read.

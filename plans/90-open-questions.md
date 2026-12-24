@@ -27,6 +27,7 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 10: the industry knowledge in the background section stays, condensed; the choice among none, full and condensed was left to the agent on the measured results, which did not separate them. | 2026-12-23 |
 | — | Plate 05: findings that do not hold a release go on a laundry list in `README.md` under "Known gaps"; after each release subagents clear it in one batch, each on its own branch, and the next release gathers what they finished. | 2026-12-23 |
 | — | Plate 05: the push chain has a fast mode, `/push-chain --fast`, with one review pass in which only a critical finding is fixed before the push. | 2026-12-23 |
 | — | Plates 06 and 14: the stand-in is the helper the tool uses by default, in the modelled scenario; `HELPER_STUB` chooses another scenario and the flag wins for one run. This replaces the flag being the only switch. The program holds no built-in address for any other helper; one is asked only when a person sets `HELPER_URL` themselves and names no scenario. | 2026-12-23 |

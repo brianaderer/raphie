@@ -663,10 +663,34 @@ written down so it isn't lost.
   raise both together.
 - If creating the database fails right after Postgres starts, Postgres is left running.
 - The code that reads whole-number settings exists twice in the config module.
-- Only `test-endpoint` says when the helper's stand-in is answering, and the emails table
-  cannot record that hints came from a stand-in. Before the email command used the stand-in, I
-  would make every command say so and store it with the email, so a made-up confidence can
-  never be mistaken for a real one.
+- Only `test-endpoint` says when the helper's stand-in is answering. `write-email` uses the
+  stand-in when it is started with `--helper-stub` and does not say so, and a resumed run
+  reuses the stand-in's hints silently. I would make every command say so and store it with
+  the run, so a made-up confidence can never be mistaken for a real one.
+
+From the review of the email command:
+
+- A recipient typed with a title gets the title as a first name: `Dr. Sarah Chen` is greeted
+  `Hi Dr.,`. The greeting takes the first word. I would skip a leading title, and keep it when
+  only a surname follows. This is the first thing I would fix.
+- The brief says the email must include the company's name, why its space suits automation, a
+  value proposition and a suggestion of a call. The prompt asks for all four, but no check on
+  the finished draft looks for them, so a draft missing one would still be printed. Every
+  stored smoke email and recorded run has them. I would add a check for each.
+- No stored run shows the same input written in both tones side by side.
+- A mistyped `--resume` key silently starts a new run.
+- An empty answer from the model is shown as a stack trace, with no hint to resume.
+- A malformed embedding fails a run whose email had already passed, and a passed email waits
+  on its alignment score, up to 60 seconds.
+- The alignment score's embeddings call is not stored in the database, the checkpoint tables
+  skip the removal of secrets, and error bodies from a service are printed to the terminal
+  without it.
+- Nothing writes the `emails` table yet.
+- Cleanups: the smoke suite repeats the model-handler wiring and a tone helper, the guards
+  import from the evals module, the config module has grown to hold the smoke settings, and a
+  few comments in the agent module describe an earlier state.
+- Tests: a test no longer catches the tool forgetting to close its database, and one
+  helper-stand-in test still stops its program at 3 seconds, which can fail on a loaded machine.
 
 ### Infrastructure
 

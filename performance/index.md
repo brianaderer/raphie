@@ -17,6 +17,8 @@ How to read them, and what they cannot tell, is in [README.md](README.md).
 | 2026-12-24 | `01f0a77` | brief-payments | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.892 | 0.732 | 0.808 | 0.765 | -0.008 | 0.552 | 24.4 s |
 | 2026-12-24 | `7afc030` | brief-operator | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.843 | 0.759 | 0.633 | 0.863 | 0.027 | 0.551 | 10.8 s |
 | 2026-12-24 | `7afc030` | brief-payments | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.885 | 0.731 | 0.820 | 0.781 | -0.015 | 0.548 | 15.8 s |
+| 2026-12-24 | `9a4e4cc` | brief-operator | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.822 | 0.764 | 0.563 | 0.899 | 0.023 | 0.550 | 13.1 s |
+| 2026-12-24 | `9a4e4cc` | brief-payments | 5 of 5 | 4 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.874 | 0.696 | 0.825 | 0.732 | -0.013 | 0.545 | 15.4 s |
 
 ## The runs
 
@@ -61,3 +63,11 @@ The background section gained researched knowledge of the betting industry (`33f
 Run from `7afc030` as committed, with nothing uncommitted. The prompt is longer: the run sent 34670 input tokens where the run before sent 21707.
 
 Whole run: [`performance/runs/2026-12-24T00-34-02.633Z-7afc030/report.md`](runs/2026-12-24T00-34-02.633Z-7afc030/report.md), [`results.json`](runs/2026-12-24T00-34-02.633Z-7afc030/results.json). 5 passes per case; writing model `gpt-5.5`, embedding model `text-embedding-3-small`; 10 writing calls, 11 embedding calls, 34670 input tokens, 8484 output tokens.
+
+### 2026-12-24, commit `9a4e4cc`
+
+The industry knowledge in the background section condensed from 1,605 words to 1,130 (wording proposed); nothing else changed since `7afc030`.
+
+Run from `9a4e4cc` as committed, with nothing uncommitted.
+
+Whole run: [`performance/runs/2026-12-24T00-41-12.180Z-9a4e4cc/report.md`](runs/2026-12-24T00-41-12.180Z-9a4e4cc/report.md), [`results.json`](runs/2026-12-24T00-41-12.180Z-9a4e4cc/results.json). 5 passes per case; writing model `gpt-5.5`, embedding model `text-embedding-3-small`; 11 writing calls, 11 embedding calls, 32458 input tokens, 11319 output tokens.

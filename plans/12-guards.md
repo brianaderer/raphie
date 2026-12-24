@@ -284,6 +284,8 @@ wire format:
   numbers and the reason, and the run succeeded;
 - a very low score rejects nothing: the email is returned;
 - the embedding call is in the request log, the tally and before the alerter.
+- the embedding call is stored under the run and the step `alignment`, one row per attempt,
+  answered or failed, the body as sent and the answer whole (`tests/agent/email-graph.test.ts`).
 
 The tests of what follows a rejection (the checkpoint, the addendum, the limit of three
 drafts, that only a passing draft is rendered) belong to the agentic system and are written
@@ -355,6 +357,15 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   checkpointer.
 
 ## Change log
+
+- 2026-12-23: Built, in the commit that adds this entry: the embeddings call stored under the run
+  (OPEN-50). The handler's embeddings request hands its finished call to an `onCallFinished`
+  listener as a completion does (`src/model/handler.ts`); the `alignment` step stores it with
+  `storeModelCall` under the run and the step `alignment` (`src/agent/email-steps.ts`), every
+  attempt, answered or failed, with no secret, by the recorder's own guards. The `Embedder` of
+  `src/guards/alignment.ts` takes the handler's listeners. Tests in
+  `tests/agent/email-graph.test.ts` and `tests/model/handler-embeddings.test.ts`. Still not
+  built: the two alignment events and the guards' events in the request log.
 
 - 2026-12-23: Where this plate stands now that the email line is merged (`e41d42d`): stages 1 to 3
   are built. The brief's six conditions and the wrapper (`552b37a`, `6c967d1`), the condition

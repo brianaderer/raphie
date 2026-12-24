@@ -30,7 +30,8 @@ Nothing in the project and no package.
   (`src/agent/resume.ts` ends through the same function), has failed and is being marked as
   failed in the database.
 - [Model requests](model.md): `src/model/handler.ts`, when a request has failed and its attempts are
-  being handed to the caller's `onCallFinished` listener.
+  being handed to the caller's `onCallFinished` listener, for a completion and for an embeddings
+  request alike.
 - [The database](database.md): `src/database/embedded-postgres.ts`, when the tool's own Postgres
   could not be given its database and is being stopped.
 

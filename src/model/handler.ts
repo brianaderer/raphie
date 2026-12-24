@@ -62,14 +62,24 @@ export interface DescribedCall {
   body: unknown;
 }
 
-/** One model request once it has ended, answered or not, with every attempt it made. */
-export interface FinishedModelCall {
+/** A request to a model once it has ended, answered or not, with every attempt it made. */
+export interface FinishedCall {
   provider: string;
   model: string;
-  request: ModelRequest;
   /** Exactly what the provider sent, as it describes it; the same on every attempt. */
   sent: Record<string, unknown>;
   attempts: AttemptRecord[];
+}
+
+/** One completion once it has ended. */
+export interface FinishedModelCall extends FinishedCall {
+  request: ModelRequest;
+}
+
+/** What a request is told while it runs, and once it has ended. */
+interface CallListeners {
+  onEvent?: RequestEventListener;
+  onCallFinished?: (call: FinishedCall) => Promise<void>;
 }
 
 /** What the caller of a completion is told while it runs and once it has ended. */
@@ -125,19 +135,10 @@ export class ModelRequestHandler {
     const chosen = this.chosenCandidate();
     const { provider, model } = chosen;
     const operation = new OperationKeepingItsLastOutcome(provider.operationFor(model, request));
-    const finished = async (attempts: AttemptRecord[]) => {
-      const [first] = attempts;
-      if (first === undefined) return;
-      const sent = operation.describe(first);
-      await listeners.onCallFinished?.({ provider: provider.name, model, request, sent, attempts });
-    };
-    const { requestId, answer, attempts } = await this.run(chosen, operation, listeners).catch(
-      async (failure: unknown) => {
-        await keepingTheFirstFailure(failure, () => finished(attemptsOf(failure)));
-        throw failure;
-      },
-    );
-    await finished(attempts);
+    const { requestId, answer, attempts } = await this.runHandingOver(chosen, operation, {
+      onEvent: listeners.onEvent,
+      onCallFinished: async (call) => listeners.onCallFinished?.({ ...call, request }),
+    });
     const text = provider.textOf(answer.body);
     if (text === "") throw new ModelAnswerEmptyError(chosen);
     return { text, provider: provider.name, model, requestId, attempts };
@@ -174,7 +175,10 @@ export class ModelRequestHandler {
     const operation = new OperationKeepingItsLastOutcome(
       provider.embeddingOperationFor(model, texts),
     );
-    const { requestId, answer, attempts } = await this.run(chosen, operation, listeners);
+    const { requestId, answer, attempts } = await this.runHandingOver(chosen, operation, {
+      onEvent: listeners.onEvent,
+      onCallFinished: async (call) => listeners.onCallFinished?.({ ...call, texts }),
+    });
     const vectors = provider.vectorsOf(answer.body);
     if (vectors.length !== texts.length) {
       const counts = { vectorCount: vectors.length, textCount: texts.length };
@@ -184,10 +188,34 @@ export class ModelRequestHandler {
     return { vectors, provider: provider.name, model, requestId, durationMs, attempts };
   }
 
+  /**
+   * Runs the request, then hands the finished call, with every attempt, to the listener before
+   * answering or raising; a request that made no attempt has no call to hand over.
+   */
+  private async runHandingOver(
+    chosen: ModelCandidate,
+    operation: OperationKeepingItsLastOutcome,
+    listeners: CallListeners,
+  ) {
+    const handOver = async (attempts: AttemptRecord[]) => {
+      const [first] = attempts;
+      if (first === undefined) return;
+      const { provider, model } = chosen;
+      const sent = operation.describe(first);
+      await listeners.onCallFinished?.({ provider: provider.name, model, sent, attempts });
+    };
+    const ran = await this.run(chosen, operation, listeners).catch(async (failure: unknown) => {
+      await keepingTheFirstFailure(failure, () => handOver(attemptsOf(failure)));
+      throw failure;
+    });
+    await handOver(ran.attempts);
+    return ran;
+  }
+
   private run(
     chosen: ModelCandidate,
     operation: OperationKeepingItsLastOutcome,
-    listeners: EmbeddingListeners,
+    listeners: CallListeners,
   ) {
     return this.parts.requester.run(operation, {
       limits: chosen.provider.limits.requestPolicy,

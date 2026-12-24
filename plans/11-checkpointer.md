@@ -235,6 +235,11 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry, an email run's alignment score stores its
+  embeddings request under the run (OPEN-50). A run resumed from a checkpoint before the
+  `alignment` step sends that request again and stores it again under a new request key; resumed
+  from the checkpoint after it, it sends and stores nothing. Tests in
+  `tests/agent/email-checkpoints.test.ts`.
 - 2026-12-23: Requests' keys stay fresh per request: the proposal to derive them from the
   run's key is dropped, in Data model, Edge contracts and Rollout. No code changes.
 - 2026-12-23: The email line joined again at `bfb6041`, in 8d772bb: `resume` and

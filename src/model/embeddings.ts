@@ -1,5 +1,6 @@
 import type { RequestEventListener } from "../events/events.ts";
 import type { AttemptRecord } from "../requester/requester.ts";
+import type { FinishedCall } from "./handler.ts";
 
 /**
  * What the model request handler answers an embedding request with, and how that request can
@@ -17,9 +18,20 @@ export interface ModelEmbeddings {
   attempts: AttemptRecord[];
 }
 
-/** What the caller of an embedding request is told while it runs. The answer is not streamed. */
+/** One embeddings request once it has ended, answered or not, with every attempt it made. */
+export interface FinishedEmbeddingCall extends FinishedCall {
+  texts: readonly string[];
+}
+
+/** What the caller of an embedding request is told while it runs and once it has ended. */
 export interface EmbeddingListeners {
+  /** The answer is not streamed, so no event carries tokens. */
   onEvent?: RequestEventListener;
+  /**
+   * Told once the request has ended, before the vectors are returned or the failure raised, so
+   * that a record kept of it is complete. A failure here fails the request.
+   */
+  onCallFinished?: (call: FinishedEmbeddingCall) => Promise<void>;
 }
 
 export interface MissingVectors {

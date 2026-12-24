@@ -8491,6 +8491,13 @@
           "attempt": 1,
           "status": 200,
           "outcome": "answered"
+        },
+        {
+          "step": "alignment",
+          "service": "openai text-embedding-3-small",
+          "attempt": 1,
+          "status": 200,
+          "outcome": "answered"
         }
       ]
     }

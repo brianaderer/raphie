@@ -1,5 +1,5 @@
 import { cosineSimilarity } from "../evals/cosine.ts";
-import type { ModelEmbeddings } from "../model/embeddings.ts";
+import type { EmbeddingListeners, ModelEmbeddings } from "../model/embeddings.ts";
 
 /**
  * The alignment score: a quick embedding check of a finished email, returned with it and never
@@ -8,7 +8,7 @@ import type { ModelEmbeddings } from "../model/embeddings.ts";
 
 /** What the score needs of the model request handler: one embeddings request for many texts. */
 export interface Embedder {
-  embed(texts: readonly string[]): Promise<ModelEmbeddings>;
+  embed(texts: readonly string[], listeners?: EmbeddingListeners): Promise<ModelEmbeddings>;
 }
 
 /** A finished email, and the texts the model was given that it is measured against. */

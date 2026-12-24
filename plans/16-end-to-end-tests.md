@@ -426,6 +426,19 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: `main` at `81dcb43` joined this line, in the merge commit that adds this entry.
+  Main's recordings, made again, were taken whole, and the expected `alignment` rows were added
+  again to the three runs that make the embeddings request: one in `write-email riverline direct
+  high confidence`, one in `write-email apexpay warm low confidence`, three in the `write-email`
+  resume case. `write-email riverline direct helper unavailable` now ends with no email at the
+  helper's step, makes no embeddings request, and gains none. Only `outcome.storedRun.attempts`
+  changed; nothing was recorded again. The nine cases pass cold.
+- 2026-12-23: In the commit that adds this entry, the alignment score's embeddings request is
+  stored under the run (OPEN-50), so the expected stored run of the four email recordings gained
+  its rows: one `alignment` row in each `write-email` recording, three in the resume recording, one
+  per embeddings request it replays. Only `outcome.storedRun.attempts` changed, written from what
+  the cold run stored; the exchanges are untouched and nothing was recorded again. The nine cases
+  pass cold.
 - 2026-12-23: Recordings made again twice more. The Riverline high-confidence and ApexPay cases,
   for the condensed background section (`3a60fef`); then the three email cases and the
   `write-email` resume case, because the program now prints that the helper's stand-in is

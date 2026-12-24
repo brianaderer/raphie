@@ -17,11 +17,12 @@ environment variable itself. `src/cli.ts` passes the process's environment in.
 | `readOpenAiKey(environment)` | Answers with the key, or raises `MissingSettingError` or `MalformedSecretError`. |
 | `readOpenAiBaseUrl(environment)` | Answers with the address in `OPENAI_BASE_URL`, or `undefined` when it is not set. |
 | `readOpenAiPromptCaching(environment)` | Answers whether the OpenAI provider's prompt caching is on: true when `OPENAI_PROMPT_CACHING` is unset, empty or `on`, false when it is `off`; anything else raises `InvalidSettingError`. |
+| `readHelperStubScenario(environment, scenarios)` | Answers with the scenario `HELPER_STUB` names, or `undefined` when it is unset or empty; one not among `scenarios` raises `InvalidSettingError`. |
 | `readHelperMockHoldRange(environment)` | Answers with the helper mock's `HoldRange` ends whose variables are set, `HELPER_MOCK_SHORTEST_HOLD_MS` and `HELPER_MOCK_LONGEST_HOLD_MS`, and no others; the mock has its own defaults. |
 | `checkedHoldRange(range)` | Answers with the `HoldRange` it is given, or raises `InvalidSettingError` naming both hold variables when the shortest is above the longest. It is given the whole range, after the mock's defaults have filled the ends not set. |
 | `readProviderLimits(environment, settings)` | Answers with a model provider's `ProviderLimits`: the provider's own defaults, each replaced by its variable when that is set. |
 | `readModelName(environment, setting)` | Answers with the model a `ModelNameSetting` names: its variable's value, trimmed, or the provider's default when the variable is unset or empty. |
-| `readSmokeSettings(environment)` | Answers with the smoke suite's `SmokeSettings`: passes per case, the spending limit when set, each model's `ModelPrice`, and the results folder. |
+| `readSmokeSettings(environment)` | Answers with the smoke suite's `SmokeSettings`: passes per case, the spending limit when set, each model's `ModelPrice`, the results folder, and the folder of case files when `SMOKE_CASES_DIRECTORY` is set. |
 | `readSpendingLimit(value, name?)` | A limit in dollars above zero, or `undefined` when none is given; `name` is the setting or option an error names. |
 | `hasCredentials(url)` | Whether a URL carries a user name or a password. |
 | `InvalidSettingError`, `MissingSettingError`, `MalformedSecretError` | A setting a person must correct. Each message names the variable; the last never repeats the value. |
@@ -108,6 +109,8 @@ variable, and `README.md` explains each.
 | `SMOKE_LIMIT_USD`, `SMOKE_PRICES` | none; the smoke suite does not start without them (`--limit-usd` can stand in for the first) |
 | `SMOKE_PASSES_PER_CASE` | `5` |
 | `SMOKE_RESULTS_DIRECTORY` | `evals/results` |
+| `SMOKE_CASES_DIRECTORY` | unset: the suite's own cases, in `evals/cases` |
+| `HELPER_MOCK_SHORTEST_HOLD_MS`, `HELPER_MOCK_LONGEST_HOLD_MS` | `5700`, `14900`, stated in `src/helper-mock/helper-mock.ts` |
 | `DATABASE_URL` | unset: the tool runs its own Postgres ([database.md](database.md)) |
 | `DATABASE_DIRECTORY` | `data/postgres` |
 | `DATABASE_PORT` | `54329` |

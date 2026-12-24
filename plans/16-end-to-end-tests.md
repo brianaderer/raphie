@@ -491,6 +491,13 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   commit and are made again in the next, since a recording names the commit it was made from.
 - 2026-12-24: Wording brought into line with the tool as built (`10e9c33`), with no change in behaviour: the fuller version is said to add a check against a helper at an address of a person's own, in place of "the real helper".
 - 2026-12-24: Checked on the owner's instruction to mark the plates that are built; this one keeps its draft mark, because it is built in part. Not built: the case `rewrite-after-rejection` is not built (rollout step 5), and no hot run by hand of every case is recorded (rollout step 7). The three paths, the replay and recording servers, the email, `test-model` and resume cases, and the step in `npm run check` are built.
+- 2026-12-23: Recordings made again twice more. The Riverline high-confidence and ApexPay cases,
+  for the condensed background section (`3a60fef`); then the three email cases and the
+  `write-email` resume case, because the program now prints that the helper's stand-in is
+  answering (`02eb6da`). The cases themselves are unchanged.
+- 2026-12-23: The commits of the entries below that name only their own commit: the joining of the
+  release line is `b86d87c`; the case of the unavailable helper ending in a reported failure is
+  `04c386e`; the recordings for the industry knowledge are `33f5f21`.
 - 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
   commit that adds this entry. The cold path failed two cases: `write-email riverline direct
   helper unavailable`, whose printed resume line is now `resume <key>`, and `resume a

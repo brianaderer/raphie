@@ -114,9 +114,9 @@ and a local helper, over real HTTP and a real Postgres.
 ## Configuration and data
 
 - Settings: `OPENAI_API_KEY`, `SMOKE_LIMIT_USD`, `SMOKE_PRICES`, `SMOKE_PASSES_PER_CASE`,
-  `SMOKE_RESULTS_DIRECTORY`, `OPENAI_EMBEDDING_MODEL`, and every setting a run of the email graph
-  reads.
-- `evals/cases/*.json`: one case per file, `{ why, inputs, sample? }`.
+  `SMOKE_RESULTS_DIRECTORY`, `SMOKE_CASES_DIRECTORY`, `OPENAI_EMBEDDING_MODEL`, and every setting a
+  run of the email graph reads, except `HELPER_URL` and `HELPER_STUB`.
+- `evals/cases/*.json`: one case per file, `{ why, helperScenario, inputs, sample? }`.
 - `evals/samples/brief-example-1.txt` and `-2.txt`: the brief's two output emails, word for word,
   each paragraph on one line. Reference texts only: they never enter a prompt, which the tests
   check.

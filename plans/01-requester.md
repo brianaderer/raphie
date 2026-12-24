@@ -246,6 +246,8 @@ tested against a local server.
 
 - 2026-12-24: Marked as built on the owner's instruction. Checked: `src/requester/` holds the time limit per attempt, the retries with backoff, the total budget and the idempotency key, and `tests/requester/` passes. OPEN-13, a gap in what is logged of an answer that breaks off, stays open. Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-24: Wording brought into line with the tool as built, in the commit that adds this entry, with no change in behaviour: the rollout's second step says the helper, not the real helper. The outside endpoint is described in `docs/helper-endpoint-outage.md`.
+- 2026-12-23: The commits of the entries below that name only their own commit: the goal's
+  wording on a helper that fails is `04c386e`.
 - 2026-12-23: The goal no longer says the email is still written when the helper fails: the
   requester's failure, after its retries, now ends the run of the email (`plans/10-agent.md`),
   in the commit that adds this entry. Nothing in `src/requester/` changed: the budget, the

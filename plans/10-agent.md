@@ -520,6 +520,10 @@ The items marked *(proposed)* await sign-off.
   and `tests/cli/resume.test.ts`.
 - 2026-12-24: Wording brought into line with the tool as built (`10e9c33`), with no change in behaviour: the note on where the two confidence lines sit no longer says what the outside endpoint answered; that is in `docs/helper-endpoint-outage.md`.
 - 2026-12-24: Marked as built on the owner's instruction. Checked: `src/agent/` holds the hello graph, the prompt's segments, the tool module's stub, and the email graph with its hints, prompt, write, guards and alignment steps, checkpointed; `tests/agent/` and the end-to-end cases pass. Rollout step 8, a person reading one real run's record, is not something the code shows. OPEN-36, the `alert` segment's name, stays open. Items marked proposed in this plate were built as written and stand as built.
+- 2026-12-23: The commits of the entries below that name only their own commit: the joining of the
+  release line is `b86d87c`; the industry knowledge is `33f5f21`, its condensing `9a4e4cc`, and
+  the ruling that the condensed text stays (Decided) `357f6ed`; the end of a run whose helper
+  fails is `04c386e`; the error for an answer that cannot be read is `33600bd`.
 - 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
   commit that adds this entry. The email graph keeps both: the hints step lets
   `HelperUnavailableError` end the run, and the write step asks the handler kept to the model

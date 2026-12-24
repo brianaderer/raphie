@@ -452,7 +452,7 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | Setting | Unset | What it does |
 |---|---|---|
 | `OPENAI_API_KEY` | no model requests | Your OpenAI key |
-| `HELPER_STUB` | `modelled` | The scenario the tool's own stand-in helper plays for `write-email` and `test-endpoint`: `as-specified`, `always-unavailable`, `high-confidence`, `low-confidence` or `modelled`. `--helper-stub` before the command wins for one run |
+| `HELPER_STUB` | `modelled` | The scenario the tool's own stand-in helper plays for `write-email`, `test-endpoint` and `resume`: `as-specified`, `always-unavailable`, `high-confidence`, `low-confidence` or `modelled`. `--helper-stub` before the command wins for one run |
 | `HELPER_URL` | the tool's own stand-in helper | An address of your own for the helper. Asked only when neither `HELPER_STUB` nor the flag names a scenario |
 | `HELPER_ATTEMPT_TIMEOUT_MS` | `20000` | How long one attempt may take, in milliseconds |
 | `HELPER_MAX_ATTEMPTS` | `3` | How many attempts one request may make |
@@ -601,9 +601,10 @@ questions, and requires the `openai` package for the model call.
 
 ### 3. The go-to-market helper
 
-The brief names a helper endpoint that returns structured hints about a company from its name.
-The tool asks its own stand-in for it, which takes the same request and answers in the same
-format, and uses the answer when it responds successfully.
+The brief supplies a public endpoint that returns structured hints about a company from its name.
+The tool's client calls it and uses the answer when it responds successfully. By default the
+tool asks its own local stand-in for the helper instead; the endpoint itself is asked only when
+`HELPER_URL` names it (see Settings).
 
 ```
 POST /company-analysis
@@ -673,12 +674,19 @@ four (`operatingRegions`, `supportMotion`, `isCryptoRelated`, `kycAmlIntensity`)
 claims. Telling a company it handles crypto, or works under US rules, when it does not, is the
 kind of error that marks a cold email as careless. So they are used only at the top.
 
+**Where the hints come from by default.** Unless `HELPER_URL` names another helper, the hints
+come from the tool's stand-in: a model invents them from the company's name, and the confidence
+is drawn at random. A hint given to the writer as a fact at 0.7 or more is therefore not a
+checked fact about the company, and the command says when the stand-in answered.
+
 **What fills the gap when confidence is low.** The prompt carries a fixed background on Raphie
 and the support work it does, written from Raphie's own published material, and working
 knowledge of the sports betting industry and its vocabulary, written from research whose sources
 are in `docs/betting-knowledge-sources.md`. With no hints to
 rely on, the email draws on that: the kinds of request a business of this sort usually faces,
-put as what Raphie sees across such businesses.
+put as what Raphie sees across such businesses. The background is in the prompt at every
+treatment, not only this one, and it tells the writer to use what it says about crypto only
+when the company's description mentions crypto.
 
 **Where the lines sit.** 0.7 and 0.4 are a judgement, not a measurement: the brief gives only
 the two anchors. Each
@@ -830,8 +838,9 @@ From the review of the email viewer and the one resume:
   saying that the command is `resume <run key>`.
 - A `resume --from` an earlier checkpoint that fails marks a run that had succeeded as failed,
   and `show-email` then no longer shows its answer, though the checkpoint is kept.
-- The line saying how to resume leaves out `--helper-stub`, so resuming a run that used the
-  stand-in, from a checkpoint before the helper was asked, would ask the real helper. Resumed
+- The line saying how to resume leaves out `--helper-stub`, so a run resumed from a
+  checkpoint before the helper was asked gets the scenario `HELPER_STUB` names, or `modelled`
+  (or the address in `HELPER_URL`), not the scenario it was started with. Resumed
   from there, the helper is asked again and the treatment chosen afresh, so the prompt is the
   same as the first time only from the hints step on.
 - An email run stopped before its first checkpoint ends `resume` in a stack trace, and
@@ -854,6 +863,24 @@ From the review of the database and settings fixes:
 - Cleanups: the refusal of a low limit above a high one is written twice in the config module,
   the check of the stand-in's hold range returns a value nobody uses, and `.env.example` does
   not say that the shortest hold may not exceed the longest.
+
+From the review of the stand-in as the default and the helper's failure ending the run:
+
+- A run saved before this change, whose helper had failed, ends `resume` in a stack trace when
+  its prompt is rebuilt. I would treat its missing hints as nothing else known.
+- `show-email` shows a saved email without saying the stand-in supplied its hints, and so does
+  `resume` from a checkpoint after the hints step.
+- The prompt's background tells the writer to use what it says about crypto only when the
+  company's description mentions crypto, which ignores a crypto hint the helper gave as fact.
+  I would word it as the company dealing in crypto.
+- `test-endpoint <a URL of your own>` now asks for the OpenAI key and starts a stand-in it does
+  not use, and `write-email --help` with no key prints the missing-key line, not the usage.
+- No stored run now shows the same company written with and without hints: the run that had
+  no hints ends without an email. I would record the same description at low and at high
+  confidence.
+- No test runs `write-email` with neither helper setting given, `.env.example` lacks
+  `SMOKE_CASES_DIRECTORY`, the settings table's `HELPER_STUB` row leaves out `resume`, and the
+  smoke report keeps a field nothing sets.
 
 ### Infrastructure
 

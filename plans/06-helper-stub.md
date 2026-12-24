@@ -179,6 +179,9 @@ Nothing logged. The flag's spelling is *(proposed)*.
   line. `src/cli/stub-flag.ts` keeps the reading of the flag and the check of a typed name,
   which `src/cli.ts` now calls before it starts the stand-in. Documented in
   `docs/architecture/helper-stand-in.md`.
+- 2026-12-23: The commits of the entries below that name only their own commit: the line saying
+  the stand-in is answering is `02eb6da`; `resume` given the stand-in is `b86d87c`; the stand-in
+  as the default helper is `33600bd`.
 - 2026-12-23: `write-email` and `resume` now say that the stand-in is answering and which
   scenario it plays, as `test-endpoint` did alone, in the commit that adds this entry. The
   sentence is `standInLine` in `src/cli/command.ts`; `src/cli/email-status.ts` prints it before

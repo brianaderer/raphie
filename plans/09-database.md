@@ -258,6 +258,8 @@ The items marked *(proposed)* await sign-off.
   test seen to fail with its line undone. Not built yet: no command calls it, so OPEN-47 stays
   open until `write-email` does. `tests/e2e/support/stored-email.ts` is the end-to-end cases'
   check of the run row and the email row from the database itself, not yet called by a case.
+- 2026-12-23: The commits of the entries below that name only their own commit: the change to the
+  `emails` columns' descriptions is `04c386e`.
 - 2026-12-23: Two known gaps closed, each from a test seen to fail without its code. When the
   tool's own Postgres cannot be given its database and stopping it fails too, both failures are
   raised together, the start failure first (`fd59c05`, `tests/groundwork/start-database.test.ts`);

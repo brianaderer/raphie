@@ -15,6 +15,8 @@ How to read them, and what they cannot tell, is in [README.md](README.md).
 | 2026-12-23 | `02a6bfb` | brief-payments | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.870 | 0.698 | 0.838 | 0.632 | -0.101 | 0.568 | 10.7 s |
 | 2026-12-24 | `01f0a77` | brief-operator | 5 of 5 | 4 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.850 | 0.768 | 0.590 | 0.899 | 0.021 | 0.565 | 10.9 s |
 | 2026-12-24 | `01f0a77` | brief-payments | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.892 | 0.732 | 0.808 | 0.765 | -0.008 | 0.552 | 24.4 s |
+| 2026-12-24 | `7afc030` | brief-operator | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.843 | 0.759 | 0.633 | 0.863 | 0.027 | 0.551 | 10.8 s |
+| 2026-12-24 | `7afc030` | brief-payments | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.885 | 0.731 | 0.820 | 0.781 | -0.015 | 0.548 | 15.8 s |
 
 ## The runs
 
@@ -51,3 +53,11 @@ The closing paragraph reworded after a prompt review: it asks whether the offer 
 Run from `01f0a77` as committed, with nothing uncommitted. One first draft on `brief-operator` was rejected by the guards and rewritten.
 
 Whole run: [`performance/runs/2026-12-24T00-13-03.276Z-01f0a77/report.md`](runs/2026-12-24T00-13-03.276Z-01f0a77/report.md), [`results.json`](runs/2026-12-24T00-13-03.276Z-01f0a77/results.json). 5 passes per case; writing model `gpt-5.5`, embedding model `text-embedding-3-small`; 11 writing calls, 11 embedding calls, 21707 input tokens, 8924 output tokens.
+
+### 2026-12-24, commit `7afc030`
+
+The background section gained researched knowledge of the betting industry (`33f5f21`, merged in `7afc030`); nothing else in the prompt changed since `01f0a77`.
+
+Run from `7afc030` as committed, with nothing uncommitted. The prompt is longer: the run sent 34670 input tokens where the run before sent 21707.
+
+Whole run: [`performance/runs/2026-12-24T00-34-02.633Z-7afc030/report.md`](runs/2026-12-24T00-34-02.633Z-7afc030/report.md), [`results.json`](runs/2026-12-24T00-34-02.633Z-7afc030/results.json). 5 passes per case; writing model `gpt-5.5`, embedding model `text-embedding-3-small`; 10 writing calls, 11 embedding calls, 34670 input tokens, 8484 output tokens.

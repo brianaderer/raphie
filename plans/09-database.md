@@ -192,6 +192,19 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Four known gaps closed, each from a test seen to fail without its code.
+  `tests/groundwork/start-database.test.ts` now holds a test that fails every time when the tool's
+  own Postgres is stopped before its process exists and the wait in `EmbeddedServer.stop()` is
+  removed; the earlier test passed about three runs in four without it (`b3f6713`, tests only).
+  `tests/database/open-database.test.ts` checks the message printed on standard error when an
+  unused connection is lost (`5807161`, tests only). When the database cannot be made right after
+  the tool's own Postgres starts, `bringUpEmbeddedDatabase` in
+  `src/database/embedded-postgres.ts` stops the server and raises `DatabaseStartError`; before,
+  Postgres was left running and the driver's own error came out (`0f0c138`). When a model call
+  fails and recording that also fails, `src/agent/checkpointed-run.ts` and
+  `src/model/handler.ts` raise both as one `AggregateError` with the first failure first, through
+  `src/failures/first-failure.ts`; before, the recorder's error hid the model's (`2c97c9f`).
+
 - 2026-12-23: `main` merged into the email line. Both lines had fixed the same two defects, and
   `main`'s fix is kept for each: the recorder removes the program's secret values by writing what
   it stores as JSON and removing each value from that text (`680e07b`), so the email line's

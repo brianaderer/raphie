@@ -11,6 +11,7 @@ import {
   hintLinesOf,
   RIVERLINE,
   RIVERLINE_HINTS_CONFIDENT,
+  RIVERLINE_HINTS_UNSURE,
   STATUS_EVERY_HINT_GIVEN,
   STATUS_NO_HINT_GIVEN,
   STEADY_SETTINGS,
@@ -49,6 +50,13 @@ const UNSURE: WrittenEmailCase = {
   scenario: "low-confidence",
   inputs: APEXPAY,
   helper: { hints: APEXPAY_HINTS_UNSURE, used: false },
+  statusLine: STATUS_NO_HINT_GIVEN,
+};
+// The confident case's company, unchanged, so the two emails differ only by what the helper said.
+const SAME_COMPANY_UNSURE: WrittenEmailCase = {
+  ...CONFIDENT,
+  scenario: UNSURE.scenario,
+  helper: { hints: RIVERLINE_HINTS_UNSURE, used: false },
   statusLine: STATUS_NO_HINT_GIVEN,
 };
 // HELPER_MAX_ATTEMPTS in the steady settings: the unavailable helper is asked this many times.
@@ -175,6 +183,10 @@ describe(`the email command, end to end, on the ${path.mode} path`, () => {
 
   test("write-email apexpay warm low confidence", async ({ task }) => {
     await runCase(writtenEmailCase(task.name, UNSURE));
+  });
+
+  test("write-email riverline direct low confidence", async ({ task }) => {
+    await runCase(writtenEmailCase(task.name, SAME_COMPANY_UNSURE));
   });
 
   test("write-email riverline direct helper unavailable", async ({ task }) => {

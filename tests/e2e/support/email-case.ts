@@ -37,6 +37,8 @@ const OPERATOR_HINTS = {
 };
 /** The stand-in's answer for Riverline under its `high-confidence` scenario. */
 export const RIVERLINE_HINTS_CONFIDENT = { ...OPERATOR_HINTS, confidence: 0.85 };
+/** The stand-in's answer for Riverline under its `low-confidence` scenario. */
+export const RIVERLINE_HINTS_UNSURE = { ...OPERATOR_HINTS, confidence: 0.15 };
 /** The stand-in's answer for ApexPay under its `low-confidence` scenario. */
 export const APEXPAY_HINTS_UNSURE = {
   ...OPERATOR_HINTS,

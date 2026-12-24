@@ -722,7 +722,6 @@ written down so it isn't lost.
 - Two runs of the tool share one Postgres, and the first to finish stops it under the second.
   The second run no longer crashes, but its later queries fail. I would have each run count
   itself in and out, and stop the server only when the last one leaves.
-- The code that reads whole-number settings exists twice in the config module.
 - Only `test-endpoint` says when the helper's stand-in is answering. `write-email` uses the
   stand-in when it is started with `--helper-stub` and does not say so, and a resumed run
   reuses the stand-in's hints silently. I would make every command say so and store it with
@@ -733,8 +732,7 @@ From the review of the email command:
 - Two titles in a row are still greeted wrongly: `Prof. Dr. Hans Müller` gives `Hi Dr.,`, and
   `Mr. and Mrs. Smith` gives `Hi and,`. I would skip the whole run of leading titles, and greet
   a couple by the name as typed.
-- A model failure whose record also fails ends without the line saying how to resume, and a
-  failed stop of the tool's own Postgres hides the failure that caused it.
+- A model failure whose record also fails ends without the line saying how to resume.
 - The list of titles exists twice, in the greeting and in the sentence guard.
 - A title typed without its full stop is still taken for the first name, so `Dr Sarah Chen` is
   greeted `Hi Dr,`; I would recognise titles with or without the full stop.
@@ -756,8 +754,8 @@ From the review of the email command:
 - Cleanups: the smoke suite repeats the model-handler wiring and a tone helper, the guards
   import from the evals module, the config module has grown to hold the smoke settings, and a
   few comments in the agent module describe an earlier state.
-- Tests: a test no longer catches the tool forgetting to close its database, and one
-  helper-stand-in test still stops its program at 3 seconds, which can fail on a loaded machine.
+- Tests: the test that catches a forgotten database close adds 12 seconds to every run of the
+  suite.
 
 From the review of the email viewer and the one resume:
 

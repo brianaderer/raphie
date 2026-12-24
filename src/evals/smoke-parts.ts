@@ -1,8 +1,6 @@
 import { checkpointerFor } from "../agent/checkpointer.ts";
 import { Alerter } from "../alerts/alerter.ts";
 import { TerminalChannel } from "../alerts/terminal-channel.ts";
-import { startHelperStandIn } from "../cli/helper-stand-in.ts";
-import type { StandInScenario } from "../cli/stub-flag.ts";
 import {
   type Environment,
   readOpenAiBaseUrl,
@@ -13,6 +11,8 @@ import {
 import type { Database } from "../database/database.ts";
 import { RunRecorder } from "../database/recorder.ts";
 import { GoToMarketHelper } from "../helper/helper-client.ts";
+import { startHelperStandIn } from "../helper-stand-in/helper-stand-in.ts";
+import type { StandInScenario } from "../helper-stand-in/scenarios.ts";
 import { createLogger, type Logger } from "../logger/logger.ts";
 import { FirstCandidateChooser } from "../model/chooser.ts";
 import { ModelRequestHandler } from "../model/handler.ts";

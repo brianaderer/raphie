@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { type EmailInputs, Tone } from "../agent/email-state.ts";
-import { SCENARIOS, type StandInScenario } from "../cli/stub-flag.ts";
+import { SCENARIOS, type StandInScenario } from "../helper-stand-in/scenarios.ts";
 import { bodyOfEmail } from "./paragraphs.ts";
 
 /**

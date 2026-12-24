@@ -127,7 +127,7 @@ describe("as-specified, with the draws supplied", () => {
   });
 });
 
-describe("what the stand-in refuses, as the real endpoint does", () => {
+describe("what the stand-in refuses", () => {
   test("a body with no name gets 400", async () => {
     const { url } = await stubPlaying(StubScenario.HighConfidence);
     expect((await post(url, "{}")).status).toBe(400);

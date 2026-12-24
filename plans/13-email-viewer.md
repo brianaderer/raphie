@@ -1,4 +1,4 @@
-# 13 — Email viewer (DRAFT)
+# 13 — Email viewer
 
 [← Index](00-index.md) · [02 Command line](02-command-line.md) · [09 Database](09-database.md) · [11 Checkpointer](11-checkpointer.md) · [Open questions](90-open-questions.md)
 
@@ -119,7 +119,7 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
-- 2026-12-23: In the commit that adds this entry, the email graph stores each email it produces
+- 2026-12-24: In the commit that adds this entry, the email graph stores each email it produces
   as a row of `emails`, so the viewer shows an email run through its row, under the `To:`,
   `Tone:` and `Description:` lines; before, every email run was shown from what its graph saved,
   under a `Prompt:` line. The viewer's code is unchanged but for its opening comment
@@ -127,6 +127,7 @@ The items marked *(proposed)* await sign-off.
   a later row and sees that row shown, and by the end-to-end email cases, which run
   `show-email <key>` in a process of its own after `write-email`
   (`plans/16-end-to-end-tests.md`).
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/cli/show-email.ts` lists the recorded prompts and prints the chosen run's email or its error, and `tests/cli/show-email.test.ts` passes. It reads the `emails` table, which the email graph writes as of the entry above (OPEN-47, resolved; plate 09). Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-23: Built, in the commit that adds this entry: the viewer removes the settings'
   secret values from everything it prints (the listed prompts, the prompt, the saved answer,
   the email and a failure), since a saved checkpoint is stored with its secrets in place and a

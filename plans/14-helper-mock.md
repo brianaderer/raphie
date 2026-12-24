@@ -1,4 +1,4 @@
-# 14 — Helper mock (DRAFT)
+# 14 — Helper mock
 
 [← Index](00-index.md) · [06 Helper stub](06-helper-stub.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [10 Agent](10-agent.md) · [01 Requester](01-requester.md) · [Open questions](90-open-questions.md)
 
@@ -375,8 +375,9 @@ chance is a supplied source of numbers.
 6. `README.md` gains the scenario, what it costs (one model call per helper request), and, in
    its list of assumptions, the outage and that the hints shown came from this mock.
    `docs/architecture/helper-mock.md` is written and `docs/architecture/helper-stub.md`
-   updated. When the real endpoint fails and the flag was not given, the run says so and names
-   the flag.
+   updated. *(Superseded 2026-12-23: "When the real endpoint fails and the flag was not given,
+   the run says so and names the flag." The stand-in is the helper by default, so no run asks
+   another endpoint unless a person set an address of their own; `plans/06-helper-stub.md`.)*
 
 ## Open in this plan
 
@@ -420,6 +421,20 @@ working mock is enough.
 
 ## Change log
 
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/helper-mock/` refuses, holds and answers through the company analysis of `src/agent/company-analysis.ts`, it is the stand-in's `modelled` scenario, and `tests/helper-mock/` and `tests/agent/company-analysis.test.ts` pass. OPEN-43, whether its model calls are stored in the database, stays open. Items marked proposed in this plate were built as written and stand as built.
+- 2026-12-24: Wording brought into line with the tool as built, in the commit that adds this entry, with no change in behaviour: the
+  rollout's line about a run naming the flag when another endpoint fails is marked superseded,
+  since the stand-in is the helper by default. The comments in
+  `src/helper-mock/helper-mock.ts` and `docs/architecture/helper-mock.md` say where the mock's
+  figures come from without describing the outside endpoint. The Goal and its table of what
+  was measured are left as they are: they are this plate's evidence.
+- 2026-12-24: Two moves with no change in behaviour, in the commit that adds this entry.
+  `CompanyAnswerMisfitError` moved from `src/agent/company-hints.ts` to
+  `src/helper-mock/company-answer-misfit.ts`: the mock needed only that class from the agent
+  package, and now imports nothing from it; `src/agent/company-hints.ts` raises the mock's
+  error. The composition of the mock moved from `src/cli/helper-stand-in.ts` to
+  `src/helper-stand-in/helper-stand-in.ts`, and `modelHandlerFor` from
+  `src/cli/model-handler.ts` to `src/model/handler-from-settings.ts`.
 - 2026-12-23: `modelled` made the scenario the stand-in plays when neither the flag nor
   `HELPER_STUB` names one, in the commit that adds this entry (`src/cli.ts`;
   `plans/06-helper-stub.md`). A smoke case may name `modelled` as its scenario

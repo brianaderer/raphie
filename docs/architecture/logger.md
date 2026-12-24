@@ -80,8 +80,10 @@ run's id is left out. A line that is not a log event is shown as it is, after
 
 - [The requester](requester.md) records every request, attempt, retry and result.
 - [Alerts](alerts.md) records each alert, and each one that could not be delivered.
-- [The command line](cli.md): `test-endpoint`, `test-model`, `write-email`, `resume` and the helper
-  mock's composition create a logger, and `show-log` reads a file through `renderLogLine`.
+- [The command line](cli.md): `test-endpoint`, `test-model`, `write-email` and `resume` create a
+  logger, and `show-log` reads a file through `renderLogLine`.
+- [The helper stand-in](helper-stand-in.md) creates a logger for the helper mock's model calls.
+- [Model requests](model.md): `src/model/handler-from-settings.ts` takes the `Logger` type.
 - [The smoke suite](evals.md) creates a logger for its runs.
 - [The database](database.md) hides secrets in what it stores, by name and by value, with both
   functions in `src/logger/secrets.ts`.

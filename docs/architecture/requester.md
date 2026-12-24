@@ -83,12 +83,11 @@ in its response, which the attempt's line holds.
 
 ## Used by
 
-- [The command line](cli.md): `test-endpoint` calls `send`; `src/cli/model-handler.ts` creates the
-  requester for the model request handler, for `test-model`, `write-email`, `resume` and the helper
-  mock; `src/cli/email-run.ts` creates the one the helper's client uses; `src/cli/attempts.ts`
-  prints the attempts of a failure.
+- [The command line](cli.md): `test-endpoint` calls `send`; `src/cli/email-run.ts` creates the one
+  the helper's client uses; `src/cli/attempts.ts` prints the attempts of a failure.
 - [Model requests](model.md): the handler calls `run`, and the OpenAI provider supplies the
-  operation.
+  operation; `src/model/handler-from-settings.ts` creates the requester for the handler, for
+  `test-model`, `write-email` and the helper mock.
 - [The helper client](helper.md): runs `httpExchange` with `run`.
 - [The agent](agent.md): `src/agent/email-errors.ts` recognises the three failures.
 - [The smoke suite](evals.md) creates one for its passes.

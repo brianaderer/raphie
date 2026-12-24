@@ -5,22 +5,21 @@ import { readHelperMockHoldRange, readOpenAiKey } from "../config/config.ts";
 import { createHelperMock, HOLD_RANGE } from "../helper-mock/helper-mock.ts";
 import { type HelperStub, startHelperServer, startHelperStub } from "../helper-stub/helper-stub.ts";
 import { createLogger } from "../logger/logger.ts";
-import { type ModelHandlerSettings, modelHandlerFor } from "./model-handler.ts";
-import { checkedScenario, MODELLED_SCENARIO } from "./stub-flag.ts";
+import { type ModelHandlerSettings, modelHandlerFor } from "../model/handler-from-settings.ts";
+import { MODELLED_SCENARIO, type StandInScenario } from "./scenarios.ts";
 
 /**
- * Starts what answers for the helper on this machine, for the scenario the flag named: the
+ * Starts what answers for the helper on this machine, in the scenario given: the
  * stub (plans/06-helper-stub.md), or the helper mock, which asks a model
  * (plans/14-helper-mock.md). The mock's parts are put together before its server starts, so a
  * missing key stops the program before anything is listening.
  */
 export function startHelperStandIn(
-  scenario: string,
+  scenario: StandInScenario,
   settings: ModelHandlerSettings,
 ): Promise<HelperStub> {
-  const checked = checkedScenario(scenario);
-  if (checked === MODELLED_SCENARIO) return startHelperMock(settings);
-  return startHelperStub(checked);
+  if (scenario === MODELLED_SCENARIO) return startHelperMock(settings);
+  return startHelperStub(scenario);
 }
 
 /** The handler, the company analysis on it, the mock on the analysis, the server on the mock. */

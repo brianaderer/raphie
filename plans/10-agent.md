@@ -1,4 +1,4 @@
-# 10 — Agent (DRAFT)
+# 10 — Agent
 
 [← Index](00-index.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [11 Checkpointer](11-checkpointer.md) · [12 Guards](12-guards.md) · [02 Command line](02-command-line.md) · [17 Moving further onto LangGraph](17-moving-further-onto-langgraph.md) · [Open questions](90-open-questions.md)
 
@@ -131,8 +131,7 @@ specific hint into a general remark.
 | low confidence, or a confidence that is missing or outside 0 to 1 | nothing beyond the description | from the description, with what it leaves out filled from `background`: what Raphie sees across businesses of that kind, never as a claim about this one |
 
 *(Proposed: the two lines are 0.7 and 0.4, each an environment variable with that default.
-They are judgement: the brief gives only the two anchors, and the real helper has answered
-nothing but errors.)* The reasoning is written in `README.md`, under "How the tool handles confidence", and is
+They are judgement: the brief gives only the two anchors.)* The reasoning is written in `README.md`, under "How the tool handles confidence", and is
 to be written at the head of the code that draws the lines (`docs/challenge-criteria.md`, rows C16 and C17).
 
 **Where the background comes from.** Read on 2026-12-23:
@@ -509,13 +508,15 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
-- 2026-12-23: Built, in the commit that adds this entry: a sixth step, `store`, after
+- 2026-12-24: Built, in the commit that adds this entry: a sixth step, `store`, after
   `alignment` and before the end (`src/agent/email-steps.ts`, `src/agent/email-graph.ts`),
   which writes the email that passed to the `emails` table through the recorder. A run's
   checkpoints therefore end with one more, listed by `list-checkpoints` as `store`. A run
   resumed from a checkpoint before it, such as the one holding the written draft, runs it again
   and adds a row. Held by `tests/agent/email-row.test.ts`, `tests/agent/email-checkpoints.test.ts`
   and `tests/cli/resume.test.ts`.
+- 2026-12-24: Wording brought into line with the tool as built (`10e9c33`), with no change in behaviour: the note on where the two confidence lines sit no longer says what the outside endpoint answered; that is in `docs/helper-endpoint-outage.md`.
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/agent/` holds the hello graph, the prompt's segments, the tool module's stub, and the email graph with its hints, prompt, write, guards and alignment steps, checkpointed; `tests/agent/` and the end-to-end cases pass. Rollout step 8, a person reading one real run's record, is not something the code shows. OPEN-36, the `alert` segment's name, stays open. Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
   commit that adds this entry. The email graph keeps both: the hints step lets
   `HelperUnavailableError` end the run, and the write step asks the handler kept to the model

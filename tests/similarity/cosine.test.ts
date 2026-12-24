@@ -3,7 +3,7 @@ import {
   cosineSimilarity,
   VectorLengthsDifferError,
   ZeroVectorError,
-} from "../../src/evals/cosine.ts";
+} from "../../src/similarity/cosine.ts";
 
 describe("the cosine similarity of two vectors", () => {
   test("is 1 for two equal vectors", () => {

@@ -1,5 +1,5 @@
-import { cosineSimilarity } from "../evals/cosine.ts";
 import type { ModelEmbeddings } from "../model/embeddings.ts";
+import { cosineSimilarity } from "../similarity/cosine.ts";
 
 /**
  * The alignment score: a quick embedding check of a finished email, returned with it and never

@@ -23,9 +23,9 @@ import type { CompanyHints } from "./email-state.ts";
  *
  * Where the lines sit. 0.7 and 0.4 by default, set by HELPER_CONFIDENCE_HIGH and
  * HELPER_CONFIDENCE_LOW (src/config/config.ts). A judgement, not a measurement: the brief gives
- * only the two anchors, and the real helper answered nothing but errors while this was built. A
- * confidence exactly on a line gets the treatment above it. One that is missing, not a number,
- * below 0 or above 1 says nothing the program can trust, and gets the lowest.
+ * only the two anchors. A confidence exactly on a line gets the treatment above it. One that is
+ * missing, not a number, below 0 or above 1 says nothing the program can trust, and gets the
+ * lowest.
  */
 
 /** Each treatment's value is the name of its block in src/agent/prompts/company-info.layout.md. */

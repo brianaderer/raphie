@@ -185,6 +185,7 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: Checked on the owner's instruction to mark the plates that are built; this one keeps its draft mark, because it is built in part. Not built: the proving runs on GitHub (rollout step 2) have not been made, and the status badge at the top of `README.md` (rollout step 3) is not there. The workflow, `npm run check` and the pre-push hook are built.
 What changed in this plate or in the build of it, newest first.
 
 - 2026-12-23: The push chain's fast mode and the laundry list, both ruled under Decided, are written

@@ -27,7 +27,7 @@ The module has three paths, named by the owner:
 
 **A first version.** This module is the framework and the basic cases, and is expected to be
 improved on. It now holds the cases of the one resume (The cases, below). A fuller version adds
-a check against the real helper, which no path calls today; a case whose recording holds a
+a check against a helper at an address of a person's own, which no path calls today; a case whose recording holds a
 rejected draft and its rewrite; and more cases than the basics.
 
 **What each path proves, and what it cannot** *(proposed)*:
@@ -463,7 +463,7 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
-- 2026-12-23: Built, in the commit that adds this entry: `checkOnEveryPath`, a check each case
+- 2026-12-24: Built, in the commit that adds this entry: `checkOnEveryPath`, a check each case
   may give that runs on all three paths after its commands
   (`tests/e2e/support/end-to-end-case.ts`); the email cases' checks of the database and of
   `show-email` (`tests/e2e/support/stored-email.ts`, `tests/e2e/support/shown-email.ts`); the
@@ -473,6 +473,8 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   record, that standard error holds a `passed` status and that the run is stored under the key
   printed, and no check did either. The recordings of the four email cases are stale at this
   commit and are made again in the next, since a recording names the commit it was made from.
+- 2026-12-24: Wording brought into line with the tool as built (`10e9c33`), with no change in behaviour: the fuller version is said to add a check against a helper at an address of a person's own, in place of "the real helper".
+- 2026-12-24: Checked on the owner's instruction to mark the plates that are built; this one keeps its draft mark, because it is built in part. Not built: the case `rewrite-after-rejection` is not built (rollout step 5), and no hot run by hand of every case is recorded (rollout step 7). The three paths, the replay and recording servers, the email, `test-model` and resume cases, and the step in `npm run check` are built.
 - 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
   commit that adds this entry. The cold path failed two cases: `write-email riverline direct
   helper unavailable`, whose printed resume line is now `resume <key>`, and `resume a

@@ -37,7 +37,6 @@ the guards' alignment score (`src/guards/alignment.ts`).
 | `comparisonOf(first, second)` | `src/evals/comparison.ts` | Two runs' shares, medians and spreads side by side. |
 | `SuiteReport` and the types inside it | `src/evals/suite-report.ts` | The shape of `results.json`. |
 | `RecordingGuards` | `src/evals/recording-guards.ts` | The guards, keeping every report, so each draft's verdicts are shown whatever way the run ended. |
-| `cosineSimilarity`, `VectorLengthsDifferError`, `ZeroVectorError` | `src/evals/cosine.ts` | The cosine of the angle between two vectors. |
 | `figuresOf`, `aggregateOf`, `NoValuesError` | `src/evals/aggregate.ts` | A score's median, lowest, highest and interquartile range; a case's shares. |
 
 ## How it works
@@ -93,8 +92,9 @@ each written beside its place and moved in.
 - [The guards](guards.md): `Guards`, the brief's conditions, and `scoreAlignment`.
 - [The model handler](model.md): `ModelRequestHandler`, `OpenAiProvider`, `OPENAI_WRITING_MODELS`.
 - [The helper](helper.md): `GoToMarketHelper`.
-- [The command line](cli.md): `startHelperStandIn` (`src/cli/helper-stand-in.ts`) and the
-  scenario names (`src/cli/stub-flag.ts`), for the stand-in each pass asks
+- [Similarity](similarity.md): `cosineSimilarity`, for the scores.
+- [The helper stand-in](helper-stand-in.md): `startHelperStandIn` and the scenario names, for
+  the stand-in each pass asks
   ([helper-stub.md](helper-stub.md), [helper-mock.md](helper-mock.md)).
 - [The database](database.md): `openDatabase`, `RunRecorder`; the checkpointer.
 - [Settings](config.md): `readSettings`, `readSmokeSettings`, `readSpendingLimit`, `readOpenAiKey`.
@@ -103,7 +103,6 @@ each written beside its place and moved in.
 
 ## Used by
 
-- [The guards](guards.md): the alignment score takes its two numbers with `cosineSimilarity`.
 - A person, through `npm run smoke` and `npm run smoke:compare`.
 
 The tests are in `tests/evals/`; `tests/evals/smoke-command.test.ts` runs the command as a child

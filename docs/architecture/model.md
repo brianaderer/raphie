@@ -135,11 +135,13 @@ proves that rule bites.
 
 ## Used by
 
-- [The command line](cli.md): `src/cli/run-output.ts`, for `test-model` and `resume`, puts the
-  handler together, and `src/cli/hello-run.ts` and `src/cli/email-run.ts` hand it to
-  [the agent](agent.md), whose graphs ask it `chosenModel()` as a run starts and call it through
-  `keptTo`, storing each finished call in [the database](database.md); `rebuiltHelloCall` in the
-  agent asks the kept handler `callFor`.
+- [The command line](cli.md): `src/cli/model-handler.ts` puts the handler together, for
+  `test-model` and a hello run's resume (through `src/cli/run-output.ts`), `write-email` and an
+  email run's resume (through `src/cli/email-run.ts`) and the helper mock. `src/cli/hello-run.ts`
+  and `src/cli/email-run.ts` hand it to [the agent](agent.md), whose graphs ask it
+  `chosenModel()` as a run starts, call it through `keptTo`, and store each finished call in
+  [the database](database.md); `rebuiltHelloCall` asks the kept handler `callFor`. The company
+  analysis's calls are in the request log and the tally, and not in the database.
 - [The guards](guards.md): the alignment score (`src/guards/alignment.ts`) asks `embed(texts)`
   for its vectors, through a small interface of its own; nothing calls it yet.
 

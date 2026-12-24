@@ -4,7 +4,7 @@ import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
 import { recordedPrompts, resultOf } from "../../src/database/recorded-prompts.ts";
 import { RunNotFoundError, RunRecorder } from "../../src/database/recorder.ts";
-import { createTestDatabase, runQuery } from "../support/database.ts";
+import { createTestDatabase, failOnConnectionLost, runQuery } from "../support/database.ts";
 import { failureOf } from "../support/failure-of.ts";
 
 /**
@@ -30,7 +30,7 @@ let recorder: RunRecorder;
 
 beforeEach(async () => {
   url = await createTestDatabase();
-  database = await Database.connect(url);
+  database = await Database.connect(url, failOnConnectionLost);
   await applyMigrations(database);
   recorder = new RunRecorder(database, []);
 });

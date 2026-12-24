@@ -14,7 +14,7 @@ import {
 } from "../../src/agent/email-graph.ts";
 import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
-import { createTestDatabase, runQuery } from "../support/database.ts";
+import { createTestDatabase, failOnConnectionLost, runQuery } from "../support/database.ts";
 import {
   EMBEDDINGS_ANSWERING,
   type EmailGraphRig,
@@ -38,7 +38,7 @@ const rigs: EmailGraphRig[] = [];
 
 beforeAll(async () => {
   databaseUrl = await createTestDatabase();
-  database = await Database.connect(databaseUrl);
+  database = await Database.connect(databaseUrl, failOnConnectionLost);
   await applyMigrations(database);
   checkpointer = await checkpointerFor(database);
 });

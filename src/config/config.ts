@@ -79,6 +79,12 @@ export interface Settings {
 
 export type Environment = Record<string, string | undefined>;
 
+/** How long the helper mock may hold an answer back (plans/14-helper-mock.md). */
+export interface HoldRange {
+  shortestMs: number;
+  longestMs: number;
+}
+
 // 20 seconds per attempt: the helper was measured answering as late as 14.8 seconds.
 // 60 seconds in all leaves room for three such attempts (plans/01-requester.md).
 const DEFAULT_REQUEST_POLICY: RequestPolicy = {
@@ -105,6 +111,10 @@ const SWITCHED_ON = "on";
 const SWITCHED_OFF = "off";
 const HELPER_URL_VARIABLE = "HELPER_URL";
 const DATABASE_URL_VARIABLE = "DATABASE_URL";
+const HOLD_RANGE_VARIABLES: Record<keyof HoldRange, string> = {
+  shortestMs: "HELPER_MOCK_SHORTEST_HOLD_MS",
+  longestMs: "HELPER_MOCK_LONGEST_HOLD_MS",
+};
 const DATABASE_DIRECTORY_VARIABLE = "DATABASE_DIRECTORY";
 const DATABASE_PORT_VARIABLE = "DATABASE_PORT";
 // A port of its own, so the tool's Postgres does not meet one already installed on 5432.
@@ -206,6 +216,15 @@ export function readProviderLimits(
     },
     slowAlertMs: readWholeNumber(environment, slowAlertVariable, defaults.slowAlertMs),
   };
+}
+
+/** The helper mock's hold, each end only when its variable is set; the mock has its own defaults. */
+export function readHelperMockHoldRange(environment: Environment): Partial<HoldRange> {
+  const ends = Object.keys(HOLD_RANGE_VARIABLES) as (keyof HoldRange)[];
+  const set = ends.filter((end) => environment[HOLD_RANGE_VARIABLES[end]] !== undefined);
+  return Object.fromEntries(
+    set.map((end) => [end, readWholeNumber(environment, HOLD_RANGE_VARIABLES[end], 0)]),
+  );
 }
 
 /** Where OpenAI's API is, when it is not the package's own address: a proxy, or a test's server. */

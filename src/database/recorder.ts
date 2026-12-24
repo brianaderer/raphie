@@ -1,9 +1,5 @@
 import { asc, eq } from "drizzle-orm";
-import {
-  withSecretsHidden,
-  withSecretValuesRemoved,
-  withSecretValuesRemovedFrom,
-} from "../logger/secrets.ts";
+import { withSecretsHidden, withSecretValuesRemoved } from "../logger/secrets.ts";
 import type { Database } from "./database.ts";
 import { apiResponses, pipelineRuns } from "./schema.ts";
 
@@ -84,6 +80,10 @@ const UNIQUE_VIOLATION = "23505";
  * it appears, so a key that a service repeats in an error text never reaches a row.
  */
 export class RunRecorder {
+  /**
+   * @param secretValues The program's own secrets. None of them is stored, wherever it
+   *   appears: a service may repeat a key back inside an answer, under any name.
+   */
   constructor(
     private readonly database: Database,
     private readonly secretValues: readonly string[],
@@ -118,10 +118,8 @@ export class RunRecorder {
   }
 
   async failRun(runKey: string, failure: string): Promise<void> {
-    await this.markEnded(runKey, {
-      status: "failed",
-      failure: withSecretValuesRemoved(failure, this.secretValues),
-    });
+    const failureWithoutSecrets = withSecretValuesRemoved(failure, this.secretValues);
+    await this.markEnded(runKey, { status: "failed", failure: failureWithoutSecrets });
   }
 
   async runOf(runKey: string): Promise<RunRecord> {
@@ -157,6 +155,18 @@ export class RunRecorder {
     return rows.map(responseOf);
   }
 
+  private async markEnded(
+    runKey: string,
+    ending: { status: RunRecord["status"]; failure: string | null },
+  ): Promise<void> {
+    const ended = await this.database.orm
+      .update(pipelineRuns)
+      .set({ ...ending, finishedAt: new Date() })
+      .where(eq(pipelineRuns.runKey, runKey))
+      .returning({ runKey: pipelineRuns.runKey });
+    if (ended.length === 0) throw new RunNotFoundError(runKey);
+  }
+
   private rowOf(response: StoredResponse): typeof apiResponses.$inferInsert {
     return {
       ...response,
@@ -166,18 +176,11 @@ export class RunRecorder {
     };
   }
 
+  // The same two guards the request log applies: by the name of the field, then by the value.
   private withoutSecrets(value: unknown): unknown {
-    return withSecretValuesRemovedFrom(withSecretsHidden(value), this.secretValues);
-  }
-
-  private async markEnded(
-    runKey: string,
-    ending: { status: RunRecord["status"]; failure: string | null },
-  ): Promise<void> {
-    await this.database.orm
-      .update(pipelineRuns)
-      .set({ ...ending, finishedAt: new Date() })
-      .where(eq(pipelineRuns.runKey, runKey));
+    const asItIsStored = JSON.stringify(withSecretsHidden(value));
+    if (asItIsStored === undefined) return value;
+    return JSON.parse(withSecretValuesRemoved(asItIsStored, this.secretValues));
   }
 }
 

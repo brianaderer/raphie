@@ -17,6 +17,7 @@ environment variable itself. `src/cli.ts` passes the process's environment in.
 | `readOpenAiKey(environment)` | Answers with the key, or raises `MissingSettingError` or `MalformedSecretError`. |
 | `readOpenAiBaseUrl(environment)` | Answers with the address in `OPENAI_BASE_URL`, or `undefined` when it is not set. |
 | `readOpenAiPromptCaching(environment)` | Answers whether the OpenAI provider's prompt caching is on: true when `OPENAI_PROMPT_CACHING` is unset, empty or `on`, false when it is `off`; anything else raises `InvalidSettingError`. |
+| `readHelperMockHoldRange(environment)` | Answers with the helper mock's `HoldRange` ends whose variables are set, `HELPER_MOCK_SHORTEST_HOLD_MS` and `HELPER_MOCK_LONGEST_HOLD_MS`, and no others; the mock has its own defaults. |
 | `readProviderLimits(environment, settings)` | Answers with a model provider's `ProviderLimits`: the provider's own defaults, each replaced by its variable when that is set. |
 | `readModelName(environment, setting)` | Answers with the model a `ModelNameSetting` names: its variable's value, trimmed, or the provider's default when the variable is unset or empty. |
 | `hasCredentials(url)` | Whether a URL carries a user name or a password. |
@@ -28,12 +29,12 @@ environment variable itself. `src/cli.ts` passes the process's environment in.
 **The key is checked apart from the rest.** Only `readOpenAiKey` requires `OPENAI_API_KEY` and checks its
 form, so a command that makes no model request runs without a key, or with a malformed one.
 
-**The log is told what to hide.** `readSettings` puts the value of every variable in
+**The log and the database are told what to hide.** `readSettings` puts the value of every variable in
 `SECRET_VARIABLES` that is set into `log.secretValues`, and [the request log](logger.md) removes those
 values from what it writes. A new service's key is added to that list. `DATABASE_URL` is not a secret
 as a whole but carries one, so the whole address and its password go in too: the password as the
-address writes it and, when it is percent-encoded, as it reads decoded. [The database's
-recorder](database.md) removes the same values from what it stores.
+address writes it and, when it is percent-encoded, as it reads decoded. `test-model` and `write-email` hand the same values to [the database's
+recorder](database.md), which removes them from what it stores.
 
 **A provider's limits are optional.** `ProviderLimits.requestPolicy` holds only the limits that
 the provider states or whose variable is set. A limit that is missing there is filled in later by
@@ -53,6 +54,8 @@ spaces; spaces around it are dropped first. `HELPER_URL` and `OPENAI_BASE_URL` m
 `MalformedSecretError`. The message for a missing key shows no value either. `DATABASE_URL` may carry
 a name and password, since that is how a database is reached.
 
+**Only the key is hidden by value.** `SECRET_VARIABLES` holds `OPENAI_API_KEY` and not `DATABASE_URL`.
+
 ## Uses
 
 - `dotenv`, to read the file. No other module imports it.
@@ -61,7 +64,10 @@ a name and password, since that is how a database is reached.
 
 - `src/cli.ts` loads the file, reads the settings, and turns the three errors into exit code 2.
 - `src/cli/test-endpoint.ts` checks a URL it is given with `hasCredentials`.
-- `src/cli/hello-run.ts`, for `test-model` and `resume`, reads the key, the OpenAI address and the provider's limits.
+- `src/cli/model-handler.ts`, for `test-model`, `write-email`, `resume` and the helper mock, reads
+  the key, the OpenAI address and the provider's limits.
+- `src/cli/helper-stand-in.ts` reads the helper mock's hold range and the key it must hide.
+- [The helper mock](helper-mock.md) imports the `HoldRange` type.
 - `src/database/open-database.ts` takes `DatabaseSettings`.
 - [The agent](agent.md) imports the `ConfidenceLines` type, which `buildEmailPrompt` and
   `treatmentOf` are given.
@@ -75,7 +81,7 @@ variable, and `README.md` explains each.
 
 | Variable | Default |
 |---|---|
-| `OPENAI_API_KEY` | none; needed only by `test-model` and `resume` |
+| `OPENAI_API_KEY` | none; needed only by `write-email`, `test-model`, `resume` and `--helper-stub modelled` |
 | `HELPER_URL` | the endpoint in the brief |
 | `HELPER_ATTEMPT_TIMEOUT_MS` | `20000` |
 | `HELPER_MAX_ATTEMPTS` | `3` |

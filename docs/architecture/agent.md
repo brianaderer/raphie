@@ -16,6 +16,10 @@ Beside them are the parts the email graph is built from: its state, the prompt b
 state in named segments, the treatment of the helper's confidence, the tool module's stub, and
 the greeting and sign-off the program puts round the model's body.
 
+It also holds the helper mock's model step, the company analysis (`plans/14-helper-mock.md`): a
+second one-step graph that asks the model to make up six of the go-to-market hints about one
+company (every field but the confidence, which the mock draws).
+
 ## Public interface
 
 | Name | File | What it does |
@@ -48,6 +52,10 @@ the greeting and sign-off the program puts round the model's body.
 | `AgentTool`, `ToolArgument`, `AVAILABLE_TOOLS`, `toolsSegment(tools)` | `src/agent/tools/tools.ts` | The tool module's stub: a tool's definition, the list of tools (empty), and the `tools` segment built from a list. |
 | `withSalutation(body, inputs)`, `salutationFrame(inputs)`, `SalutationInBodyError`, `SENDER` | `src/agent/salutation.ts` | The email as a person sees it: the greeting, the body and the sign-off. A body that already opens with a greeting or closes with a sign-off is refused, as the last line of defence: the guards reject such a draft first. `salutationFrame` is the greeting and the sign-off alone, as the guards' frame. |
 | `storeModelCall(recorder, where, call)`, `storeServiceCall(recorder, where, call)` | `src/agent/call-record.ts` | Stores every attempt of a finished call under a run and a step: exactly what was sent, the whole response, and when it was sent and answered. A model call is filed under its provider and model; any other call under the service it names, such as `helper`. |
+| `analyseCompany(company, parts)` | `src/agent/company-analysis.ts` | Runs the company analysis graph once: sends the fixed instructions in `src/agent/prompts/company-analysis.md` and one line each for the company's name and description (whichever the request carried) through `HandlerChatModel`, and answers with the six facts. Fails as the model call fails, or with `CompanyAnswerMisfitError`. `parts` is the handler and an optional event listener. |
+| `COMPANY_ANALYSIS_STEP` | `src/agent/company-analysis.ts` | `analyse`, the step's name in the graph. |
+| `companyFactsSchema`, `CompanyFacts`, `factsInAnswer(text)` | `src/agent/company-hints.ts` | The strict `zod` schema of the six facts (no `unknown` value in any set, at least one region, no other field), its type, and the facts in a model's text: parsed as JSON and checked against the schema. |
+| `CompanyAnswerMisfitError` | `src/agent/company-hints.ts` | The model's answer was not JSON, or not the six facts; the message names what did not fit, in `zod`'s words. |
 
 ## How it works
 
@@ -72,7 +80,7 @@ present, and not at all otherwise; values are sent unescaped and never read as l
 draft holding braces reaches the model unchanged; the layout's opening HTML comment is not sent.
 `readPromptText` finds the folder beside its own, so it reads `src/agent/prompts/` from the
 source and `dist/agent/prompts/` from the compiled copy, into which `npm run build` copies every
-file under `src/` that is not TypeScript (`scripts/copy-non-typescript-files.js`).
+folder named `prompts` under `src/` (`scripts/copy-prompts.js`).
 
 **The helper's confidence.** The treatment is chosen once, by `treatmentOf`, when the helper
 answers, and kept with the answer in the state, so a resumed run builds the same prompt even if
@@ -227,6 +235,27 @@ order. The span up to the first checkpoint is `starting`; each later span is nam
 whose result the checkpoint at its end holds; the last, up to the run's end, is `finishing`.
 Every time is from the program's clock, so the spans add up to the run exactly.
 
+**The company analysis.** The same shape: a state of the company and the facts, one node,
+`analyse`. The instructions are read once, when the module loads, from the file beside it, so the
+text sent is the reviewed prompt byte for byte; `npm run build` copies `src/**/prompts/` into
+`dist/` (`scripts/copy-prompts.js`), because the compiler emits only JavaScript. The model's text
+is parsed as JSON and checked against the schema; a value outside its field's set (`unknown`
+included), a missing field, an empty region list, or a field the schema does not name (a
+`confidence` included) fails the analysis. Unlike
+the hello graph it has no run recorder: its calls are in the request log whole, and not in the
+database (OPEN-43 in `plans/90-open-questions.md`).
+
+**The email's prompt, drafted and not used yet.** Every other file in `src/agent/prompts/` is draft
+text for the graph that will write the email (`plans/10-agent.md`): the fixed segments `identity.md`,
+`voice.md`, `background.md` and `instruction.md`, one text for each tone (`tone-direct.md`,
+`tone-warm.md`), and three layouts for the parts filled in on each run (`company-info.layout.md`,
+`turn-history.layout.md`, `alert.layout.md`). No code reads them. The build copies them into `dist/`
+with the rest of the folder. How the helper's confidence will be handled is in `README.md`, under "How
+the tool handles confidence"; no code applies that yet either.
+
+**Prompts are not reformatted.** `biome.json` leaves Markdown under `src/` out of the formatter and the
+linter, so the text a model reads changes only when a person changes it.
+
 ## Uses
 
 - `@langchain/langgraph` for the graph, `@langchain/core` for messages and the chat model
@@ -235,6 +264,8 @@ Every time is from the program's clock, so the spans add up to the run exactly.
 - `mustache`, to fill the layouts; imported only in `src/agent/prompt/layout.ts`.
 - [Configuration](config.md): the `ConfidenceLines` type. [Model requests](model.md): the
   `ModelRequest` type the prompt is returned as.
+- `zod`, for the facts' schema, in `src/agent/company-hints.ts`, which imports nothing from
+  LangChain.
 - [Model requests](model.md): the handler, `chosenModel` and `keptTo`, and the `ModelChoice`
   type. [The database](database.md): `RunRecorder`, `RunNotFoundError`, `RunKeyTakenError`.
   [Events](events.md): the listeners' types, the event names and the hints events.
@@ -248,10 +279,11 @@ Every time is from the program's clock, so the spans add up to the run exactly.
 
 - [The command line](cli.md): `src/cli/test-model.ts` runs `runHello` through
   `src/cli/hello-run.ts`, which makes the saver; `src/cli/write-email.ts` runs `writeEmail` through
-  `src/cli/email-run.ts`; `src/cli/resume.ts` runs
-  `resumeHello` or `resumeEmail`, by the graph the run's row names, through `src/cli/hello-run.ts`
-  or `src/cli/email-run.ts`; `src/cli/list-checkpoints.ts` and `src/cli/show-email.ts` read a run
-  through `savedRun`.
+  `src/cli/email-run.ts`; `src/cli/resume.ts` runs `resumeHello` or `resumeEmail`, by the graph
+  the run's row names, through `src/cli/hello-run.ts` or `src/cli/email-run.ts`;
+  `src/cli/list-checkpoints.ts` and `src/cli/show-email.ts` read a run through `savedRun`;
+  `src/cli/helper-stand-in.ts` gives `analyseCompany` to the helper mock.
+- [The helper mock](helper-mock.md) names `CompanyAnswerMisfitError`.
 - `tests/agent/`, with `tests/support/email-graph.ts` for the email graph's tests. The smoke suite
   (`plans/15-smoke-and-evals.md`) calls `writeEmail` too.
 
@@ -262,4 +294,5 @@ from `GUARDS_MAX_DRAFTS` (3 by default), and the confidence lines, from `HELPER_
 and `HELPER_CONFIDENCE_LOW` (0.7 and 0.4 by default), from which the treatment kept with the
 helper's answer is drawn. It reads the files under `src/agent/prompts/` once, when each segment's module is
 loaded. What it writes goes through `RunRecorder` into `pipeline_runs` and
-`api_responses`, and through the saver into the checkpointer's own tables.
+`api_responses`, and through the saver into the checkpointer's own tables. The company analysis writes nothing itself. Its prompt is
+`src/agent/prompts/company-analysis.md`.

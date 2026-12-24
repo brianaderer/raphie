@@ -406,15 +406,23 @@ The items marked *(proposed)* await sign-off.
 
 - 2026-12-23: The run's row keeps the `graph` column for now; nothing is changed. Which graph made
   a run is a fact about the run, said once, and the viewer stays out of LangGraph's own tables
-  (OPEN-42).
+  (OPEN-48).
 - 2026-12-23: The system leans on LangGraph only lightly today; as it grows, the intent is to
   move fully onto LangGraph's own facilities. That move is not being acted on now and is left
-  open (OPEN-43, `plans/17-moving-further-onto-langgraph.md`).
+  open (OPEN-49, `plans/17-moving-further-onto-langgraph.md`).
 - 2026-12-23: The model a run first used is saved in the graph's state as the run starts, and
   every call the run makes, and every resume, asks the request handler for that model, whatever
   it would choose now (`plans/11-checkpointer.md`, OPEN-28).
 - 2026-12-23: The hello graph and the email graph are resumed by the same function, a thin
   layer over LangGraph's checkpointer (`plans/11-checkpointer.md`).
+- 2026-12-23: The closing paragraph asks whether the offer as a whole is worth the reader's
+  time, and repeats none of the email's details; it does not say where Raphie would be put
+  to work. Each tone says how its closing differs: the direct tone makes the request small
+  and definite by giving how long the call takes, with the purpose left bare; the warm tone
+  presents the call as informal and puts its purpose as the result the reader's team would
+  feel. The rule against naming a day or time for the call stays, in both tones, because the
+  tool cannot know the sender's calendar. This replaces the closing wording marked
+  *(proposed)* in the change log entry for `02a6bfb`.
 - 2026-12-23: The body has a clear structure of three paragraphs, as the brief's two examples
   have: an introduction with background tailored to the recipient's kind of company; then the
   problems Raphie can solve for this company; then the call to action. The smoke suite checks
@@ -473,6 +481,13 @@ The items marked *(proposed)* await sign-off.
   call `resumeRun` (`src/agent/resume.ts`). The email graph gains readers that run no step:
   `emailHistory`, `emailOf` and `emailStoppedAt`, used by `src/agent/saved-runs.ts`. Each graph
   names itself in the run's row (`hello`, `email`).
+- 2026-12-23: The closing paragraph reworded after a prompt review, in the commit that adds
+  this entry: `src/agent/prompts/email-form.md`, `src/agent/prompts/tone-direct.md` and
+  `src/agent/prompts/tone-warm.md`. The review found that the voice section's two calls for
+  specifics, and the closing's own "points back to what the email has already said", led the
+  model to restate the middle paragraph in the closing, and that neither tone said how its
+  closing differs. Three wordings were measured, five live passes a case; the one adopted
+  kept the day-or-time rule. Its kept run is in `performance/`.
 - 2026-12-23: The closing paragraph refined after a review of the whole prompt, in the commit
   that adds this entry *(wording proposed)*. `src/agent/prompts/email-form.md` now says the
   closing is one sentence, a question asking whether the reader would be open to a short call,
@@ -545,6 +560,13 @@ The items marked *(proposed)* await sign-off.
   section markers; unknown hints left out; the drafts carry issues, not verdicts; the tools
   layout's placeholder sentence; the salutation's blank lines and its refusal by shape. Nothing
   calls these yet; no model was asked.
+- 2026-12-23: The commits of the entries below: the hello graph and the chat model of our own are
+  `64799de`; the email graph's plan, the prompt drafts and the confidence strategy in `README.md`
+  arrived in `7df169a`. `742cfa6` added a second graph to `src/agent/`, the helper mock's company
+  analysis (`plans/14-helper-mock.md`). Of the tests this plate lists, `tests/agent/hello.test.ts`
+  and `tests/cli/test-model.test.ts` exist and pass; the others wait for the email graph, of which no
+  code is built. The ruling that the model be given sports betting's working knowledge, in the
+  decision log since `42bdcf6`, is not yet carried into this plate.
 - 2026-12-23: The strategy for confidence written into `README.md`, and the push chain and
   the prompt-review skill told to keep it up to date. One real call was made with the
   drafted prompt through `test-model`, for the brief's first example with the direct tone; the

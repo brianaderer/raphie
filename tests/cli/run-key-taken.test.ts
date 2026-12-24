@@ -7,7 +7,7 @@ import { readSettings } from "../../src/config/config.ts";
 import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
 import { RunKeyTakenError } from "../../src/database/recorder.ts";
-import { createTestDatabase, runQuery } from "../support/database.ts";
+import { createTestDatabase, failOnConnectionLost, runQuery } from "../support/database.ts";
 import { failureOf } from "../support/failure-of.ts";
 import { LocalServer, replyWithEvents } from "../support/local-server.ts";
 import { eventsOfAnAnswer } from "../support/openai-stream.ts";
@@ -37,7 +37,7 @@ let logFolder: string;
 
 beforeAll(async () => {
   databaseUrl = await createTestDatabase();
-  database = await Database.connect(databaseUrl);
+  database = await Database.connect(databaseUrl, failOnConnectionLost);
   await applyMigrations(database);
   model = await LocalServer.answering(HELLO);
   logFolder = createScratchFolder("run-key-taken");

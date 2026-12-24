@@ -295,9 +295,10 @@ No change is finished until its documentation is. It is written with the code, n
 2. **The push chain** runs once per push, over everything about to be pushed (skill:
    `push-chain`; ruled 2026-12-23, replacing a chain that ran on every commit and "wound up
    taking way too many subcommits"). Typed by the owner, it is the whole road from finished
-   branches to a confirmed `main` (ruled 2026-12-23): it gathers the finished branches into one
-   release branch, builds and tests the result, does the work listed below, pushes to `main`,
-   watches the run on GitHub, and confirms from a fresh clone. Started by an agent, it does only
+   branches to a confirmed `main` (ruled 2026-12-23): it gathers the branches marked ready into one
+   release branch, builds and tests the result, does the work listed below, pushes the release
+   branch and watches its run on GitHub, moves `main` only when that run is green, and confirms
+   from a fresh clone. Started by an agent, it does only
    the work listed below and never pushes (rule 6). In a worktree of its own, so nothing else in
    progress leaks in, it:
    - documents the whole range and everything it reaches, as one documentation commit;
@@ -329,7 +330,15 @@ No change is finished until its documentation is. It is written with the code, n
    - `.claude/hooks/is-skippable-commit.sh` is the one check for "needs no documentation or
      review": a commit with the trailer, or one that changes only documentation.
    - A reviewed commit is recorded as a local ref under `refs/chain/reviewed/`, written only by
-     `.claude/hooks/mark-reviewed.sh` at the end of a finished chain.
+     `.claude/hooks/mark-reviewed.sh`, and only by the push chain: when a round of its review
+     ends with must-fix findings, for the range just examined, so that the next round looks only
+     at the fix; and when a round ends clean, for the tip, which is what lets the push through.
+   - A branch is gathered into a release only when the agent that worked on it has marked it
+     ready with `.claude/hooks/mark-ready.sh` (ruled 2026-12-23). An agent marks its own branch,
+     when the work is committed and its checks pass, and never another agent's. The script
+     runs the project's `npm run check` in the branch's worktree and refuses the mark when it
+     fails or cannot be run (ruled 2026-12-23, after a marked branch failed its own linter in
+     the release that gathered it).
    `tests/hooks/test_push_checks.sh` must pass after any change to `.claude/hooks/` or
    `.githooks/`.
 
@@ -347,6 +356,7 @@ No change is finished until its documentation is. It is written with the code, n
 | `document-commit` | Documenting a commit or range and everything it reaches |
 | `test-boot` | Playing the newcomer: fresh clone, README steps followed exactly |
 | `prompt-review` | Reading a model's whole prompt as the model does (rule 9) |
+| `smoke-it` | Measuring one commit with the smoke suite on a live model and keeping the run in `performance/` |
 | `boot-up` | Starting a session: what the other sessions have been doing |
 
 | Subagent | What it does |

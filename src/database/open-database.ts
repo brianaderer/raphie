@@ -51,8 +51,14 @@ function runElsewhere(url: string): RunningDatabase {
   return { url, stop: async () => undefined };
 }
 
+function reportConnectionLost(error: Error): void {
+  console.error(
+    `A connection to the database was lost while unused (${error.message}). The next query opens a new one.`,
+  );
+}
+
 async function connectedAndUpToDate(url: string): Promise<Database> {
-  const database = await Database.connect(url);
+  const database = await Database.connect(url, reportConnectionLost);
   try {
     await applyMigrations(database);
     return database;

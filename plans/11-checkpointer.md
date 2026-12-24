@@ -109,7 +109,7 @@ is LangGraph's.
 **Which graph made a run**: the runs table's `graph` column, `hello` or `email`, written when
 the run starts (migration `migrations/0004_runs_name_their_graph.sql`, which names an earlier
 run `email` when its input names a company, as only the email graph's does, and `hello`
-otherwise). The column stays for now (OPEN-42); moving it into LangGraph's own checkpoint
+otherwise). The column stays for now (OPEN-48); moving it into LangGraph's own checkpoint
 metadata is the first candidate in `plans/17-moving-further-onto-langgraph.md`, left open.
 
 **The model a run first used**: chosen by the request handler as the run starts and saved in
@@ -180,7 +180,7 @@ Written first, against a real Postgres:
 
 - OPEN-26: a checkpoint that cannot be saved does not stop the run with an error naming the
   step.
-- OPEN-43: how far, and when, to move onto LangGraph's own facilities
+- OPEN-49: how far, and when, to move onto LangGraph's own facilities
   (`plans/17-moving-further-onto-langgraph.md`); left open and not being worked on.
 
 The items marked *(proposed)* await sign-off.
@@ -189,10 +189,10 @@ The items marked *(proposed)* await sign-off.
 
 - 2026-12-23: The run's row keeps the `graph` column for now; nothing is changed. Which graph made
   a run is a fact about the run, said once, and the viewer stays out of LangGraph's own tables
-  (OPEN-42).
+  (OPEN-48).
 - 2026-12-23: The system leans on LangGraph only lightly today; as it grows, the intent is to
   move fully onto LangGraph's own facilities. That move is not being acted on now and is left
-  open (OPEN-43, `plans/17-moving-further-onto-langgraph.md`).
+  open (OPEN-49, `plans/17-moving-further-onto-langgraph.md`).
 - 2026-12-23: A resume asks for the model the run first used. The model is saved in the run's
   state when the run starts, so every checkpoint holds it, and every call and every resume asks
   the request handler for it (OPEN-28).
@@ -244,7 +244,7 @@ The items marked *(proposed)* await sign-off.
   run first used. `resumeRun` in `src/agent/resume.ts` is the only code that continues a run;
   `resumeHello` and `resumeEmail` call it, and `resume <run key> [--from <checkpoint id>]`
   (`src/cli/resume.ts`) picks the graph from the runs table's new `graph` column (migration
-  0003; OPEN-42 logged on where that is recorded). `resumeCheckpointed` is gone, and
+  0003; OPEN-48 logged on where that is recorded). `resumeCheckpointed` is gone, and
   `runCheckpointed` only starts new runs: a used key raises `RunKeyTakenError`, which the
   command line says alone with exit 2. The handler can be kept to a named model
   (`src/model/handler.ts`, `keptTo` and `chosenModel`); both graphs save the model in their
@@ -296,6 +296,10 @@ The items marked *(proposed)* await sign-off.
   spans add up exactly (`src/agent/timeline.ts`, `tests/checkpointer/timeline.test.ts`). Not
   built: requests' keys derived from the run's key (rollout step 3); the stop with an error
   naming the step when a checkpoint cannot be saved, and its test (OPEN-26); `show-run`.
+- 2026-12-23: Two things this plate relies on are built (`dbb4ed7`): a run of `test-model` has a key,
+  which is printed, and each stored call carries when it was sent and answered, as UTC to the
+  millisecond, in the columns `sent_at` and `answered_at` where this plate proposed `recorded_at`. The
+  checkpointer itself, `--resume`, and requests' keys derived from the run's key are not built.
 - 2026-12-23: The complete record and the UTC millisecond time on every record written into
   the data model and the tests. Not built.
 - 2026-12-23: Plate written.

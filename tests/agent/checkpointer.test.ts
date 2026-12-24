@@ -18,7 +18,7 @@ import {
 import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
 import { RunKeyTakenError, RunRecorder } from "../../src/database/recorder.ts";
-import { createTestDatabase, runQuery } from "../support/database.ts";
+import { createTestDatabase, failOnConnectionLost, runQuery } from "../support/database.ts";
 import { failureOf } from "../support/failure-of.ts";
 import { LocalServer, replyWith, replyWithEvents } from "../support/local-server.ts";
 import { handlerAgainst, TEST_KEY } from "../support/model-handler.ts";
@@ -36,7 +36,7 @@ let server: LocalServer;
 
 beforeAll(async () => {
   databaseUrl = await createTestDatabase();
-  database = await Database.connect(databaseUrl);
+  database = await Database.connect(databaseUrl, failOnConnectionLost);
   await applyMigrations(database);
   checkpointer = await checkpointerFor(database);
 });

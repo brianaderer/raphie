@@ -14,7 +14,7 @@ built, and so is the graph that writes an email. The command that runs it is not
 | `src/cli.ts`, `src/cli/` | [cli.md](cli.md) | The program a person runs, and its commands |
 | `src/config/` | [config.md](config.md) | Reads every setting, gives defaults and refuses bad values |
 | `src/requester/` | [requester.md](requester.md) | Makes one request with time limits, retries and a total budget |
-| `src/agent/` | [agent.md](agent.md) | Runs the model pipeline as LangGraph graphs: the email graph, from four inputs to a checked email, and the one-step hello graph that `test-model` runs; and the one resume, `resumeRun` (`src/agent/resume.ts`), a thin layer over LangGraph's checkpointer through which every run of either graph is continued from a checkpoint |
+| `src/agent/` | [agent.md](agent.md) | Runs the model pipeline as LangGraph graphs: the email graph, from four inputs to a checked email, the one-step hello graph that `test-model` runs, and the helper mock's one-step company analysis; and the one resume, `resumeRun` (`src/agent/resume.ts`), a thin layer over LangGraph's checkpointer through which every run of either pipeline graph is continued from a checkpoint |
 | `src/model/` | [model.md](model.md) | Asks a language model for text or for vectors through the requester, and counts how each model does |
 | `src/guards/` | [guards.md](guards.md) | Checks a model's draft against the brief's six rules for the email and reports every issue; a step of the email graph |
 | `src/evals/` | [evals.md](evals.md) | The smoke suite (`npm run smoke`, `npm run smoke:compare`), and the arithmetic of its scores: cosine similarity, and the shares and spread over repeated runs |
@@ -23,6 +23,7 @@ built, and so is the graph that writes an email. The command that runs it is not
 | `src/alerts/` | [alerts.md](alerts.md) | Tells a person at once that a call failed or was slow |
 | `src/helper/` | [helper.md](helper.md) | Asks the go-to-market helper for its hints about a company, through the requester |
 | `src/helper-stub/` | [helper-stub.md](helper-stub.md) | Answers in place of the go-to-market helper, on this machine |
+| `src/helper-mock/` | [helper-mock.md](helper-mock.md) | Answers in place of the helper, for testing: a real model makes up the hints for any company, and the confidence is drawn at random |
 | `src/database/` | [database.md](database.md) | Brings up Postgres, keeps its tables up to date, and records each pipeline run and its responses |
 
 How a model request passes through them:
@@ -48,6 +49,14 @@ flowchart LR
 ```
 
 `test-endpoint` is shorter: the command calls the requester, which sends the HTTP request itself.
+Under `--helper-stub modelled` the helper it calls is the helper mock, which asks the model through
+the company analysis graph and the same handler:
+
+```mermaid
+flowchart LR
+  E[cli: test-endpoint] --> R1[requester] --> S[helper-stub: server]
+  S --> M[helper-mock] --> G[agent: company analysis] --> H[model: handler] --> O[(OpenAI)]
+```
 
 Tests are in `tests/<module>/` and run with `npm test`. `tests/support/` holds what they share: local
 HTTP servers, the shape of an OpenAI stream and of an OpenAI embeddings answer, a way to run the program as a child process, temporary
@@ -56,7 +65,8 @@ catch the error a promise rejects with, and the tests' own Postgres. That Postgr
 before the tests run (`tests/support/database-cluster.ts`, named in `vitest.config.ts`), in a
 temporary folder on a free port, and each test file makes a database of its own in it
 (`tests/support/database.ts`). A helper that two test files need goes there.
-`tests/groundwork/` tests the scripts in `package.json`. `tests/e2e/` holds the end-to-end tests,
+`tests/groundwork/` tests the scripts in `package.json` and the bringing up of the tool's own Postgres.
+`tests/e2e/` holds the end-to-end tests,
 which run the program against the real model or recordings of it ([e2e.md](e2e.md)); their runs
 are collected by `vitest.e2e.config.ts`, not by `npm test`. `npm run check` runs the linter, the
 type check, the tests, the end-to-end tests from their recordings, and the build.
@@ -67,7 +77,7 @@ Shell and Python that enforce the agent rules.
 
 | Module | Document | What it does |
 |---|---|---|
-| Push checks | [push-checks.md](push-checks.md) | Through git's own pre-push hook, refuses a push that holds code which has not been documented and reviewed, or that comes from a project whose own checks fail; tells a new agent session when that hook is not turned on or cannot run; and gives the push chain its list of branches ready to gather, its worktree, its landing step and its record of what was reviewed. The same project checks run again on GitHub |
+| Push checks | [push-checks.md](push-checks.md) | Through git's own pre-push hook, refuses a push that holds code which has not been documented and reviewed, or that comes from a project whose own checks fail; tells a new agent session when that hook is not turned on or cannot run; lets an agent mark its finished branch as ready once the project's own checks pass on it; and gives the push chain its list of branches ready to gather, its worktree, its landing step and its record of what was reviewed. The same project checks run again on GitHub |
 | Reply check | [reply-check.md](reply-check.md) | Reads each reply an agent is about to end on and sends it back for a rewrite when it breaks the rules for writing to the owner |
 | Session digest | [session-digest.md](session-digest.md) | Turns the transcripts of other agent sessions into short text files a new session can read |
 

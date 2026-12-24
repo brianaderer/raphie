@@ -100,7 +100,8 @@ Nothing.
 - [Alerts](alerts.md) uses the names of its two log events.
 - [Model requests](model.md) reads each attempt's event for the tally and the alerts, and passes
   every event on. The OpenAI provider uses the outcomes.
-- [The command line](cli.md): `test-model` and `resume` print them.
+- [The agent](agent.md) hands its caller's listener to the handler.
+- [The command line](cli.md): `test-model`, `write-email` and `resume` print them.
 - [The guards](guards.md) read a request's events and emit their own, and their conditions
   report issues in the shape defined here.
 - [The agent](agent.md): the email graph emits the hints events, keeps a draft's request

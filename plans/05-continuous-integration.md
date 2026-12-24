@@ -66,24 +66,28 @@ flowchart TD
   M -- "a must-fix survives two rounds" --> STOP3[the owner is given both versions; nothing is pushed]
   M --> REC[record the tip as reviewed]
   REC -- "started by an agent" --> RPT[report that the push awaits the owner's word]
-  REC -- "typed by the owner" --> P[push the release branch to main]
-  P -- "refused by the hook, or main moved" --> STOP4[show the output and stop; nothing is forced]
-  P --> W[watch the workflow's run on that commit]
-  W -- "red" --> RED[read the failing step, tell the owner at once; main is not rewound]
+  REC -- "typed by the owner" --> PB[push the release branch to GitHub under its own name]
+  PB -- "refused by the hook" --> STOP4[show the output and stop; nothing is forced]
+  PB --> W[watch the workflow's run on that commit]
+  W -- "red" --> RED[read the failing step, tell the owner at once; main has not moved]
   W -- "no workflow in the pushed tree" --> NONE[say there was nothing to watch]
-  W --> C[confirm: GitHub's main is that commit; a fresh clone from GitHub starts and runs]
-  NONE --> C
+  W -- "green" --> P[push the same commit to main]
+  NONE --> P
+  P -- "main moved meanwhile" --> STOP5[say so and stop; the run starts again]
+  P --> C[confirm: GitHub's main is that commit; a fresh clone from GitHub starts and runs]
   C --> DONE[report the commit, the run's link and what the fresh clone showed]
 ```
 
 **Which branches are gathered.** `.claude/hooks/finished-branches.sh` lists every local branch
-holding commits `main` does not have. A branch is ready when a worktree has it checked out with
-nothing uncommitted and no push chain open in it. It is held when it has uncommitted work, when
-a push chain is open on it, when no worktree has it checked out, when git cannot read its
-worktree (its folder was deleted, for instance), when its name starts with `local/`
-(such a branch never leaves the machine), or when it is a release branch an earlier run made.
-The script cannot see a running agent, so the skill also leaves out a branch another session is
-still committing to.
+holding commits `main` does not have. A branch is ready when the agent that worked on it has
+marked its newest commit ready with `.claude/hooks/mark-ready.sh` and, if a worktree has it
+checked out, nothing there is uncommitted and no push chain is open in it. It is held when
+nobody has marked it, when it has moved since it was marked, when it has uncommitted work, when
+a push chain is open on it, when git cannot read its worktree (its folder was deleted, for
+instance), when its name starts with `local/` (such a branch never leaves the machine), or when
+it is a release branch an earlier run made. Nothing is guessed from the state of the files: the
+mark is the agent's own statement that the work is finished. For a branch that holds the project,
+`mark-ready.sh` writes the mark only when `npm run check` passes in the branch's worktree.
 
 **What makes a repeat safe.** Gathering merges into a new branch and changes no gathered branch.
 A commit recorded as reviewed is not reviewed again. A push that fails leaves `main` as it was.
@@ -137,9 +141,27 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: A branch that holds the project is marked ready only when `npm run check` passes
+  on it. `.claude/hooks/mark-ready.sh` runs the check in the worktree that has the branch
+  checked out and refuses the mark when it fails or cannot be run. A release run had stopped
+  at its build stage because a marked branch failed its own linter.
+- 2026-12-23: The formatter leaves Markdown under `src/` alone. Those files are prompts, text a
+  model reads, and a tool does not reflow them (`AGENTS.md`, rule 9).
+- 2026-12-23: The release branch is pushed to GitHub under its own name and its run watched
+  before `main` moves; `main` is moved only on a green run, or when the pushed tree has no
+  workflow to run. This replaces pushing straight to `main` and watching afterwards, which
+  found a red mark only once `main` had changed.
+- 2026-12-23: The push chain gathers a branch only when the agent that worked on it has marked
+  it ready. This replaces judging a branch finished from a clean worktree, which offered idle
+  and stale branches alongside finished ones.
+- 2026-12-23: The refusal printed by `.githooks/pre-push` names the form of the chain that
+  reviews and records without pushing.
+- 2026-12-23: In a second round the check against the brief is run again only when the fix
+  commit changes something the checklist can depend on.
 - 2026-12-23: The push chain, typed by the owner, is one command from finished branches to a
   confirmed `main`: it gathers the finished branches, builds and tests the result, documents and
-  reviews it once, pushes to `main`, watches the run on GitHub and confirms from a fresh clone.
+  reviews it once, pushes to `main`, watches the run on GitHub *(superseded: the release branch is
+  pushed and its run watched before `main` moves, see above)* and confirms from a fresh clone.
   Typing it is the owner's word to push, for that run. Started by an agent, it reviews and
   records and never pushes. The existing skill is extended; no second skill is made, because a
   skill named for a push that never pushed was taken for one that did.
@@ -158,6 +180,9 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Built (da0a583), as ruled under Decided: `.claude/hooks/mark-ready.sh` runs `npm run check` before it marks a branch that holds a `package.json`, and ends in exit 1 without a mark when the check fails, when the branch's worktree has uncommitted work, when its packages are not installed, or when no worktree has the branch checked out. It now shows git's own message when the mark cannot be written. The lookup of a branch's worktree is one script, `.claude/hooks/worktree-of-branch.sh`, used by it and by `.claude/hooks/finished-branches.sh`. `biome.json` leaves Markdown under `src/` alone. The paragraph on which branches are gathered says the check is run. Each refusal has a test in `tests/hooks/test_push_checks.sh`, and that file passes. Still to come: the proving runs on GitHub.
+- 2026-12-23: Two failures in marking and gathering branches now say what is wrong (aece918). `.claude/hooks/finished-branches.sh` holds a marked branch when git cannot list the worktrees; before, it called the branch ready without checking its worktree. `.claude/hooks/mark-ready.sh` ends in exit 2 with a hint when git cannot write the mark, for instance because an old mark is in the way. Each has a test in `tests/hooks/test_push_checks.sh`, and that file passes. Under Decided, the order of pushing to `main` and then watching is marked superseded by the later ruling. Still to come: the proving runs on GitHub.
+- 2026-12-23: Four rulings after the chain's first full run recorded under Decided, and the flow and the gathering paragraph changed to match. Built (3717af2): `.claude/hooks/mark-ready.sh`; the mark required by `.claude/hooks/finished-branches.sh`; the release branch pushed and watched before `main` in `.claude/skills/push-chain/SKILL.md`; the new refusal text in `.githooks/pre-push`; and the smaller defects the first run's reviews listed (a worktree that lost its `.git` file, a very long list of open chains or of local edits, a tag sharing a branch's name, an untested listing failure). The tests of both scripts in `tests/hooks/test_push_checks.sh` pass. The two entries below that call the workflow on GitHub not built, one of them `npm run check` and its place in the push hook as well, were written on a branch without them; all are built and are in this branch since 3cb9e7c. Still to come: the proving runs on GitHub.
 - 2026-12-23: Four defects in the push chain's branch list fixed in `.claude/hooks/finished-branches.sh` (1c90ac4): a branch is now held when git cannot read its worktree, which closes OPEN-24, and when its worktree has a very long list of uncommitted files, which was read as clean; a failure to list or count branches ends in exit 2; and the rule that holds release branches has a test. The list of reasons above gained the unreadable worktree. The skill's confirm stage now boot-tests the pushed commit by its hash. The script's eleven tests pass. The workflow on GitHub, `npm run check` and its place in the push hook are still not built.
 - 2026-12-23: The push chain extended to gather, build and test, push, watch and confirm; the section "From finished branches to a confirmed main" added. Built: `.claude/hooks/finished-branches.sh` with its tests in `tests/hooks/test_push_checks.sh`, and the rewritten `.claude/skills/push-chain/SKILL.md` (964c2db). The script's seven tests pass. The workflow on GitHub is not built yet, so there is no run to watch. One fault in the script is logged as OPEN-24.
 - 2026-12-23: The test that could fail by chance is gone, so it can no longer refuse a push or mark a

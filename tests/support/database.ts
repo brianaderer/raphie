@@ -11,6 +11,11 @@ export async function createTestDatabase(): Promise<string> {
   return url.toString();
 }
 
+/** For a test in which no connection should be lost: losing one fails the run. */
+export function failOnConnectionLost(error: Error): never {
+  throw error;
+}
+
 /**
  * The rows a query returns, read straight from Postgres and not through the code under test,
  * so a test sees what was really written.

@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
-import { createTestDatabase, runQuery, tableNamesIn } from "../support/database.ts";
+import {
+  createTestDatabase,
+  failOnConnectionLost,
+  runQuery,
+  tableNamesIn,
+} from "../support/database.ts";
 import { LocalServer, replyWith, replyWithEvents } from "../support/local-server.ts";
 import { eventsOfAnAnswer } from "../support/openai-stream.ts";
 import { type CliResult, runCli } from "../support/run-cli.ts";
@@ -26,7 +31,7 @@ let model: LocalServer;
 
 beforeEach(async () => {
   databaseUrl = await createTestDatabase();
-  const database = await Database.connect(databaseUrl);
+  const database = await Database.connect(databaseUrl, failOnConnectionLost);
   await applyMigrations(database);
   await database.close();
   logFolder = createScratchFolder("show-email");

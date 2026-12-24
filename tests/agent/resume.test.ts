@@ -12,7 +12,7 @@ import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
 import { RunNotFoundError, RunRecorder } from "../../src/database/recorder.ts";
 import { FirstCandidateChooser } from "../../src/model/chooser.ts";
-import { createTestDatabase, runQuery } from "../support/database.ts";
+import { createTestDatabase, failOnConnectionLost, runQuery } from "../support/database.ts";
 import {
   EMBEDDINGS_ANSWERING,
   type EmailGraphRig,
@@ -47,7 +47,7 @@ const folders: string[] = [];
 
 beforeAll(async () => {
   databaseUrl = await createTestDatabase();
-  database = await Database.connect(databaseUrl);
+  database = await Database.connect(databaseUrl, failOnConnectionLost);
   await applyMigrations(database);
   checkpointer = await checkpointerFor(database);
 });

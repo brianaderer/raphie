@@ -29,7 +29,7 @@ before its first checkpoint has no metadata at all.
 
 ## Open in this plan
 
-- OPEN-43: how far, and when, to move onto LangGraph's own facilities. Left open by the owner and
+- OPEN-49: how far, and when, to move onto LangGraph's own facilities. Left open by the owner and
   not being worked on.
 
 ## Decided
@@ -37,7 +37,7 @@ before its first checkpoint has no metadata at all.
 - 2026-12-23: The run's row keeps the `graph` column for now; nothing is changed.
 - 2026-12-23: The system leans on LangGraph only lightly today; as it grows, the intent is to
   move fully onto LangGraph's own facilities.
-- 2026-12-23: That move is not being acted on now and is left open (OPEN-43).
+- 2026-12-23: That move is not being acted on now and is left open (OPEN-49).
 
 ## Change log
 

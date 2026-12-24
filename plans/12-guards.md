@@ -308,7 +308,7 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 - 2026-12-23: A closing quotation mark or bracket straight after sentence punctuation belongs
   to the sentence it closes, and the sentence ends after it.
-- 2026-12-23: OPEN-37: the embedding model for the alignment score is `text-embedding-3-small`.
+- 2026-12-23: OPEN-45: the embedding model for the alignment score is `text-embedding-3-small`.
 - 2026-12-23: The tool needs an embedding model, and the same one serves the alignment score
   and the smoke suite (`plans/15-smoke-and-evals.md`).
 - 2026-12-23: The alignment score is a stub, and `README.md` says so.
@@ -403,10 +403,12 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   how "fantastic" is matched, the input as an async iterable, the failure of a draft with no
   text, how the opening and closing are joined to the draft, and that nothing records or shows
   the events until stage 3; and a consequence of the sentence rule for closing quotation marks.
-- 2026-12-23: OPEN-37 resolved.
+- 2026-12-23: OPEN-45 resolved.
 - 2026-12-23: The alignment score added to the goal, the flow, the data model, the edge
   contracts, the tests and the rollout, as a stub that rejects nothing; the statement that no
-  guard asks a model is superseded for it alone. Not built. OPEN-37 logged.
+  guard asks a model is superseded for it alone. Not built. OPEN-45 logged.
+- 2026-12-23: The design in the entries below reached this line of history in `7df169a`, which
+  changed no code. Nothing of this plate is built.
 - 2026-12-23: Brought onto the build line. This plate's questions are renumbered so they do
   not collide with other branches: OPEN-21 became OPEN-30 and OPEN-22 became OPEN-31.
 - 2026-12-23: Noted that the greeting and the sign-off come from the program, and proposed

@@ -87,6 +87,7 @@ in its response, which the attempt's line holds.
   creates the requester for the model request handler, for `test-model` and the helper mock; `src/cli/attempts.ts` prints the attempts of a failure.
 - [Model requests](model.md): the handler calls `run`, and the OpenAI provider supplies the
   operation.
+- [The helper client](helper.md): runs `httpExchange` with `run`.
 
 ## Configuration and data
 

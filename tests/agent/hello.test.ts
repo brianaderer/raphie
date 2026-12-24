@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { runHello } from "../../src/agent/hello.ts";
+import { type Checkpointer, checkpointerFor } from "../../src/agent/checkpointer.ts";
+import { HELLO_STEP, runHello } from "../../src/agent/hello.ts";
 import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
 import { RunRecorder } from "../../src/database/recorder.ts";
@@ -20,6 +21,7 @@ const REQUEST = { instructions: "Answer plainly and briefly.", input: "Say hello
 
 let databaseUrl: string;
 let database: Database;
+let checkpointer: Checkpointer;
 let logFolder: string;
 let server: LocalServer | undefined;
 
@@ -27,6 +29,7 @@ beforeAll(async () => {
   databaseUrl = await createTestDatabase();
   database = await Database.connect(databaseUrl, failOnConnectionLost);
   await applyMigrations(database);
+  checkpointer = await checkpointerFor(database);
 });
 
 afterAll(async () => {
@@ -51,6 +54,7 @@ async function helloAgainst(...replies: Parameters<typeof LocalServer.answering>
   const parts = {
     handler: records.handler,
     recorder: new RunRecorder(database, []),
+    checkpointer,
     onEvent: (event: RequestEvent) => events.push(event),
   };
   return { runKey, records, events, run: () => runHello({ runKey, request: REQUEST }, parts) };
@@ -104,6 +108,12 @@ describe("the hello graph", () => {
       EventName.AttemptAnswered,
       EventName.RequestSucceeded,
     ]);
+  });
+
+  test("asks as a request of the step's kind, which reaches the service as the cache key", async () => {
+    const { run } = await helloAgainst(HELLO);
+    await run();
+    expect(bodySent()).toMatchObject({ prompt_cache_key: HELLO_STEP });
   });
 
   test("sends the prompt as the input, with the instructions ahead of it", async () => {

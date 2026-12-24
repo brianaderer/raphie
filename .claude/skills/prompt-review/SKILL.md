@@ -59,6 +59,23 @@ Read the whole prompt from top to bottom as if it were all you knew. Then answer
 Do not change the prompt during the review. A prompt change is the owner's decision, recorded in
 the plan before the code changes.
 
+## 4. After the owner rules: change, smoke, keep the result
+
+The review ends with the owner's ruling, not with the report. Once the owner has decided what
+changes (ruled 2026-12-23):
+
+1. Record the ruling in the plan, then change the prompt, in one commit.
+2. Run one live call on the changed prompt and read the whole reply before anything else.
+3. Measure that commit and keep the run in `performance/`, with the `smoke-it` skill, on the
+   cases the review was about.
+4. The run is made from that commit with nothing uncommitted, so the commit named is the code
+   measured.
+5. If the change alters a request that the end-to-end recordings pin, record those cases again
+   in the same piece of work (`plans/16-end-to-end-tests.md`).
+6. Give the owner the figures before and after, side by side, including any that got worse.
+
+A review whose change was never measured, or whose measurement was not kept, is not finished.
+
 ## Rules that still apply
 
 - No sample answers in any text a model reads. A fix states the concept (AGENTS.md rule 9).

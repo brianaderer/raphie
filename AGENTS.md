@@ -356,6 +356,7 @@ No change is finished until its documentation is. It is written with the code, n
 | `document-commit` | Documenting a commit or range and everything it reaches |
 | `test-boot` | Playing the newcomer: fresh clone, README steps followed exactly |
 | `prompt-review` | Reading a model's whole prompt as the model does (rule 9) |
+| `smoke-it` | Measuring one commit with the smoke suite on a live model and keeping the run in `performance/` |
 | `boot-up` | Starting a session: what the other sessions have been doing |
 
 | Subagent | What it does |

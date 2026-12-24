@@ -15,6 +15,7 @@ services that make calls, so that they can share it.
 | `AlertChannel` | `src/alerts/alerter.ts` | One way of reaching a person: `deliver(alert)`. |
 | `TerminalChannel` | `src/alerts/terminal-channel.ts` | The one channel there is. Prints the alert on standard error. |
 | `Alert`, `AlertKind`, `ReportedCall` | `src/alerts/alerter.ts` | What is delivered, its kind (`slow` or `failed`), and what a service reports. |
+| `alertDetailOf(attempt)` | `src/alerts/alerter.ts` | The detail line for one attempt: its number, its outcome, its status and the error's text. Shared by the services that report attempts. |
 
 ## How it works
 
@@ -37,15 +38,17 @@ when there is one, such as the reason OpenAI gave for ending an answer early.
 
 ## Uses
 
-- [The request log](logger.md) and the event names in [events.md](events.md).
+- [The request log](logger.md), and the event names and the attempt summary in [events.md](events.md).
 
 ## Used by
 
 - [Model requests](model.md): the handler reports each attempt.
-- [The command line](cli.md): `src/cli/model-handler.ts` creates the alerter with the terminal channel,
-  for `test-model` and for the helper mock.
+- [The helper client](helper.md): reports each attempt on the helper, as `helper`, against `HELPER_SLOW_ALERT_MS`.
+- [The command line](cli.md): `src/cli/model-handler.ts` is handed the alerter; `test-model` and
+  `write-email` create it with the terminal channel, and so does the helper mock's composition
+  (`src/cli/helper-stand-in.ts`).
 
-Requests to the helper are not reported to it.
+`test-endpoint` does not report its requests to it.
 
 ## Configuration and data
 

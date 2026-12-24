@@ -57,6 +57,11 @@ export class UnknownRunError extends Error {
 
 const FOREIGN_KEY_VIOLATION = "23503";
 
+/**
+ * Nothing is stored with a secret in it, by the same two guards as the log: a field named as a
+ * secret is held as its length, and each of the program's own secret values is removed wherever
+ * it appears, so a key that a service repeats in an error text never reaches a row.
+ */
 export class RunRecorder {
   /**
    * @param secretValues The program's own secrets. None of them is stored, wherever it
@@ -71,7 +76,12 @@ export class RunRecorder {
   async startRun(runKey: string, input: unknown): Promise<void> {
     await this.database.orm
       .insert(pipelineRuns)
-      .values({ runKey, status: "started", input: this.withoutSecrets(input) })
+      .values({
+        runKey,
+        status: "started",
+        input: this.withoutSecrets(input),
+        startedAt: new Date(),
+      })
       .onConflictDoUpdate({
         target: pipelineRuns.runKey,
         set: { status: "started", finishedAt: null, failure: null },

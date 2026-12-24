@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { analyseCompany } from "../../src/agent/company-analysis.ts";
+import { analyseCompany, COMPANY_ANALYSIS_STEP } from "../../src/agent/company-analysis.ts";
 import { CompanyAnswerMisfitError } from "../../src/agent/company-hints.ts";
 import { RequestBudgetSpentError } from "../../src/requester/requester.ts";
 import { LocalServer, replyWith, replyWithEvents } from "../support/local-server.ts";
@@ -55,7 +55,7 @@ async function failureOf(running: Promise<unknown>): Promise<Error> {
   );
 }
 
-function bodySent(index = 0): { instructions?: string; input?: string } {
+function bodySent(index = 0): { instructions?: string; input?: string; prompt_cache_key?: string } {
   return JSON.parse(server?.received[index]?.body ?? "{}");
 }
 
@@ -63,6 +63,12 @@ describe("the company analysis", () => {
   test("a model that answers the six facts gives those facts back, each as answered", async () => {
     const { analyse } = await analysisAgainst(answering(JSON.stringify(FACTS)));
     expect(await analyse(NAMED)).toEqual(FACTS);
+  });
+
+  test("asks the model under its step's name, which is the request's cache key", async () => {
+    const { analyse } = await analysisAgainst(answering(JSON.stringify(FACTS)));
+    await analyse(NAMED);
+    expect(bodySent().prompt_cache_key).toBe(COMPANY_ANALYSIS_STEP);
   });
 
   test("asks the model exactly once", async () => {

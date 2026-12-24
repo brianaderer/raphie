@@ -4,10 +4,11 @@ A command-line tool that writes one cold outreach email at a time, from Raphie t
 might benefit from customer service automation. It is a solution to Raphie's code challenge; the
 brief is kept word for word in `docs/challenge-brief.md`.
 
-**Where it stands:** the parts that make requests, record them and report on them are built and can
-be run by hand: a command that calls an endpoint, a command that sends a prompt to the model, and a
-command that shows the log. The command that asks the four questions and writes the email is not
-built yet. The steps below run what exists.
+**Where it stands:** the command that asks the brief's four questions and writes the email is
+built: `npm run cli` with nothing after it starts it. So are the commands it is built on, which can
+be run by hand: one that calls an endpoint, one that sends a prompt to the model, and one that shows
+the log. A written email is stored with its run and checkpoints, but not yet as a row of the
+database's `emails` table.
 
 ## Getting started
 
@@ -17,8 +18,8 @@ built yet. The steps below run what exists.
 - **Node.js 24, or 26 or later**, which brings `npm`. Check with `node --version`; it should print a
   version that starts with `v24`, or with `v26` or higher. Get it from https://nodejs.org, or run `nvm install` in the clone if you use `nvm`. The
   test tool does not support Node 23 or 25.
-- An OpenAI API key, for `test-model` and for the `modelled` stand-in of the helper. Everything else
-  runs without one.
+- An OpenAI API key, to write an email, for `test-model` and for the `modelled` stand-in of the
+  helper. Everything else runs without one.
 
 You do not need to install or start a database: `npm ci` brings a Postgres with it, and the tool
 starts it when a command needs it.
@@ -52,7 +53,60 @@ This prints nothing. To use the model, open `.env` and put your key after `OPENA
 from https://platform.openai.com/api-keys. Everything else in the file is optional. Git ignores
 `.env`. All the settings are explained under [Settings](#settings).
 
-### 3. Run it
+### 3. Write an email
+
+This needs the key from step 2, uses the network, and is charged to your OpenAI account. It asks a
+stand-in on your own machine in place of the go-to-market helper, which was answering only errors
+on 2026-12-23 (`docs/helper-endpoint-outage.md`):
+
+```bash
+npm run cli -- --helper-stub high-confidence
+```
+
+It asks four questions, one at a time. Type an answer to each and press Return; an empty answer is
+asked again, and the tone must be `direct` or `warm`:
+
+```
+Recipient's name: Jordan Quill
+Company name: Riverline Sportsbook
+A short description of the company: A sportsbook with many settlement questions on weekend fixtures
+Tone (direct or warm): direct
+```
+
+You should then see the run's progress, with your own key, figures and path (the first time, the
+tool also sets up its own Postgres in `data/postgres`, which takes a few seconds more):
+
+```
+Run: 2365169b-576b-4b24-94b5-c7e08cf64110
+Asking the helper about Riverline Sportsbook. Waiting up to 60 seconds in all, at most 20 for each attempt.
+Hints: confidence 0.85, so every hint is given as fact.
+Draft 1: writing
+Draft 1: checking
+Draft 1: passed
+```
+
+then the email, starting `Hi Jordan,` and ending `Best,` and `Raphie`, and after it:
+
+```
+Alignment, reported only and rejecting nothing: tone alignment <number>, input-output correlation <number> (text-embedding-3-small).
+Run: 2365169b-576b-4b24-94b5-c7e08cf64110
+Log: /path/to/raphie/logs/2026-12-23.log
+```
+
+A draft that breaks one of the brief's rules shows `Draft 1: rejected` and each rule it broke, and
+the model is asked again, three drafts at most. Only the email goes to standard output, so
+`npm run cli -- --helper-stub high-confidence > email.txt` saves the email alone, with the
+questions and the progress still on the screen. The four answers can be given as options instead:
+
+```bash
+npm run cli -- --helper-stub high-confidence write-email --recipient 'Jordan Quill' --company 'Riverline Sportsbook' --description 'A sportsbook with many settlement questions on weekend fixtures' --tone direct
+```
+
+A run that stopped part-way prints `To resume it:` and the command that continues it from its last
+checkpoint without paying again for a draft already written. Without a key it prints
+`OPENAI_API_KEY is not set. Put it in .env (see .env.example).` and asks nothing.
+
+### 4. Call the helper's stand-in
 
 This calls a stand-in for the go-to-market helper, on your own machine, so it needs no network and no
 key:
@@ -94,7 +148,7 @@ It prints each event of the request, starting with a line like
 `2026-12-23 20:36:38.661Z  INFO   request started  [815d72bd]` and ending with `request succeeded`.
 Times are UTC, and so is the date in the file's name.
 
-### 4. Ask the model something
+### 5. Ask the model something
 
 This needs the key from step 2, uses the network, and is charged to your OpenAI account:
 
@@ -112,7 +166,7 @@ before any database is started.
 If it prints `OPENAI_API_KEY is not in a form that can be used`, the key was not copied cleanly: see
 [Settings](#settings).
 
-### 5. Run the compiled copy
+### 6. Run the compiled copy
 
 The steps above run the TypeScript source. To compile it to JavaScript and run that instead, as a live
 install would:
@@ -122,18 +176,22 @@ npm run build
 npm start -- --helper-stub high-confidence test-endpoint --body '{"name":"Big Bet Sports"}'
 ```
 
-The build prints only the command it runs. The second command asks for the URL and answers as in
-step 3. `npm start` takes the same commands as `npm run cli`, and compiles again by itself when the
+The build prints only the command it runs. It compiles the code into `dist/` and copies the files
+under `src/` that are not TypeScript, the prompt texts, to the same places there. The second command asks for the URL and answers as in
+step 4. `npm start` takes the same commands as `npm run cli`, and compiles again by itself when the
 source is newer.
 
 ## Commands
 
-Run `npm run cli` with nothing after it to see this list.
+Run `npm run cli -- help` to see this list. `npm run cli` with nothing after it runs `write-email`.
 
 | Command | What it does |
 |---|---|
+| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions, leaving out any an option answered, writes the email through the agent, and prints it alone on standard output; the questions, the progress, the alignment score, the run's key and the log's path go to standard error. Ends with 1 when no email could be written, and 2 when an option is wrong or input ends before the four are answered. |
+| `write-email --resume <run key>` | Continues a run that stopped part-way from its last checkpoint, or prints a finished run's saved email and score (or its failure) without calling anything. A key with nothing saved under it starts a new run under that key. |
+| `help` | Prints this list. |
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
-| `test-model [prompt] [--instructions '<text>']` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run in the database. |
+| `test-model [prompt] [--instructions '<text>'] [--resume <run key>]` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database. With `--resume` and a run's key, a finished run prints its saved answer without asking the model again. |
 | `show-log [file]` | Prints a log file in readable form: today's, unless you name one. |
 
 A command ends with exit code 0 when it worked, 1 when what it tried failed or the database it needs
@@ -180,6 +238,76 @@ Without the flag, `test-endpoint` offers the real helper. On 2026-12-23 that ans
 valid request (`docs/helper-endpoint-outage.md`). While it does, the command tries up to three times,
 prints `No usable answer after 3 attempt(s)` with each attempt, and ends with exit code 1.
 
+## The smoke suite
+
+The smoke suite runs the real email graph on a set of cases, a chosen number of times each, against
+the live model and the real helper, and grades what comes out (`plans/15-smoke-and-evals.md`). It
+is how a change to a prompt or a model is seen to change the emails, which `npm test` cannot show.
+**It makes paid calls**, so `npm test` and `npm run check` never start it; a person does.
+
+Before the first run, set in `.env` the key, a spending limit, and the price of each model it uses,
+in dollars per million tokens, from OpenAI's pricing page (https://platform.openai.com/docs/pricing):
+
+```bash
+OPENAI_API_KEY=...
+SMOKE_LIMIT_USD=2
+SMOKE_PRICES=gpt-5.5=<input>/<output>,text-embedding-3-small=0.02
+```
+
+It refuses to start, with exit code 2 and a line for each thing missing, when the key, the limit or
+a price is not set; it then makes no call.
+
+| What you want | Command |
+|---|---|
+| Every case (five, in `evals/cases/`), five passes each | `npm run smoke` |
+| Five passes on each of the brief's two examples, and nothing else | `npm run smoke -- --cases brief-operator,brief-payments --passes 5` |
+| Two suite runs side by side | `npm run smoke:compare -- evals/results/<first> evals/results/<second>` |
+
+`--limit-usd <dollars>` on the command line stands in for `SMOKE_LIMIT_USD`. While it runs, the
+suite prints one line per pass, such as `brief-operator, pass 1: passed (1 drafts, 3 paragraphs,
+14.2 s)`, then the two files it wrote:
+
+```
+Report: evals/results/2026-12-23T23-17-07.192Z/report.md
+Results for comparing: evals/results/2026-12-23T23-17-07.192Z/results.json
+```
+
+`report.md` is for reading: every email whole, by case and pass, with the brief's sample beside
+the two examples' emails (and the two other-tone cases'); for each email what the helper gave and
+which confidence treatment it earned, each draft's guard verdicts and issues, the paragraph count,
+every check, every score (the whole body, and each paragraph against the sample's paragraph in
+the same place), its run key and its time; then each case's figures (the shares, and each score's
+median, lowest, highest and spread); then the calls and tokens in all. `results.json` holds the
+same for a program. `evals/results/` is ignored by git.
+
+`npm run smoke:compare` reads two such folders and prints, per case, the shares and each score's
+median and spread in the first run beside the second, so two versions of a prompt can be graded
+against each other. It calls nothing.
+
+Runs worth keeping are committed under [`performance/`](performance/README.md), each pinned to
+the commit it measured and the day it ran, with one row per case in
+[`performance/index.md`](performance/index.md).
+
+**What a suite run calls, at most.** Each pass asks the helper once (with its retries) and the
+model for up to three drafts (`GUARDS_MAX_DRAFTS`), each draft one request of up to
+`OPENAI_MAX_ATTEMPTS` attempts; then it makes one embedding request, or none when every text in it
+was embedded already. One more embedding request, at the start, embeds the two tone texts and the
+two samples. So the full suite (25 passes) makes at most 75 writing requests and 26 embedding
+requests, and the two examples at five passes (10 passes) at most 30 and 11. The spending limit
+stops it sooner: before each pass it adds that pass's worst case (three drafts at the largest
+writing call so far, and the largest embedding request so far) to what has been spent, and starts
+no pass that would cross the limit; the passes already run are kept and reported, and it ends
+with exit code 1. The first pass always starts, since nothing has been seen to price it by.
+
+A pass that fails (the model down, every draft rejected) is a result in the report, with its
+reason, and the suite goes on. A body that does not have three paragraphs fails its pass. The
+helper is the real one unless `HELPER_URL` points elsewhere; on 2026-12-23 the real one answered
+only errors (`docs/helper-endpoint-outage.md`), and while it does each pass waits out the helper's
+retries (up to `HELPER_TOTAL_BUDGET_MS`) and is written without hints, which the report shows.
+
+The suite uses the tool's database like any run, so it starts the tool's own Postgres unless
+`DATABASE_URL` is set. How it is built: `docs/architecture/evals.md`.
+
 ## The database
 
 The tool keeps a Postgres database: what it reads back about a run of the model pipeline, and
@@ -204,8 +332,8 @@ is opened.
 ## Settings
 
 Set these in `.env`, or in front of a command for one run (`LOG_LEVEL=trace npm run cli -- ...`),
-which wins over the file. All but the key are optional. Limits are whole numbers above zero; a limit
-that you uncomment must be given a value.
+which wins over the file. All but the key are optional. Limits are whole numbers above zero, and
+the two confidence lines numbers from 0 to 1; a setting that you uncomment must be given a value.
 
 | Setting | Unset | What it does |
 |---|---|---|
@@ -215,13 +343,23 @@ that you uncomment must be given a value.
 | `HELPER_MAX_ATTEMPTS` | `3` | How many attempts one request may make |
 | `HELPER_TOTAL_BUDGET_MS` | `60000` | How long one request may take in all |
 | `HELPER_FIRST_BACKOFF_MS` | `500` | The first wait between attempts, which then doubles |
+| `HELPER_CONFIDENCE_HIGH` | `0.7` | A helper's answer at or above this confidence is given to the model as facts (see "How the tool handles confidence") |
+| `HELPER_CONFIDENCE_LOW` | `0.4` | At or above this, and below the line above, only the broad kind of company is given; below it, no hint is given. It may not be above `HELPER_CONFIDENCE_HIGH`. |
+| `HELPER_SLOW_ALERT_MS` | `5000` | An attempt on the helper that takes longer than this prints an alert |
+| `GUARDS_MAX_DRAFTS` | `3` | The most drafts of one email the model is asked for: the first, and a rewrite after each rejection. When the last is rejected, no email is output |
 | `LOG_DIRECTORY` | `logs` | The folder for the logs |
 | `LOG_LEVEL` | `debug` | The least level written: `trace`, `debug`, `info`, `warn`, `error` or `fatal` |
 | `OPENAI_ATTEMPT_TIMEOUT_MS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_TOTAL_BUDGET_MS`, `OPENAI_FIRST_BACKOFF_MS` | the matching `HELPER_` limit | The same four limits, for requests to OpenAI |
 | `OPENAI_SLOW_ALERT_MS` | `5000` | An attempt on the model that takes longer than this prints an alert |
 | `OPENAI_BASE_URL` | OpenAI's own address | Where OpenAI's API is, for a proxy |
+| `OPENAI_PROMPT_CACHING` | `on` | `on` or `off`. On, each request to OpenAI carries a cache key named for its kind, and the input tokens served from OpenAI's prompt cache are counted in the model call tally (`logs/model-calls-<day>.log`). Off, neither. OpenAI caches a prompt's opening on its own either way. |
+| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | The OpenAI model that turns text into vectors, for the scores. The smoke suite reads it. The email command does not read it yet and uses this default |
+| `SMOKE_LIMIT_USD` | the smoke suite will not start | The most, in dollars, one smoke suite run may spend; `--limit-usd` on its command line wins |
+| `SMOKE_PRICES` | the smoke suite will not start | Each model's price in dollars per million tokens, as `model=input/output` separated by commas; an embedding model has only an input price |
+| `SMOKE_PASSES_PER_CASE` | `5` | How many passes the smoke suite runs on each case; `--passes` wins |
+| `SMOKE_RESULTS_DIRECTORY` | `evals/results` | Where the smoke suite makes one results folder per suite run |
 | `HELPER_MOCK_SHORTEST_HOLD_MS`, `HELPER_MOCK_LONGEST_HOLD_MS` | `5700`, `14900` | Under `--helper-stub modelled`, the shortest and longest time a held answer is held, from the request's arrival |
-| `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. |
+| `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. It may carry a name and password; the address and its password are kept out of the log and out of every stored record of a run. |
 | `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
 | `DATABASE_PORT` | `54329` | The port the tool's own Postgres listens on |
 
@@ -247,9 +385,9 @@ back, with the key replaced by its length in the same way.
 npm run check
 ```
 
-This runs everything a change must pass: the linter, the type check, the tests with coverage, and the
-build. It takes up to a minute and needs no network and no key. You should see
-`Test Files  28 passed (28)`, a coverage summary, and no error after the build. The linter also prints
+This runs everything a change must pass: the linter, the type check, the tests with coverage, the
+end-to-end tests from their recordings (below), and the build. It needs no network and no key. You should see a line such as
+`Test Files  69 passed (69)` with none failed, a coverage summary, then `Test Files  2 passed (2)` for the end-to-end tests, and no error after the build. The linter also prints
 `Found 1 info`, which is not a failure. The tests run the same whatever is in your `.env`.
 
 The tests run against a real Postgres. Before they start, one is brought up in a temporary folder
@@ -264,6 +402,39 @@ it, so the files can run side by side. It never touches the tool's own data in `
 | `npm run typecheck` | The type check once |
 | `npm run lint` | The linter once |
 | `npm run format` | Rewrites files to the project's style and fixes what the linter can |
+
+### End-to-end tests
+
+These run the program as a person runs it, as its own process, through the real graph, the real
+database and the real checkpointer. Only the model is either the real one or a recording of it.
+This is a first version: the framework and the basic cases, and it is expected to be improved on.
+The cases are the email command on the brief's two examples (the first direct with the helper's
+stand-in at high confidence, the second warm at low confidence), the first example again with the
+helper always unavailable, which is what every real user meets today, and the `test-model`
+command saying hello. A fuller version adds a case that resumes a run once the `resume` command
+exists, a check against the real helper, a case whose recording holds a rejected draft and its
+rewrite, and more cases than the basics. The plan is `plans/16-end-to-end-tests.md`.
+
+| Command | What it needs | What it does |
+|---|---|---|
+| `npm run test:e2e` | Nothing: no key, no network | Plays each case's recording, from `tests/e2e/recordings/`, to the program, and checks that it prints exactly what it printed when the case was recorded. This is the one CI runs. |
+| `npm run test:e2e:hot` | `OPENAI_API_KEY` in the environment, and the network | Runs each case against the real model and checks only what must hold whatever the model writes. It costs a model call per case. |
+| `npm run test:e2e:record` | The same as hot | A hot run that also writes each case's recording again, only when its checks hold. Add `-- -t "<case>"` for one case. Read the new file before you commit it. |
+
+The key is read from the environment, not from `.env`, so load it first in the same shell, for
+example `set -a && . ./.env && set +a && npm run test:e2e:hot`. Hot and record refuse to run when
+`CI` is set or the key is missing.
+
+The cold run should end with `Tests  4 passed (4)`. When the program sends something the recording
+does not hold, for example because a prompt's text changed, the case fails with a message that
+names the request, where it first differs from the recording, and the command to record it again:
+
+```
+The nearest recording, exchange 1 of tests/e2e/recordings/test-model-says-hello.json, first differs at body.instructions:
+  recorded: "Answer plainly and briefly."
+  sent:     "Answer plainly and kindly."
+  npm run test:e2e:record -- -t "test-model says hello"
+```
 
 `npm run dev` is meant to run both watchers in one terminal. At present it runs the tests once and
 then stops, so use the two watch commands above in two terminals.
@@ -342,9 +513,12 @@ What the brief requires of the tool here:
 
 #### How the tool handles confidence
 
-This is the strategy the tool is being built to (`plans/10-agent.md`). The step that applies it
-is not built yet; when it is, this section says what the code does, and the push chain checks
-that it still does.
+This is the strategy the tool is built to (`plans/10-agent.md`). The code that applies it is
+built: `src/agent/confidence.ts` draws the lines, with this reasoning at its head, and
+`src/agent/prompt/company-info.ts` gives the model what each treatment allows. The email
+graph's hints step chooses the treatment once, when the helper answers, and keeps it with the
+answer, so a run resumed later builds the same prompt even if the lines have changed. The push
+chain checks that this section still says what the code does.
 
 **The program decides, not the model.** The helper's `confidence` is turned into one of three
 treatments in code, before the prompt is built. The model is never shown the number. It is told
@@ -380,6 +554,13 @@ the two anchors, and the real helper answered nothing but errors while this was 
 line is a setting with that default, so it can be moved once real answers have been seen. A
 confidence exactly on a line gets the treatment above it.
 
+**How a hint is written for the model.** In plain words, not the helper's codes: `b2b_platform`
+is "B2B platform", `high_volume` is "high volume", `true` is "yes", and a list is its items
+joined by commas. A hint the helper did not return, or returned as `unknown` or as an empty list,
+is left out with its label. If that leaves a treatment with no hint to give, as a middling
+answer whose `vertical` and `companyType` are both `unknown` would, the model is told nothing
+else is known, as at the bottom.
+
 **What is never done with a hint.** A hint is never mentioned as a hint, and where it disagrees
 with the description the person typed, the description wins.
 
@@ -402,6 +583,24 @@ Structure:
 
 The brief's two worked examples, an operator and a payments supplier, show the tailoring
 expected. They are in `docs/challenge-brief.md`.
+
+**The alignment score is a stub.** It is built as a function, `src/guards/alignment.ts`, and
+nothing calls it yet: the email command does not show it. Given a finished email, it makes one
+request to the embedding model, `text-embedding-3-small`, and returns two numbers with the
+model's name:
+
+- **tone alignment**: how much nearer the email's body is to the text of the tone asked for than
+  to the text of the other tone (the first similarity minus the second; positive means nearer
+  the tone asked for);
+- **input-output correlation**: how near the body is to the company's details as the model was
+  given them (higher means the email is about that company).
+
+They are reported only: no email is ever rejected on them, and the six rules above are the only
+things that reject a draft. When the embedding request fails, the email still goes out, with no
+numbers and the reason. What they cannot tell: an embedding mostly measures what a text is about,
+not how it sounds, so the tone number is a rough signal; and the correlation cannot catch an
+invented fact or tell a detail used well from one repeated. Neither is read against a fixed bar.
+The plan is in `plans/12-guards.md` and `plans/15-smoke-and-evals.md`.
 
 ### How it will be judged
 
@@ -493,6 +692,20 @@ Edge cases come next: huge descriptions, odd punctuation in names, other languag
 outside the market, and confidence values right at the lines. Last, I'd search the logs after a
 hostile run for anything that shouldn't be there, like a key. Every finding becomes a failing
 test first, same as any other change here.
+
+### The smoke suite
+
+Left out on purpose, and what each would add:
+
+- **Smoke suite cases that set the helper's answer.** The suite asks the real helper on every
+  pass, so a case cannot choose the helper's confidence or make it fail. With an option that
+  plays a case's helper answer through the local stand-in, the suite could show the low, middle
+  and high confidence treatments side by side, a helper that fails, and a draft that is rejected
+  and rewritten. Today the real helper answers 503 to every request, so the suite shows only
+  the path with no hints.
+- **A limit on the first pass of a smoke suite run.** The spending limit is judged from the
+  calls already made, so nothing limits the first pass; the overspend is at most one pass. A
+  starting estimate, given as a setting, would close that.
 
 ## How agents work here
 

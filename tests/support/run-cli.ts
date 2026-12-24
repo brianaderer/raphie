@@ -17,7 +17,7 @@ const NOWHERE_OFF_THIS_MACHINE = {
 // The program reads `.env` from the folder it runs in and settings from its environment. A
 // test's result must not depend on the developer's own, so the child runs in an empty folder
 // and inherits none of the program's settings.
-const PROGRAM_SETTING = /^(HELPER|OPENAI|LOG|DATABASE)_/;
+const PROGRAM_SETTING = /^(HELPER|OPENAI|LOG|DATABASE|SMOKE|GUARDS)_/;
 
 function environmentWithoutTheProgramsSettings(): NodeJS.ProcessEnv {
   const inherited = Object.entries(process.env).filter(([name]) => !PROGRAM_SETTING.test(name));
@@ -37,9 +37,18 @@ export interface CliRun {
 
 /** Runs the program from source as a real child process, the way `npm run cli` does. */
 export function runCli(commandLine: string[], run: CliRun = {}): Promise<CliResult> {
+  return runEntry(ENTRY_FILE, commandLine, run);
+}
+
+/** Runs one of the project's entry scripts from source as a real child process, as its npm script does. */
+export function runEntry(
+  entryFile: string,
+  commandLine: string[],
+  run: CliRun = {},
+): Promise<CliResult> {
   return new Promise((resolve, reject) => {
     const emptyFolder = createScratchFolder("cli");
-    const child = spawn(TSX, [ENTRY_FILE, ...commandLine], {
+    const child = spawn(TSX, [entryFile, ...commandLine], {
       cwd: emptyFolder,
       env: {
         ...environmentWithoutTheProgramsSettings(),

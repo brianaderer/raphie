@@ -4,22 +4,25 @@
 
 ## Purpose
 
-`src/model/` is the one way the tool asks a language model for something. It picks a provider and
-a model, has the requester make the request, and keeps figures on how each model does.
+`src/model/` is the one way the tool asks a language model for something: text from a model that
+writes, or vectors from a model that embeds. It picks a provider and a model, has the requester
+make the request, and keeps figures on how each model does.
 
 ## Public interface
 
 | Name | File | What it does |
 |---|---|---|
-| `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, listeners?)` answers with the text, the provider, the model, the request's id and the attempts. `listeners.onEvent` is told of each event; `listeners.onCallFinished` is handed the `FinishedModelCall` once the request has ended, answered or not, before `complete` answers or fails. `figures()` gives the tally's figures for every model that could be chosen. |
+| `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, listeners?)` answers with the text, the provider, the model, the request's id and the attempts. `listeners.onEvent` is told of each event; `listeners.onCallFinished` is handed the `FinishedModelCall` once the request has ended, answered or not, before `complete` answers or fails. `embed(texts, listeners?)` answers with `ModelEmbeddings`. `figures()` gives the tally's figures for every model that writes. |
+| `ModelEmbeddings`, `EmbeddingListeners`, `ModelEmbeddingsMissingError` | `src/model/embeddings.ts` | One vector per text, in the order of the texts, with the provider, the model, the request's id, the duration and the attempts; the one listener an embedding request takes (`onEvent`); and the failure for an answer that does not hold one vector per text, which carries the attempts. |
 | `FinishedModelCall` | `src/model/handler.ts` | The provider, the model, the request, exactly what was sent (`sent`, as the provider describes it) and every attempt. |
-| `ModelRequest`, `ModelProvider` | `src/model/provider.ts` | What is asked (`instructions` and `input`), and what a provider must supply: its name, models, limits, the operation for one call, and how to read the text out of an answer. |
-| `OpenAiProvider`, `OPENAI_LIMIT_SETTINGS` | `src/model/providers/openai.ts` | The one provider, and the variables that set its limits. |
+| `ModelRequest`, `ModelProvider` | `src/model/provider.ts` | What is asked (`kind`, `instructions` and `input`), and what a provider must supply: its name, models that write, limits, the operation for one call, and how to read the text out of an answer; and its embedding models, the operation for one embeddings request, and how to read the vectors out of its answer. |
+| `OpenAiProvider`, `OPENAI_LIMIT_SETTINGS` | `src/model/providers/openai.ts` | The one provider, made with its key, limits, address and caching switch; and the variables that set its limits. |
+| `OPENAI_EMBEDDING_MODEL_SETTING` | `src/model/providers/openai.ts` | The variable that sets the embedding model, and its default. |
 | `ModelChooser`, `FirstCandidateChooser` | `src/model/chooser.ts` | How a model is chosen. The installed chooser takes the first candidate. |
 | `ModelCallTally` | `src/model/tally.ts` | `record(call)` and `figuresFor(provider, model)`. |
 | `ModelAnswerEmptyError`, `NoModelAvailableError` | `handler.ts`, `chooser.ts` | The model answered with no text; there was no model to choose. |
 
-`complete` also raises the requester's three errors ([requester.md](requester.md)).
+`complete` and `embed` also raise the requester's three errors ([requester.md](requester.md)).
 
 ## How it works
 
@@ -54,17 +57,62 @@ been handed on, neither is retried ([requester.md](requester.md)). The service's
 reason is in the alert and, for an incomplete one, in the message of the error raised. A stream that
 stops without any of these endings counts as a failed connection.
 
+**Embeddings.** A provider lists the models that write (`models`) and the models that embed
+(`embeddingModels`) apart, and that is what says what each model is for. `embed` hands the chooser
+only the embedding candidates and `complete` only the writing ones, so neither request can reach the
+other kind of model. `embed` then runs exactly as `complete` does: the same limits from the chosen
+provider, the same requester, every attempt passed to the caller, the alerter and the tally. The
+answer is not streamed, so the caller sees status events and no tokens. When the answer does not hold
+one vector per text, `embed` raises `ModelEmbeddingsMissingError` with the attempts. The duration is
+from the first attempt sent to the last answered. An embedding request has no `onCallFinished`: it is
+in the request log whole but is not handed over to be stored in the database.
+
+**The OpenAI provider's embeddings** go to the embeddings endpoint through the `openai` package,
+with every text in one request. It asks for the vectors as numbers (`encoding_format: "float"`),
+because left unasked the package asks for base64 and decodes it itself, and then what is recorded as
+sent would not be what was sent. The answer's body is kept whole, so the request log holds every
+vector. Vectors are read in the order of each one's `index`, not the order they arrive in. The
+embedding model is `text-embedding-3-small` unless the provider is given another; whoever makes the
+provider reads `OPENAI_EMBEDDING_MODEL` with `readModelName` and passes it in. No command does yet.
+
 **An empty answer.** When a completed response holds no text, `complete` raises
 `ModelAnswerEmptyError`. The attempt itself counts as a success in the tally, and this error does
 not carry the attempts (OPEN-16 in `plans/90-open-questions.md`).
 
-**Caching.** `instructions` is for what is the same on every request of a kind and `input` for
-what varies, so that a provider can reuse its work on the opening of the prompt. The code sends
-them as they are given; it does not check this. No cache key is sent and cached tokens are not
-counted yet (`plans/07-agentic-request-handler.md`).
+**Caching.** A model request names its `kind`: the caller's name for a sort of request, the same
+on every request built from the same instructions. `instructions` is for what is the same on every
+request of a kind and `input` for what varies; the OpenAI provider sends `model`, `instructions`,
+`input` in that order, so every request of one kind opens with the same bytes. The code does not
+check that a caller keeps varying text out of `instructions`. The kind itself is never sent as a
+field of its own.
+
+Whether caching is on is a switch on each provider (`promptCaching`), which the handler reads from
+the provider it chose for the request; no caller sets it. For OpenAI it is `OPENAI_PROMPT_CACHING`,
+on unless set to `off`.
+
+- On: the request carries `prompt_cache_key`, set to the request's kind, and the handler reads the
+  input tokens served from the cache out of the attempt's response
+  (`usage.input_tokens_details.cached_tokens`) and keeps them in that attempt's tally entry as
+  `cachedInputTokens`. An attempt whose response reports no usage, such as a 503, has no figure.
+- Off: no key is sent and no figure is kept. The order of the request is the same.
+
+What OpenAI does on its own, confirmed on 2026-12-23: its prompt-caching guide says "Prompt caching
+is enabled by default for supported OpenAI models", and that a key "influence[s] routing; [it does]
+not pin requests to a machine or guarantee a cache hit". So off means this tool stops asking for
+the routing and stops measuring; OpenAI may still serve a long enough opening from its cache. The
+guide gives the minimum cacheable length as 1,024 tokens for GPT-5.6 and later and says it varies
+for earlier models; the tool's model is `gpt-5.5`. The field names are those of the installed
+`openai` package (7.82.1), `node_modules/openai/resources/responses/responses.d.ts`:
+`prompt_cache_key` on the request and `ResponseUsage.InputTokensDetails.cached_tokens` on the
+response, which arrives in the stream's `response.completed` event.
+
+How the handler gets the response for the tally: it wraps the provider's operation in one that
+keeps the outcome of the attempt that ended last. The requester tells of an ended attempt as soon
+as that attempt returns, so the kept outcome is that attempt's when the tally entry is written.
 
 **The tally** is kept in files because one run makes about one request, too few to judge by. It
-appends one JSON line per attempt and works out, over the last 7 days, the calls, failures, share
+appends one JSON line per attempt (with `cachedInputTokens` when caching is on and the answer gave
+the figure) and works out, over the last 7 days, the calls, failures, share
 that failed, median time and slowest time. Nothing chooses a model by these figures yet. A line that
 cannot be read, such as one cut short when the program was stopped, is passed over. A tally that cannot
 be written says so once on standard error and does not stop the request.
@@ -84,16 +132,23 @@ proves that rule bites.
 ## Used by
 
 - [The command line](cli.md): `src/cli/model-handler.ts` puts the handler together, for
-  `test-model` and for the helper mock, and hands it to [the agent](agent.md): to the hello graph,
-  whose chat model calls it and stores each finished call in [the database](database.md), and to
-  the company analysis, whose calls are in the request log and the tally, and not in the database.
+  `test-model`, `write-email` and the helper mock, and hands it to [the agent](agent.md): to the
+  hello graph and the email graph, whose chat model calls it and stores each finished call in
+  [the database](database.md), and to the company analysis, whose calls are in the request log
+  and the tally, and not in the database.
+- [The guards](guards.md): the alignment score (`src/guards/alignment.ts`) asks `embed(texts)`
+  for its vectors, through a small interface of its own; nothing calls it yet.
 
 ## Configuration and data
 
-- `OPENAI_API_KEY`, `OPENAI_BASE_URL` and the five `OPENAI_` limits ([config.md](config.md)). The
-  command line reads them and hands them in.
+- `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_PROMPT_CACHING` and the five `OPENAI_` limits
+  ([config.md](config.md)). The command line reads them and hands them in.
+- `OPENAI_EMBEDDING_MODEL`, default `text-embedding-3-small`, stated in
+  `src/model/providers/openai.ts`. No command reads it yet.
 - `model-calls-<YYYY-MM-DD>.log` (UTC) in the log's folder. It holds figures only; what was said is
   in the request log. Nothing deletes or rotates it.
 
 The tests are in `tests/model/`. They use a local server that replays the shape of a real OpenAI
-stream, and make no call to OpenAI.
+stream, its usage block included (`tests/support/openai-stream.ts`), and of an embeddings
+answer as the package's types declare it (`tests/support/openai-embeddings.ts`), and make no
+call to OpenAI.

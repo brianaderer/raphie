@@ -143,8 +143,8 @@ describe("--helper-stub modelled", () => {
   });
 
   test("the usage lists the scenario", async () => {
-    const result = await run([]);
-    expect(result.stderr).toContain("modelled");
+    const result = await run(["help"]);
+    expect(result.stdout).toContain("modelled");
   });
 });
 

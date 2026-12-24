@@ -1,0 +1,10 @@
+{
+  "why": "The brief's first example (C32), compared with its output email.",
+  "inputs": {
+    "recipientName": "Jane Doe",
+    "companyName": "Riverline Sportsbook",
+    "companyDescription": "A sportsbook operator with high withdrawal volume, KYC questions, promo eligibility disputes, and periodic support spikes on big game days",
+    "tone": "direct"
+  },
+  "sample": "brief-example-1.txt"
+}

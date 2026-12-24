@@ -129,6 +129,29 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The email graph is compiled with the saver and run under the run's key, as the
+  hello graph is (`plans/10-agent.md`, 2ae906b). The run waits for each step's checkpoint to be
+  saved before the next step starts; LangGraph's default saved it while the next step ran. A
+  stopped email run continues from its last checkpoint and repeats no finished step; a finished
+  one answers with its saved email, or raises its saved failure, and calls nothing. Still not
+  built: requests' keys derived from the run's key; a named failure when a checkpoint cannot be
+  saved (OPEN-26); `show-run`.
+- 2026-12-23: Built, in the commit that adds this entry, on the proposed saver,
+  `@langchain/langgraph-checkpoint-postgres` 1.2.0, pinned, on the database's pool
+  (`src/agent/checkpointer.ts`, `src/agent/checkpointed-run.ts`). The hello graph is compiled
+  with it, under the run's key as the thread; a stopped run continues from its last checkpoint
+  and a finished one returns its saved answer and calls nothing. `test-model --resume <key>`,
+  spelled as proposed. `helloHistory` is the proposed `historyOf`, for the one graph there is.
+  The guards' hook point *(proposed)*: a guard is a name and a judge whose verdict joins the
+  state, run as a step after the model's (`src/agent/hello.ts`); plate 12 is not built, and the
+  tests use a stand-in. Time on every record, built and departing from the proposal: the
+  stored calls carry `sent_at` and `answered_at`, as ruled in `plans/09-database.md`, in place
+  of one `recorded_at`; the checkpoints use LangGraph's own `ts`, the UTC time to the
+  millisecond at which each is made, in place of a copy in the metadata; and the run's
+  `started_at` and `finished_at` became millisecond times from the program's clock, so a run's
+  spans add up exactly (`src/agent/timeline.ts`, `tests/checkpointer/timeline.test.ts`). Not
+  built: requests' keys derived from the run's key (rollout step 3); the stop with an error
+  naming the step when a checkpoint cannot be saved, and its test (OPEN-26); `show-run`.
 - 2026-12-23: Two things this plate relies on are built (`dbb4ed7`): a run of `test-model` has a key,
   which is printed, and each stored call carries when it was sent and answered, as UTC to the
   millisecond, in the columns `sent_at` and `answered_at` where this plate proposed `recorded_at`. The

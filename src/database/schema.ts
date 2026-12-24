@@ -28,8 +28,9 @@ export const pipelineRuns = pgTable("pipeline_runs", {
   runKey: text("run_key").primaryKey(),
   status: runStatus("status").notNull(),
   input: jsonb("input").notNull(),
-  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
-  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  /** When the run started, and when it last ended: UTC, to the millisecond, from the program's clock. */
+  startedAt: momentInUtc("started_at").notNull(),
+  finishedAt: momentInUtc("finished_at"),
   failure: text("failure"),
 });
 
@@ -73,7 +74,6 @@ export const emails = pgTable("emails", {
   hintsUsed: boolean("hints_used").notNull(),
   /** The helper's confidence that decided whether the hints were used; null with no hints. */
   hintsConfidence: doublePrecision("hints_confidence"),
-  subject: text("subject").notNull(),
   body: text("body").notNull(),
   wordCount: integer("word_count").notNull(),
   provider: text("provider").notNull(),

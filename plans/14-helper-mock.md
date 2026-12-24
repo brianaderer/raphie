@@ -417,6 +417,13 @@ working mock is enough.
 
 ## Change log
 
+- 2026-12-23: `main` merged into the email line. The mock's handler is put together by the one
+  `modelHandlerFor` in `src/cli/model-handler.ts` that `test-model` and `write-email` use, so it
+  now carries the prompt caching switch; `src/cli/helper-stand-in.ts` makes its logger and
+  terminal alerter. The company analysis sends its step's name, `analyse`, as its request's kind,
+  which the provider sends as the cache key, as the hello graph sends `hello`
+  (`tests/agent/company-analysis.test.ts`).
+
 - 2026-12-23: The commits of the entries below: the mock, the company analysis and the scenario on the
   flag are `742cfa6`; the made-up hints and the random confidence are `42bdcf6`. The segment that will
   carry the hints is named `company_info`, as plate 10 now has it, where the Data model said

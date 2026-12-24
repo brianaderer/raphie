@@ -148,6 +148,9 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry: the password in `DATABASE_URL`, and the whole
+  address, are among the secret values removed from every line; the same removal now applies to
+  the database's stored rows (`plans/09-database.md`).
 - 2026-12-23: OPEN-19 resolved. Not built: `show-log` still prints every field, and the
   complete record in Postgres waits on plates 09 and 11.
 What changed in this plate or in the build of it, newest first.

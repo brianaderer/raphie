@@ -1,13 +1,25 @@
-import type { Alerter } from "../alerts/alerter.ts";
+import { type Alerter, alertDetailOf } from "../alerts/alerter.ts";
 import {
   AttemptOutcomeKind,
-  type AttemptSummary,
   EventName,
   type RequestEvent,
   type RequestEventListener,
 } from "../events/events.ts";
-import type { AttemptRecord, Operation, Requester } from "../requester/requester.ts";
+import type {
+  AttemptContext,
+  AttemptOutcome,
+  AttemptRecord,
+  Operation,
+  Requester,
+  RequestMarks,
+} from "../requester/requester.ts";
 import type { ModelCandidate, ModelChooser } from "./chooser.ts";
+import {
+  durationOfAttempts,
+  type EmbeddingListeners,
+  type ModelEmbeddings,
+  ModelEmbeddingsMissingError,
+} from "./embeddings.ts";
 import type { ModelProvider, ModelRequest } from "./provider.ts";
 import type { ModelCallTally, ModelFigures } from "./tally.ts";
 
@@ -73,7 +85,7 @@ export class ModelRequestHandler {
   async complete(request: ModelRequest, listeners: CompletionListeners = {}): Promise<ModelAnswer> {
     const chosen = this.parts.chooser.choose(this.candidates(), this.parts.tally);
     const { provider, model } = chosen;
-    const operation = provider.operationFor(model, request);
+    const operation = new OperationKeepingItsLastOutcome(provider.operationFor(model, request));
     const finished = async (attempts: AttemptRecord[]) => {
       const [first] = attempts;
       if (first === undefined) return;
@@ -101,7 +113,34 @@ export class ModelRequestHandler {
     }));
   }
 
-  private run(chosen: ModelCandidate, operation: Operation, listeners: CompletionListeners) {
+  /**
+   * One vector per text, from a model that embeds, under the same limits, retries, record, tally
+   * and alerts as a completion. Raises a failure that carries every attempt.
+   */
+  async embed(
+    texts: readonly string[],
+    listeners: EmbeddingListeners = {},
+  ): Promise<ModelEmbeddings> {
+    const chosen = this.parts.chooser.choose(this.embeddingCandidates(), this.parts.tally);
+    const { provider, model } = chosen;
+    const operation = new OperationKeepingItsLastOutcome(
+      provider.embeddingOperationFor(model, texts),
+    );
+    const { requestId, answer, attempts } = await this.run(chosen, operation, listeners);
+    const vectors = provider.vectorsOf(answer.body);
+    if (vectors.length !== texts.length) {
+      const counts = { vectorCount: vectors.length, textCount: texts.length };
+      throw new ModelEmbeddingsMissingError({ subject: nameOf(chosen), ...counts, attempts });
+    }
+    const durationMs = durationOfAttempts(attempts);
+    return { vectors, provider: provider.name, model, requestId, durationMs, attempts };
+  }
+
+  private run(
+    chosen: ModelCandidate,
+    operation: OperationKeepingItsLastOutcome,
+    listeners: EmbeddingListeners,
+  ) {
     return this.parts.requester.run(operation, {
       limits: chosen.provider.limits.requestPolicy,
       onEvent: (event) => {
@@ -110,7 +149,7 @@ export class ModelRequestHandler {
         try {
           listeners.onEvent?.(event);
         } finally {
-          this.keep(event, chosen);
+          this.keep(event, chosen, operation.lastOutcome);
         }
       },
     });
@@ -122,8 +161,14 @@ export class ModelRequestHandler {
     );
   }
 
+  private embeddingCandidates(): ModelCandidate[] {
+    return this.parts.providers.flatMap((provider) =>
+      provider.embeddingModels.map((model) => ({ provider, model })),
+    );
+  }
+
   /** Each finished attempt goes into the tally and is reported to the alerter. */
-  private keep(event: RequestEvent, candidate: ModelCandidate): void {
+  private keep(event: RequestEvent, candidate: ModelCandidate, outcome?: AttemptOutcome): void {
     if (event.name !== EventName.AttemptAnswered && event.name !== EventName.AttemptFailed) return;
     const { provider, model } = candidate;
     this.parts.alerter.reportCall(
@@ -132,7 +177,7 @@ export class ModelRequestHandler {
         subject: nameOf(candidate),
         durationMs: event.durationMs,
         failed: event.outcome !== AttemptOutcomeKind.Answered,
-        detail: detailOf(event),
+        detail: alertDetailOf(event),
       },
       provider.limits.slowAlertMs,
     );
@@ -141,8 +186,39 @@ export class ModelRequestHandler {
       model,
       durationMs: event.durationMs,
       outcome: event.outcome,
+      ...cachedTokensFigure(provider, outcome),
     });
   }
+}
+
+/**
+ * The provider's operation, keeping the outcome of the attempt that ended last. The requester
+ * tells of an ended attempt as soon as the attempt returns, so when the handler hears of it this
+ * is that attempt's outcome, whose body the tally reads the cached tokens from.
+ */
+class OperationKeepingItsLastOutcome implements Operation {
+  lastOutcome: AttemptOutcome | undefined;
+
+  constructor(private readonly operation: Operation) {}
+
+  describe(marks: RequestMarks): Record<string, unknown> {
+    return this.operation.describe(marks);
+  }
+
+  async attempt(context: AttemptContext): Promise<AttemptOutcome> {
+    this.lastOutcome = await this.operation.attempt(context);
+    return this.lastOutcome;
+  }
+}
+
+/** The tally's cached-token figure: only when the chosen provider's caching is on and the answer gave one. */
+function cachedTokensFigure(
+  provider: ModelProvider,
+  outcome: AttemptOutcome | undefined,
+): { cachedInputTokens?: number } {
+  if (!provider.promptCaching) return {};
+  const cachedInputTokens = provider.cachedInputTokensOf(outcome?.body);
+  return cachedInputTokens === undefined ? {} : { cachedInputTokens };
 }
 
 /** The attempts a failed request carries; none when it failed before its first attempt. */
@@ -153,10 +229,4 @@ function attemptsOf(failure: unknown): AttemptRecord[] {
 
 function nameOf(candidate: ModelCandidate): string {
   return `${candidate.provider.name} ${candidate.model}`;
-}
-
-function detailOf(attempt: AttemptSummary): string {
-  const status = attempt.status === undefined ? "" : ` (${attempt.status})`;
-  const reason = attempt.error === undefined ? "" : `: ${attempt.error}`;
-  return `attempt ${attempt.attempt}: ${attempt.outcome}${status}${reason}`;
 }

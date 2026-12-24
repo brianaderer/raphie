@@ -4,7 +4,8 @@
 
 ## Purpose
 
-`src/events/events.ts` names everything that can happen to a request, once. The requester that
+`src/events/events.ts` names everything that can happen to a request, and to the guards' check
+of a draft, once. The requester that
 reports an event, the log that records it, the model request handler that passes it on and the
 command line that shows it all use the same name and the same type.
 
@@ -17,6 +18,11 @@ command line that shows it all use the same name and the same type.
 | `AttemptSummary` | An attempt as an event describes it: number, duration, outcome, and the status or error text when there is one. |
 | `RequestEvent` | The typed events of one request. Each carries the request's id. |
 | `RequestEventListener` | A function that is told of each event. |
+| `GuardsIssue` | One way a draft broke one of the brief's rules: the condition, the rule, the part of the draft and what is wrong with it. |
+| `GuardsEvent` | The typed events of the guards on one draft. Each carries the draft's number. |
+| `GuardsEventListener` | A function that is told of each guards event. |
+| `HintsEvent` | The typed events of the email graph's hints step. |
+| `DraftEvent` | The email graph's write step's one event: draft requested, carrying the draft's number. |
 
 ## How it works
 
@@ -47,19 +53,38 @@ handed on.
 Three more names appear only in the log: alert raised, alert not delivered, and event listener
 failed.
 
-**Planned, not yet built: the guards' events** (`plans/12-guards.md`). The guards read a
-model request's events and emit four of their own, about one draft of the model's text:
+**The guards' events** (`plans/12-guards.md`). The guards read a model request's events and
+emit four of their own, about one draft of the model's text, as `GuardsEvent`:
 
 | Event | When | Carries |
 |---|---|---|
 | guards streaming | the first token of a draft arrives | the draft's number |
-| guards checking | the stream has completed and the conditions start | the draft's number |
-| guards reject | at least one condition failed | the draft's number and every issue |
+| guards checking | the request has succeeded and the conditions start | the draft's number |
+| guards reject | at least one condition found an issue | the draft's number and every issue |
 | guards pass | every condition passed | the draft's number |
 
-They come in that order, ending in reject or pass. While they are emitted the command line
-shows the status and not the draft's text; the text is shown on pass. None of these names is
-in `src/events/events.ts` yet.
+They come in that order, ending in reject or pass. A draft whose request fails or whose stream
+breaks off gets guards streaming at most, and no other. An issue (`GuardsIssue`) names the
+condition that found it, the rule in the brief's words, the sentence or sentences that broke it,
+and a plain sentence on what is wrong. The email graph's guards step hands them to its caller's
+listener ([agent.md](agent.md)). The request log does not record them, and no command shows
+them yet.
+
+**The hints events** (`plans/10-agent.md`). The email graph's hints step reports on the helper,
+as `HintsEvent`:
+
+| Event | When | Carries |
+|---|---|---|
+| hints requested | the hints step starts | the company's name |
+| hints received | the helper answered | the treatment its confidence earned, and the confidence when it gave one |
+| hints unavailable | the helper failed after the requester's retries, or answered with something that is not hints | why |
+
+The helper's own request events come between hints requested and the one that ends the step.
+They are told to the caller's listener and not recorded in the request log.
+
+**The draft event.** The email graph's write step tells its listener `draft requested`, with the
+draft's number as the guards number it, before it asks the model; the model's request events
+follow. `write-email` shows it as `Draft <n>: writing`. It is not recorded in the request log.
 
 `RequestEvent` is a union told apart by `name`, so code that handles each event by a `switch`
 fails the type check when an event is added and not handled.
@@ -77,6 +102,11 @@ Nothing.
   every event on. The OpenAI provider uses the outcomes.
 - [The agent](agent.md) hands its caller's listener to the handler.
 - [The command line](cli.md): `test-model` prints them.
+- [The guards](guards.md) read a request's events and emit their own, and their conditions
+  report issues in the shape defined here.
+- [The agent](agent.md): the email graph emits the hints events, keeps a draft's request
+  events for the guards, and passes every event to its caller.
+- [The helper client](helper.md) reads each attempt's event for the alerts.
 
 ## Configuration and data
 

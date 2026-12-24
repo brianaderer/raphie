@@ -49,6 +49,7 @@ export async function analyseCompany(
 function companyAnalysisGraph(parts: CompanyAnalysisParts) {
   const chatModel = new HandlerChatModel({
     handler: parts.handler,
+    requestKind: COMPANY_ANALYSIS_STEP,
     listeners: { onEvent: parts.onEvent },
   });
   const analyse = async ({ company }: typeof CompanyAnalysisState.State) => {

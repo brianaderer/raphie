@@ -4,9 +4,12 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
   InvalidSettingError,
   loadEnvironmentFile,
+  MalformedSecretError,
   MissingSettingError,
   readHelperMockHoldRange,
+  readOpenAiBaseUrl,
   readOpenAiKey,
+  readOpenAiPromptCaching,
   readSettings,
 } from "../../src/config/config.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
@@ -90,6 +93,63 @@ describe("the database's settings", () => {
   });
 });
 
+describe("a DATABASE_URL that carries a name and password", () => {
+  const WITH_A_PASSWORD = "postgres://someone:a-database-password@db.example.com:5432/raphie";
+
+  test("is accepted, since that is how a database is reached", () => {
+    expect(readSettings({ DATABASE_URL: WITH_A_PASSWORD }).database.url).toBe(WITH_A_PASSWORD);
+  });
+
+  test("puts its password among the values the log hides", () => {
+    const { secretValues } = readSettings({ DATABASE_URL: WITH_A_PASSWORD }).log;
+    expect(secretValues).toContain("a-database-password");
+  });
+
+  test("puts the whole address among the values the log hides", () => {
+    const { secretValues } = readSettings({ DATABASE_URL: WITH_A_PASSWORD }).log;
+    expect(secretValues).toContain(WITH_A_PASSWORD);
+  });
+
+  test("puts its password among them as written in the address and as it reads decoded", () => {
+    const url = "postgres://someone:pass%40word-for-the-db@db.example.com/raphie";
+    const { secretValues } = readSettings({ DATABASE_URL: url }).log;
+    expect(secretValues).toEqual(
+      expect.arrayContaining(["pass%40word-for-the-db", "pass@word-for-the-db"]),
+    );
+  });
+
+  test("when refused, is named and not repeated", () => {
+    let message = "";
+    try {
+      readSettings({ DATABASE_URL: "postgres://someone:a-database-password@db:no-port/raphie" });
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).toContain("DATABASE_URL");
+    expect(message).not.toContain("a-database-password");
+    expect(message).not.toContain("someone");
+  });
+
+  test("does not let HELPER_URL carry one", () => {
+    const read = () =>
+      readSettings({
+        DATABASE_URL: WITH_A_PASSWORD,
+        HELPER_URL: "https://someone:hunter2hunter2@example.com/x",
+      });
+    expect(read).toThrow(MalformedSecretError);
+    expect(read).toThrow(/HELPER_URL/);
+  });
+
+  test("does not let OPENAI_BASE_URL carry one", () => {
+    const read = () =>
+      readOpenAiBaseUrl({
+        DATABASE_URL: WITH_A_PASSWORD,
+        OPENAI_BASE_URL: "https://someone:hunter2hunter2@example.com/v1",
+      });
+    expect(read).toThrow(MalformedSecretError);
+  });
+});
+
 describe("the OpenAI key", () => {
   test("is not needed to read the other settings", () => {
     expect(() => readSettings(NOTHING_SET)).not.toThrow();
@@ -108,6 +168,23 @@ describe("the OpenAI key", () => {
       expect(read).toThrow(/\.env/);
     },
   );
+});
+
+describe("OpenAI's prompt caching switch", () => {
+  test.each([
+    [undefined, true],
+    ["", true],
+    ["on", true],
+    ["off", false],
+  ])("set to %j is %s", (value, isOn) => {
+    expect(readOpenAiPromptCaching({ OPENAI_PROMPT_CACHING: value })).toBe(isOn);
+  });
+
+  test("set to anything else raises an error naming the variable", () => {
+    const read = () => readOpenAiPromptCaching({ OPENAI_PROMPT_CACHING: "no" });
+    expect(read).toThrow(InvalidSettingError);
+    expect(read).toThrow(/OPENAI_PROMPT_CACHING/);
+  });
 });
 
 describe("the helper mock's hold", () => {
@@ -196,5 +273,72 @@ describe("a secret that is malformed", () => {
     }
     expect(message).toContain("HELPER_URL");
     expect(message).not.toContain("hunter2hunter2");
+  });
+});
+
+describe("the lines between the helper's three confidence treatments", () => {
+  test("are 0.7 and 0.4 when nothing is set", () => {
+    expect(readSettings(NOTHING_SET).helperConfidenceLines).toEqual({ high: 0.7, low: 0.4 });
+  });
+
+  test("are each set by its variable", () => {
+    const settings = readSettings({ HELPER_CONFIDENCE_HIGH: "0.9", HELPER_CONFIDENCE_LOW: "0.2" });
+    expect(settings.helperConfidenceLines).toEqual({ high: 0.9, low: 0.2 });
+  });
+
+  test.each(["0", "1", "0.5"])("a value of %j, from 0 to 1, is taken", (value) => {
+    const settings = readSettings({ HELPER_CONFIDENCE_HIGH: value, HELPER_CONFIDENCE_LOW: "0" });
+    expect(settings.helperConfidenceLines.high).toBe(Number(value));
+  });
+
+  const refusedValues = ["-0.1", "1.01", "seven", "", "0.5x"];
+  test.each(
+    ["HELPER_CONFIDENCE_HIGH", "HELPER_CONFIDENCE_LOW"].flatMap((variable) =>
+      refusedValues.map((value) => [variable, value]),
+    ),
+  )("%s set to %j is refused, naming the variable", (variable, value) => {
+    const read = () => readSettings({ [variable]: value });
+    expect(read).toThrow(InvalidSettingError);
+    expect(read).toThrow(new RegExp(`^${variable}`));
+  });
+
+  test("a lower line above the upper one is refused, naming both", () => {
+    const read = () =>
+      readSettings({ HELPER_CONFIDENCE_HIGH: "0.3", HELPER_CONFIDENCE_LOW: "0.5" });
+    expect(read).toThrow(InvalidSettingError);
+    expect(read).toThrow(/HELPER_CONFIDENCE_LOW.*HELPER_CONFIDENCE_HIGH/);
+  });
+});
+
+describe("the most drafts of one email", () => {
+  test("is 3 when nothing is set", () => {
+    expect(readSettings(NOTHING_SET).maxDrafts).toBe(3);
+  });
+
+  test("is set by GUARDS_MAX_DRAFTS", () => {
+    expect(readSettings({ GUARDS_MAX_DRAFTS: "2" }).maxDrafts).toBe(2);
+  });
+
+  test.each(["0", "-1", "two", "1.5"])(
+    "GUARDS_MAX_DRAFTS set to %j is refused, naming it",
+    (value) => {
+      const read = () => readSettings({ GUARDS_MAX_DRAFTS: value });
+      expect(read).toThrow(InvalidSettingError);
+      expect(read).toThrow(/^GUARDS_MAX_DRAFTS/);
+    },
+  );
+});
+
+describe("the helper's slow limit", () => {
+  test("is 5000 ms when nothing is set", () => {
+    expect(readSettings(NOTHING_SET).helperSlowAlertMs).toBe(5_000);
+  });
+
+  test("is set by HELPER_SLOW_ALERT_MS", () => {
+    expect(readSettings({ HELPER_SLOW_ALERT_MS: "8000" }).helperSlowAlertMs).toBe(8_000);
+  });
+
+  test("a value that is not a whole number above zero is refused, naming the variable", () => {
+    expect(() => readSettings({ HELPER_SLOW_ALERT_MS: "soon" })).toThrow(/^HELPER_SLOW_ALERT_MS/);
   });
 });

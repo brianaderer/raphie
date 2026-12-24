@@ -31,8 +31,10 @@ talks to a model service) may be imported only under `src/model/providers/`, enf
 lint rule that fails `npm run check`; and a test fails if any file outside that folder
 imports one.
 
-**A test never calls a live model.** When a test needs what a real model said, that call is
-made once, on purpose, and recorded: the request as sent and the whole answer as it arrived,
+**A test never calls a live model**, with one exception: the hot and record paths of the
+end-to-end tests (`plans/16-end-to-end-tests.md`) call the real model on purpose, run by a person
+and refused in CI. No test that `npm test` or CI runs calls a live model. When a test needs what a
+real model said, that call is made once, on purpose, and recorded: the request as sent and the whole answer as it arrived,
 streamed events included. The test suite plays the recording back, so it runs offline, costs
 nothing and gives the same result every time. Two things follow:
 - the recordings can be made again, when a prompt or a model changes;
@@ -40,11 +42,15 @@ nothing and gives the same result every time. Two things follow:
   chosen number of times against a chosen set of models, to see how repeatable a model's
   answers are.
 
-How it is built *(proposed)*: recordings are files under `tests/recordings/`, one per call,
-keyed by the request; a provider that plays them stands where the OpenAI provider stands
-(the handler already takes its providers from outside); two commands, one to record again
-and one to replay against live models and print how the answers compare. A recording holds
-no secret: the same hiding the request log applies is applied before it is written.
+How it is built: the first of it is the end-to-end module of `plans/16-end-to-end-tests.md`.
+Recordings are files under `tests/e2e/recordings/`, one per case, holding every exchange of the
+case in order; a local server plays them at the provider's address setting, `OPENAI_BASE_URL`,
+so the real provider and handler run against them. Recording again is `npm run
+test:e2e:record`, and a recording that holds the value of a secret setting is not written.
+*(Proposed, not built: one command to replay recorded requests against live models a chosen
+number of times and print how the answers compare.)* This replaces the earlier proposal of
+files under `tests/recordings/`, one per call, played by a provider standing where the OpenAI
+provider stands.
 
 ## Flow
 
@@ -67,7 +73,9 @@ flowchart TD
 
 ## Data model
 
-**Model request**: the instructions and the input, as text. Nothing provider-specific.
+**Model request**: the kind of request, named by the caller, and the instructions and the
+input, as text. Nothing provider-specific. A graph step names its kind once, on the chat model
+it asks through (`src/agent/handler-chat-model.ts`); the hello step's kind is `hello`.
 
 **Prompts are structured to support caching.** A provider can reuse its work on the opening of
 a prompt it has seen before, and charges less for that part. So a model request is built with
@@ -98,20 +106,38 @@ switch is the variable `OPENAI_PROMPT_CACHING`, on unless set to off.)*
 - The order of a request (what is fixed first, what varies last) is the same either way: it
   is the caller's arrangement and costs nothing when the switch is off.
 
-*(To be confirmed against OpenAI's documentation when this is built, not checked here:
-whether OpenAI reuses a prompt's opening on its own when no key is sent. If it does, off
-means only that this tool stops asking for and measuring it.)* How the agent arranges its
+Confirmed on 2026-12-23, when this was built: OpenAI reuses a prompt's opening on its own. Its
+prompt-caching guide (developers.openai.com/api/docs/guides/prompt-caching) says "Prompt caching
+is enabled by default for supported OpenAI models", and that a key "influence[s] routing; [it
+does] not pin requests to a machine or guarantee a cache hit". So off means only that this tool
+stops asking for the routing and stops measuring; OpenAI may still serve the opening from its
+cache. The names are those of the installed `openai` package (7.82.1): the request's
+`prompt_cache_key`, and the response's `usage.input_tokens_details.cached_tokens`, which a
+stream carries in its `response.completed` event. The guide gives the minimum cacheable length
+as 1,024 tokens for GPT-5.6 and later and says it varies for earlier models; the tool's model is
+`gpt-5.5`. How the agent arranges its
 prompt for caching, and why, is in `plans/10-agent.md`, Caching.
 
 **Model answer**: the text, with the provider, the model, the duration and the attempts.
+
+**Model embeddings**: one vector per text, in the order of the texts, with the provider, the
+model, the request's id, the duration (from the first attempt sent to the last answered) and the
+attempts.
 
 **Provider** (an interface; one class per provider, handed to the handler):
 - its name;
 - its list of models, each with the name the provider knows it by;
 - its limits (below);
-- how to make a request for one of its models, and how to read the text out of the response.
+- how to make a request for one of its models, and how to read the text out of the response;
+- its **embedding models**, the models that turn text into vectors, in a list of their own
+  (`plans/15-smoke-and-evals.md`). A model is defined by the list it is in: `models` write,
+  `embeddingModels` embed, so the chooser is only ever handed the candidates of one kind
+  *(proposed: two lists, the smallest change that says what each model is for)*;
+- how to make one embeddings request for a list of texts, and how to read the vectors out of the
+  response, one per text, in the order of the texts.
 
-There is one provider, OpenAI, with one model. Which model is fixed when the provider is built,
+There is one provider, OpenAI, with one model that writes, `gpt-5.5`, and one that embeds,
+`text-embedding-3-small`, which `OPENAI_EMBEDDING_MODEL` replaces. Which model is fixed when the provider is built,
 from the models the supplied key can reach *(proposed)*; the brief names none.
 
 **Chooser** (an interface): given the candidates (every model of every provider) and the
@@ -155,6 +181,11 @@ sent with none behaves as it does now.
 **The handler** (`src/model/handler.ts`): made from the providers, the chooser, the tally, the
 alerter and the logger. The limits come from the provider chosen for each request. `complete(modelRequest)` returns a model answer or
 raises a failure that carries every attempt.
+`embed(texts)` returns model embeddings, or raises a failure that carries every attempt: the
+requester's own, or, when the answer does not hold one vector per text, one that says how many
+it held. It chooses among embedding models only, and runs under the same limits, retries, record,
+tally and alerts as a completion. The answer is not streamed: the caller is told the request's
+status events and no tokens.
 
 **A provider** (`src/model/providers/`): the only place that knows a provider's wire format
 and the only place its package is imported. The handler selects a provider and hands the
@@ -280,6 +311,27 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The text now names the hot and record paths of the end-to-end tests as the one
+  exception to a test never calling a live model, and says how recording and replay are built
+  by them (`plans/16-end-to-end-tests.md`), replacing the earlier proposal of a provider that
+  plays recordings. Built in the commit that adds this entry.
+- 2026-12-23: Built, in the commit that adds this entry: the embedding request
+  (`plans/15-smoke-and-evals.md`, Rollout stage 1). The provider gains its embedding models as a
+  list of their own, the embeddings operation and the reading of vectors; the handler gains
+  `embed(texts)`. Embedding attempts reach the request log whole (texts and vectors), the tally
+  under their model, and the alerter. Not built: an embedding request does not hand its finished
+  call to a caller to store, as `complete` does, so it reaches the request log but not the
+  database. No live embedding call has been made.
+- 2026-12-23: Caching built, in `b650d6e`, `7442dc8` and `6512378`. `OPENAI_PROMPT_CACHING` is
+  read by `src/config/config.ts`, on unless `off`; the OpenAI provider holds it as its switch.
+  A model request carries its kind; on, the provider sends the kind itself as
+  `prompt_cache_key` (the "derived" key is the kind unchanged), and off it sends no key; the kind
+  is never sent as a field of its own. The handler reads the switch from the chosen provider and,
+  on, keeps each attempt's cached input tokens in its tally entry as `cachedInputTokens`; off,
+  none. The tally's figures do not sum them yet. No database change: the stored response of each
+  attempt already holds the whole usage block. The test that the switch is the chosen
+  provider's is in `tests/model/handler.test.ts`, not the provider's test file, because only the
+  handler can show it. The "to be confirmed" note above is replaced by what was confirmed.
 - 2026-12-23: The commits of the three entries below, newest first: the caching switch was written
   into this plate in `7df169a` and is not built; the lint rule that holds the invariant was built in
   `6f05837`; the finished call handed to the caller was built in `dbb4ed7`. `742cfa6` moved the

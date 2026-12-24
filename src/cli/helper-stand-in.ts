@@ -1,9 +1,11 @@
 import { analyseCompany } from "../agent/company-analysis.ts";
+import { Alerter } from "../alerts/alerter.ts";
+import { TerminalChannel } from "../alerts/terminal-channel.ts";
 import { readHelperMockHoldRange, readOpenAiKey } from "../config/config.ts";
 import { createHelperMock, HOLD_RANGE } from "../helper-mock/helper-mock.ts";
 import { type HelperStub, startHelperServer, startHelperStub } from "../helper-stub/helper-stub.ts";
 import { createLogger } from "../logger/logger.ts";
-import { type ModelHandlerSettings, modelHandlerFrom } from "./model-handler.ts";
+import { type ModelHandlerSettings, modelHandlerFor } from "./model-handler.ts";
 import { checkedScenario, MODELLED_SCENARIO } from "./stub-flag.ts";
 
 /**
@@ -23,7 +25,9 @@ export function startHelperStandIn(
 
 /** The handler, the company analysis on it, the mock on the analysis, the server on the mock. */
 function startHelperMock(settings: ModelHandlerSettings): Promise<HelperStub> {
-  const handler = modelHandlerFrom(settings, createLogger(settings.settings.log));
+  const logger = createLogger(settings.settings.log);
+  const alerter = new Alerter([new TerminalChannel()], logger);
+  const handler = modelHandlerFor(settings, { logger, alerter });
   const mock = createHelperMock({
     analyse: (company) => analyseCompany(company, { handler }),
     holdRange: { ...HOLD_RANGE, ...readHelperMockHoldRange(settings.environment) },

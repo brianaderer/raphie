@@ -59,7 +59,7 @@ other tables. `id`, `run_key` (references `pipeline_runs`; one run may produce m
 email if it is resumed or re-run), `sender_name`, `recipient_name`, `company_name`, `tone` (an
 enum: direct, warm), `company_description` (what the person typed), `hints` (the helper's
 answer as it was used, JSON, or null when the helper gave none), `hints_used` (whether the
-hints shaped the email, and the confidence that decided it), `subject`, `body`, `word_count`,
+hints shaped the email, and the confidence that decided it), `body`, `word_count`,
 `provider`, `model`, `created_at`. *(The columns are proposed; they follow from the four
 answers the brief asks a person for, the helper's hints and the email itself.)* As built,
 `hints_used` is two columns: `hints_used` (true or false) and `hints_confidence` (the helper's
@@ -165,6 +165,7 @@ change: the tests start their own from the package, which `npm ci` installs on L
 
 ## Open in this plan
 
+- OPEN-47 *(gap, not an owner call)*: nothing writes a row to the `emails` table, so a run that printed an email has no email row.
 - OPEN-42: the `emails` table requires a subject and a sender's name, which an email does not have.
 - OPEN-43: whether the helper mock's model calls are recorded in the database.
 - OPEN-44: two runs share the tool's own Postgres, and the first to finish stops it under the other.
@@ -173,6 +174,8 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The `emails` table has no subject column. The email has no subject line, so the
+  column was never used.
 - 2026-12-23: Every call and every response is stored whole under the run's key, each with
   its time as UTC to the millisecond (`plans/11-checkpointer.md`).
 - 2026-12-23: OPEN-10: Postgres is run by the `embedded-postgres` package for now. It is a
@@ -189,6 +192,37 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: `main` merged into the email line. Both lines had fixed the same two defects, and
+  `main`'s fix is kept for each: the recorder removes the program's secret values by writing what
+  it stores as JSON and removing each value from that text (`680e07b`), so the email line's
+  function that walked the data, `withSecretValuesRemovedFrom`, is gone; and the tool's own
+  Postgres waits for its process to exist before a stop (`845e940`). Kept from the email line:
+  `started_at` from the program's clock and its tests of secrets in stored rows. Every caller on
+  the email line now gives `Database.connect` its listener for a lost connection.
+
+- 2026-12-23: The `subject` column dropped from `emails`, in the commit that adds this entry:
+  `migrations/0002_emails_without_a_subject.sql`, from a failing test in
+  `tests/database/migrations.test.ts`. No row had been written to the table. Not built: the
+  email graph still writes no row to `emails`.
+- 2026-12-23: The email graph stores the helper's call under the run, one row per attempt,
+  with the step `hints` and the service `helper`, on every path, and each model call under the
+  step `write` (`plans/10-agent.md`, 2ae906b). The sentence above that a call to the helper is
+  not stored yet no longer holds. Not built: the email graph writes no row to `emails`, whose
+  `subject` column must hold a value while the email has no subject line.
+- 2026-12-23: In the commit that adds this entry: `DATABASE_URL` may carry a name and password,
+  and the whole address and its password (as written and as decoded) join the values the log
+  removes; `RunRecorder` removes the same values from a run's input, its failure text and every
+  stored request and response, beside hiding fields named as secrets. Logged as a gap: the
+  checkpointer's tables are written by LangGraph and keep a model's answer that repeats the key
+  (OPEN-27).
+- 2026-12-23: In the commit that adds this entry: `pipeline_runs.started_at` and `finished_at`
+  became UTC to the millisecond, from the program's clock, in a second migration
+  (`migrations/0001_run_times_to_the_millisecond.sql`), so a run's start and end sit on the same
+  clock as its calls and checkpoints. And a defect fixed: a start that gave up waiting before
+  the package had spawned Postgres stopped nothing, and the Postgres it spawned a moment later
+  was left running; a stop now waits for the process to exist, or the start to fail, first.
+  Found when a full test run hung; reproduced by holding Node's worker threads; held by
+  `tests/groundwork/start-database.test.ts`.
 - 2026-12-23: Fixed in `845e940`: when the tool's own Postgres is not ready within the wait, it is
   now stopped even if its process did not exist yet when the stop was asked for. Before, that stop
   did nothing, the Postgres that appeared a moment later ran on, and the tool hung. The test is the

@@ -17,7 +17,7 @@ full account for a person to read; the database is for the program.
 |---|---|---|
 | `openDatabase(settings, logDirectory)` | `src/database/open-database.ts` | The start-up hook. Brings the tool's own Postgres up, or reaches the one `DATABASE_URL` names, applies the migrations not yet applied, and returns the `Database` with a `close()` that also stops the server if this process started it. |
 | `Database` | `src/database/database.ts` | One pool of connections. `Database.connect(url, onConnectionLost)` proves the connection with one query, and calls the listener (`ConnectionLostListener`) with the error when a connection is lost while unused; `close()` resolves once every connection has closed. `pool` is handed to a package that needs a `pg` pool of its own. |
-| `RunRecorder` | `src/database/recorder.ts` | Made with the `Database` and the program's own secret values, which it removes from what it stores. `startRun(runKey, input)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`. |
+| `RunRecorder` | `src/database/recorder.ts` | Made with the database and the program's secret values (`log.secretValues`). `startRun(runKey, input)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`. |
 | `bringUpEmbeddedDatabase(options)` | `src/database/embedded-postgres.ts` | Starts the Postgres the `embedded-postgres` package installed, in a folder and on a port, or finds it already running there. |
 | `applyMigrations(database, folder?)`, `MIGRATIONS_FOLDER` | `src/database/migrations.ts` | Applies the SQL files in `migrations/` that are not yet applied. |
 | `pipelineRuns`, `apiResponses`, `emails` | `src/database/schema.ts` | The data model, declared once with `drizzle-orm`. |
@@ -42,7 +42,11 @@ script that exits first. The first start creates the folder (`initdb`) and a dat
 already running, and it is used and left running: only the process that started it stops it.
 If starting fails because another process started it a moment earlier, that one is used.
 Everything Postgres prints is appended to `logs/database.log`. A failure to start raises
-`DatabaseStartError` with Postgres's own words, the log's path, and the settings to check.
+`DatabaseStartError` with Postgres's own words, the log's path, and the settings to check. A
+server not ready within 60 seconds is stopped and raises `DatabaseNotReadyError`. The package
+spawns its process only after steps of its own, which on a busy machine can come after the wait
+has run out; stopping therefore first waits until the process exists or the start has failed,
+and then stops it, so a late start never leaves a server running.
 
 **Migrations.** `drizzle-kit` writes them: after a change to `src/database/schema.ts`,
 `npm run database:migration` compares the declaration with the last migration and writes the
@@ -54,8 +58,9 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
 
 **The tables.**
 - `pipeline_runs`: one row per run, keyed by `run_key`, with `status` (started, succeeded,
-  failed), `input`, `started_at`, `finished_at`, `failure`. Starting a run already recorded
-  marks it started again, for a resume, and keeps its first input.
+  failed), `input`, `started_at`, `finished_at` (UTC to the millisecond, from the program's
+  clock, like every other time the tool stores), `failure`. Starting a run already recorded
+  marks it started again, for a resume, and keeps its first input and its first start.
 - `api_responses`: one row per attempt on an outside service: the run, the step, the service,
   the request's idempotency key, the attempt's number, the request and the response whole,
   the status, the outcome, the duration, and `sent_at` and `answered_at`: UTC to the
@@ -63,14 +68,20 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
   the row was written. Unique on (request key, attempt), so storing the same attempt twice leaves
   one row. A response for a run never started is refused.
 - `emails`: one row per email the tool writes. The table exists; nothing writes to it yet.
+- The checkpointer's tables (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`,
+  `checkpoint_migrations`) are in the same database, but made and kept by LangGraph's own
+  package, not by these migrations ([agent.md](agent.md)).
 
 **Secrets.** A stored request holds no key, because the provider leaves the key out of what it says it
 sent. A service can still repeat the key in the text of an error, and a person can paste it into a
 prompt, so the recorder applies the request log's two guards (`src/logger/secrets.ts`) to a run's
 `input` and to each request and response: the value of any field named as a secret is replaced by its
-length, and so is each of the program's secret values wherever it appears. A run's `failure` is plain
+length, and so is each of the program's secret values (the OpenAI key, `DATABASE_URL` and its
+password) wherever it appears. A run's `failure` is plain
 text, so only the second applies to it. What the search by value misses in the log it misses here too:
-a secret shorter than eight characters, or one written in another form ([logger.md](logger.md)).
+a secret shorter than eight characters, or one written in another form ([logger.md](logger.md)). The checkpointer's tables are not
+covered: LangGraph writes them itself, and a model's answer that repeats the key is saved there in
+clear (OPEN-27 in `plans/90-open-questions.md`).
 
 **A connection lost while unused.** The server can end a connection that is waiting in the pool, for
 instance when it is stopped. The pool drops that connection and tells the listener given to

@@ -54,12 +54,27 @@ export interface DatabaseSettings {
   embedded: EmbeddedDatabaseSettings;
 }
 
+/**
+ * Where the helper's confidence moves from one treatment of its hints to the next
+ * (plans/10-agent.md, and README.md, "How the tool handles confidence"). A confidence exactly on
+ * a line gets the treatment above it.
+ */
+export interface ConfidenceLines {
+  high: number;
+  low: number;
+}
+
 export interface Settings {
   requestPolicy: RequestPolicy;
   log: LogSettings;
   database: DatabaseSettings;
   /** The go-to-market helper endpoint the tool calls. */
   helperUrl: string;
+  helperConfidenceLines: ConfidenceLines;
+  /** A helper attempt that takes longer than this raises an alert (plans/08-alerts.md). */
+  helperSlowAlertMs: number;
+  /** The most drafts of one email the model is asked for, the first and its rewrites (plans/12-guards.md). */
+  maxDrafts: number;
 }
 
 export type Environment = Record<string, string | undefined>;
@@ -91,6 +106,9 @@ const LOG_DIRECTORY_VARIABLE = "LOG_DIRECTORY";
 const LOG_LEVEL_VARIABLE = "LOG_LEVEL";
 const OPENAI_KEY_VARIABLE = "OPENAI_API_KEY";
 const OPENAI_BASE_URL_VARIABLE = "OPENAI_BASE_URL";
+const OPENAI_PROMPT_CACHING_VARIABLE = "OPENAI_PROMPT_CACHING";
+const SWITCHED_ON = "on";
+const SWITCHED_OFF = "off";
 const HELPER_URL_VARIABLE = "HELPER_URL";
 const DATABASE_URL_VARIABLE = "DATABASE_URL";
 const HOLD_RANGE_VARIABLES: Record<keyof HoldRange, string> = {
@@ -104,6 +122,19 @@ const DEFAULT_EMBEDDED_DATABASE: EmbeddedDatabaseSettings = {
   directory: "data/postgres",
   port: 54329,
 };
+// A judgement, not a measurement: the brief gives only 0.85 and 0.15 as anchors, and the real
+// helper answered nothing but errors while this was built (README.md, "Where the lines sit").
+const DEFAULT_CONFIDENCE_LINES: ConfidenceLines = { high: 0.7, low: 0.4 };
+const CONFIDENCE_HIGH_VARIABLE = "HELPER_CONFIDENCE_HIGH";
+const CONFIDENCE_LOW_VARIABLE = "HELPER_CONFIDENCE_LOW";
+// Proposed: the same limit as a model request's; the brief says only that the helper can take
+// "several seconds", and it was measured answering in 5 to 15 (plans/01-requester.md).
+const DEFAULT_HELPER_SLOW_ALERT_MS = 5_000;
+const HELPER_SLOW_ALERT_VARIABLE = "HELPER_SLOW_ALERT_MS";
+// The first draft and two rewrites (plans/12-guards.md, OPEN-30).
+const DEFAULT_MAX_DRAFTS = 3;
+const MAX_DRAFTS_VARIABLE = "GUARDS_MAX_DRAFTS";
+const DECIMAL_NUMBER = /^\d+(\.\d+)?$/;
 const REAL_HELPER_URL =
   "https://code-challenge-basic-463015353641.us-central1.run.app/company-analysis";
 
@@ -154,6 +185,13 @@ export function readSettings(environment: Environment): Settings {
     log: readLogSettings(environment),
     database: readDatabaseSettings(environment),
     helperUrl: readUrl(environment, HELPER_URL_VARIABLE) ?? REAL_HELPER_URL,
+    helperConfidenceLines: readConfidenceLines(environment),
+    helperSlowAlertMs: readWholeNumber(
+      environment,
+      HELPER_SLOW_ALERT_VARIABLE,
+      DEFAULT_HELPER_SLOW_ALERT_MS,
+    ),
+    maxDrafts: readWholeNumber(environment, MAX_DRAFTS_VARIABLE, DEFAULT_MAX_DRAFTS),
   };
 }
 
@@ -192,6 +230,18 @@ export function readHelperMockHoldRange(environment: Environment): Partial<HoldR
 /** Where OpenAI's API is, when it is not the package's own address: a proxy, or a test's server. */
 export function readOpenAiBaseUrl(environment: Environment): string | undefined {
   return readUrl(environment, OPENAI_BASE_URL_VARIABLE);
+}
+
+/**
+ * Whether the OpenAI provider asks for prompt caching and measures it
+ * (plans/07-agentic-request-handler.md). On unless the variable is set to off.
+ */
+export function readOpenAiPromptCaching(environment: Environment): boolean {
+  const value = environment[OPENAI_PROMPT_CACHING_VARIABLE];
+  if (value === undefined || value === "" || value === SWITCHED_ON) return true;
+  if (value === SWITCHED_OFF) return false;
+  const expected = `"${SWITCHED_ON}" or "${SWITCHED_OFF}"`;
+  throw new InvalidSettingError(OPENAI_PROMPT_CACHING_VARIABLE, value, expected);
 }
 
 /** An address that must not carry a name and password, which would be written wherever it is. */
@@ -245,6 +295,27 @@ function readWholeNumber(environment: Environment, variable: string, fallback: n
   return Number(value);
 }
 
+function readConfidenceLines(environment: Environment): ConfidenceLines {
+  const high = readShare(environment, CONFIDENCE_HIGH_VARIABLE, DEFAULT_CONFIDENCE_LINES.high);
+  const low = readShare(environment, CONFIDENCE_LOW_VARIABLE, DEFAULT_CONFIDENCE_LINES.low);
+  if (low > high) {
+    const expected = `no higher than ${CONFIDENCE_HIGH_VARIABLE}, which is ${high}`;
+    throw new InvalidSettingError(CONFIDENCE_LOW_VARIABLE, String(low), expected);
+  }
+  return { high, low };
+}
+
+/** A number from 0 to 1. */
+function readShare(environment: Environment, variable: string, fallback: number): number {
+  const value = environment[variable];
+  if (value === undefined) return fallback;
+  const share = Number(value);
+  if (!DECIMAL_NUMBER.test(value) || share > 1) {
+    throw new InvalidSettingError(variable, value, "a number from 0 to 1");
+  }
+  return share;
+}
+
 function readDatabaseSettings(environment: Environment): DatabaseSettings {
   const embedded = {
     directory: environment[DATABASE_DIRECTORY_VARIABLE] ?? DEFAULT_EMBEDDED_DATABASE.directory,
@@ -265,7 +336,28 @@ function readLogSettings(environment: Environment): LogSettings {
 
 function readSecretValues(environment: Environment): string[] {
   const values = SECRET_VARIABLES.map((variable) => environment[variable]?.trim() ?? "");
-  return values.filter((value) => value !== "");
+  const all = [...values, ...secretsInDatabaseUrl(environment[DATABASE_URL_VARIABLE])];
+  return [...new Set(all)].filter((value) => value !== "");
+}
+
+/**
+ * A database's address carries its password, so the whole address and the password are secret
+ * values too: the password as the address writes it, and as it reads once decoded.
+ */
+function secretsInDatabaseUrl(url: string | undefined): string[] {
+  if (url === undefined || !URL.canParse(url)) return [];
+  const { password } = new URL(url);
+  if (password === "") return [url];
+  return [url, password, decodedOrAsWritten(password)];
+}
+
+function decodedOrAsWritten(component: string): string {
+  try {
+    return decodeURIComponent(component);
+  } catch {
+    // A stray % that begins no escape: the password reads as it is written.
+    return component;
+  }
 }
 
 function readLogLevel(environment: Environment): LogLevel {
@@ -276,4 +368,82 @@ function readLogLevel(environment: Environment): LogLevel {
     throw new InvalidSettingError(LOG_LEVEL_VARIABLE, value, `one of ${levels.join(", ")}`);
   }
   return value as LogLevel;
+}
+
+/** A provider module names the variable that chooses one of its models, and the model when unset. */
+export interface ModelNameSetting {
+  variable: string;
+  defaultModel: string;
+}
+
+/** The model a setting names: its variable's value, or the provider's default when unset or empty. */
+export function readModelName(environment: Environment, setting: ModelNameSetting): string {
+  const value = environment[setting.variable]?.trim();
+  return value ? value : setting.defaultModel;
+}
+
+/** What one model costs, in US dollars per million tokens (plans/15-smoke-and-evals.md, spending limit). */
+export interface ModelPrice {
+  inputPerMillion: number;
+  /** Zero for a model that only embeds, which writes no output tokens. */
+  outputPerMillion: number;
+}
+
+/** The smoke suite's own settings (plans/15-smoke-and-evals.md). */
+export interface SmokeSettings {
+  passesPerCase: number;
+  /** Absent when unset: the suite does not start without a limit, from here or its command line. */
+  limitUsd?: number;
+  /** By model name. */
+  prices: Record<string, ModelPrice>;
+  /** Where each suite run's results folder is made. */
+  resultsDirectory: string;
+}
+
+const SMOKE_PASSES_VARIABLE = "SMOKE_PASSES_PER_CASE";
+// Five is the least that gives a median and a spread worth reading (plans/15-smoke-and-evals.md).
+const DEFAULT_SMOKE_PASSES = 5;
+const SMOKE_LIMIT_VARIABLE = "SMOKE_LIMIT_USD";
+const SMOKE_PRICES_VARIABLE = "SMOKE_PRICES";
+const SMOKE_RESULTS_VARIABLE = "SMOKE_RESULTS_DIRECTORY";
+const DEFAULT_SMOKE_RESULTS = "evals/results";
+const PRICE_ENTRY = /^([^=\s]+)=(\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?$/;
+const PRICES_EXPECTED =
+  "a list such as gpt-5.5=1.25/10,text-embedding-3-small=0.02: each model, =, its dollars per million input tokens, and / its dollars per million output tokens when it writes";
+
+export function readSmokeSettings(environment: Environment): SmokeSettings {
+  const limitUsd = readSpendingLimit(environment[SMOKE_LIMIT_VARIABLE]);
+  return {
+    passesPerCase: readWholeNumber(environment, SMOKE_PASSES_VARIABLE, DEFAULT_SMOKE_PASSES),
+    ...(limitUsd === undefined ? {} : { limitUsd }),
+    prices: readPrices(environment[SMOKE_PRICES_VARIABLE]),
+    resultsDirectory: environment[SMOKE_RESULTS_VARIABLE] || DEFAULT_SMOKE_RESULTS,
+  };
+}
+
+/** A spending limit in dollars, above zero; undefined when not given. Shared with the command line. */
+export function readSpendingLimit(
+  value: string | undefined,
+  name: string = SMOKE_LIMIT_VARIABLE,
+): number | undefined {
+  if (value === undefined) return undefined;
+  const dollars = Number(value);
+  if (!DECIMAL_NUMBER.test(value) || dollars === 0) {
+    throw new InvalidSettingError(name, value, "an amount of dollars above zero, such as 0.50");
+  }
+  return dollars;
+}
+
+function readPrices(value: string | undefined): Record<string, ModelPrice> {
+  if (value === undefined || value.trim() === "") return {};
+  const entries = value.split(",").map((entry) => priceEntryOf(entry.trim(), value));
+  return Object.fromEntries(entries);
+}
+
+function priceEntryOf(entry: string, whole: string): [string, ModelPrice] {
+  const [, model, input, output] = PRICE_ENTRY.exec(entry) ?? [];
+  if (model === undefined || input === undefined) {
+    throw new InvalidSettingError(SMOKE_PRICES_VARIABLE, whole, PRICES_EXPECTED);
+  }
+  return [model, { inputPerMillion: Number(input), outputPerMillion: Number(output ?? 0) }];
 }

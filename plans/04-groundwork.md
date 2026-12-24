@@ -192,6 +192,10 @@ What changed in this plate or in the build of it, newest first.
   says what `npm run dev` shows and how to stop it, and no longer gives two separate watch
   commands. The tests are in `tests/groundwork/dev-script.test.ts`; the copy of the project they
   share with `tests/groundwork/scripts.test.ts` moved to `tests/support/project-copy.ts`.
+- 2026-12-23: The settings that are whole numbers read only when set (the requester's limits, a
+  provider's, the helper mock's hold) go through one function, `readWholeNumbersThatAreSet` in
+  `src/config/config.ts`, where the same code stood twice (`0a2b514`). No behaviour changed;
+  `tests/config/config.test.ts` passes unchanged.
 - 2026-12-23: Built since the last entry: `npm ci` also installs a Postgres, git ignores `data/`, and
   `npm run database:migration` writes a migration (`03505c0`, `plans/09-database.md`); `npm run build`
   also copies the prompts into `dist/`, through `scripts/copy-prompts.js` (`742cfa6`); and Biome

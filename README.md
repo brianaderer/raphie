@@ -452,7 +452,7 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | Setting | Unset | What it does |
 |---|---|---|
 | `OPENAI_API_KEY` | no model requests | Your OpenAI key |
-| `HELPER_STUB` | `modelled` | The scenario the tool's own stand-in helper plays for `write-email` and `test-endpoint`: `as-specified`, `always-unavailable`, `high-confidence`, `low-confidence` or `modelled`. `--helper-stub` before the command wins for one run |
+| `HELPER_STUB` | `modelled` | The scenario the tool's own stand-in helper plays for `write-email`, `test-endpoint` and `resume`: `as-specified`, `always-unavailable`, `high-confidence`, `low-confidence` or `modelled`. `--helper-stub` before the command wins for one run |
 | `HELPER_URL` | the tool's own stand-in helper | An address of your own for the helper. Asked only when neither `HELPER_STUB` nor the flag names a scenario |
 | `HELPER_ATTEMPT_TIMEOUT_MS` | `20000` | How long one attempt may take, in milliseconds |
 | `HELPER_MAX_ATTEMPTS` | `3` | How many attempts one request may make |
@@ -526,7 +526,7 @@ database and the real checkpointer. Only the model is either the real one or a r
 This is a first version: the framework and the basic cases, and it is expected to be improved on.
 The cases are the email command on the brief's two examples (the first direct with the helper's
 stand-in at high confidence, the second warm at low confidence), the first example again with the
-helper always unavailable, which is what every real user meets today and ends with the failure
+helper always unavailable, which ends with the failure
 reported, no email and exit code 1, the `test-model`
 command saying hello, and five cases of `resume`: a finished `test-model` run resumed from its
 last checkpoint, which sends nothing and prints the saved answer; one resumed from its first
@@ -833,8 +833,9 @@ From the review of the email viewer and the one resume:
   saying that the command is `resume <run key>`.
 - A `resume --from` an earlier checkpoint that fails marks a run that had succeeded as failed,
   and `show-email` then no longer shows its answer, though the checkpoint is kept.
-- The line saying how to resume leaves out `--helper-stub`, so resuming a run that used the
-  stand-in, from a checkpoint before the helper was asked, would ask the real helper. Resumed
+- The line saying how to resume leaves out `--helper-stub`, so a run resumed from a
+  checkpoint before the helper was asked gets the scenario `HELPER_STUB` names, or `modelled`
+  (or the address in `HELPER_URL`), not the scenario it was started with. Resumed
   from there, the helper is asked again and the treatment chosen afresh, so the prompt is the
   same as the first time only from the hints step on.
 - An email run stopped before its first checkpoint ends `resume` in a stack trace, and

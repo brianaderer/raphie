@@ -205,6 +205,8 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The commits of the entries below that name only their own commit: the change to the
+  `emails` columns' descriptions is `04c386e`.
 - 2026-12-23: Two known gaps closed, each from a test seen to fail without its code. When the
   tool's own Postgres cannot be given its database and stopping it fails too, both failures are
   raised together, the start failure first (`fd59c05`, `tests/groundwork/start-database.test.ts`);

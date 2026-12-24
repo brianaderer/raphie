@@ -426,6 +426,13 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Recordings made again twice more. The Riverline high-confidence and ApexPay cases,
+  for the condensed background section (`3a60fef`); then the three email cases and the
+  `write-email` resume case, because the program now prints that the helper's stand-in is
+  answering (`02eb6da`). The cases themselves are unchanged.
+- 2026-12-23: The commits of the entries below that name only their own commit: the joining of the
+  release line is `b86d87c`; the case of the unavailable helper ending in a reported failure is
+  `04c386e`; the recordings for the industry knowledge are `33f5f21`.
 - 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
   commit that adds this entry. The cold path failed two cases: `write-email riverline direct
   helper unavailable`, whose printed resume line is now `resume <key>`, and `resume a

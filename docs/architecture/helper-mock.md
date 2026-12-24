@@ -13,8 +13,8 @@ answer for six of the hints whether or not it knows the company, and the mock dr
 the confidence, at random, so either side of the confidence line can be reached with any name. The
 stub stays, and the tests use the stub.
 
-It is the scenario `modelled` of the stand-in helper, which `write-email` and `test-endpoint`
-ask when neither the flag nor `HELPER_STUB` names another ([cli.md](cli.md)); a smoke case may
+It is the scenario `modelled` of the stand-in helper, which `write-email`, `test-endpoint`
+and `resume` ask when neither the flag nor `HELPER_STUB` names another ([cli.md](cli.md)); a smoke case may
 name it too ([evals.md](evals.md)). It makes one real model call
 for each helper request it works on, and needs `OPENAI_API_KEY`.
 

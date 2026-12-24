@@ -5,7 +5,8 @@
 ## Purpose
 
 `src/helper-stub/helper-stub.ts` answers in place of the go-to-market helper endpoint, on this
-machine, for work offline and while the real one is down (`docs/helper-endpoint-outage.md`). It is
+machine. It is the helper the tool asks by default; the outside endpoint was answering only errors
+when this was built (`docs/helper-endpoint-outage.md`). It is
 a real HTTP server, so the requester, its limits, its retries and the log all work as they do
 against the real endpoint.
 
@@ -74,6 +75,8 @@ Node's `http` only.
 - `src/cli/helper-stand-in.ts`, which `src/cli.ts` calls to start it for one run, and closes it at
   the end.
 - `src/cli/stub-flag.ts`, which takes the scenarios' names from `StubScenario`.
+- [The smoke suite](evals.md), which starts it for each pass through `startHelperStandIn`;
+  `src/evals/suite-report.ts` imports the `StubScenario` type.
 - [The helper mock](helper-mock.md), which is a `HelperResponder` and uses its 503 body.
 
 ## Configuration and data

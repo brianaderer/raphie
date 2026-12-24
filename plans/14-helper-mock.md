@@ -420,6 +420,8 @@ working mock is enough.
 
 ## Change log
 
+- 2026-12-23: The commits of the entries below that name only their own commit: `modelled` as the
+  default scenario is `33600bd`.
 - 2026-12-23: `modelled` made the scenario the stand-in plays when neither the flag nor
   `HELPER_STUB` names one, in the commit that adds this entry (`src/cli.ts`;
   `plans/06-helper-stub.md`). A smoke case may name `modelled` as its scenario

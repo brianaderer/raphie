@@ -608,6 +608,12 @@ await sign-off.
 
 ## Change log
 
+- 2026-12-23: Three runs kept in `performance/` (`64a1e0c`), the first with the helper answering:
+  five passes each on `brief-operator`, `brief-payments` and `thin-description`, one run for each
+  of three versions of the prompt's background section (`performance/index.md`).
+- 2026-12-23: The commits of the entries below that name only their own commit: the suite on the
+  stand-in is `33600bd`; a failed pass for a helper that fails is `04c386e`; a case that names a
+  scenario, and the thin description, are `c07c934`; the removal of the six runs is `5997662`.
 - 2026-12-23: The suite moved onto the stand-in helper, in the commit that adds this entry.
   `src/evals/cases.ts` reads each case's `helperScenario` and refuses a file without a known
   one; `src/evals/pass.ts` starts the stand-in for each pass through `helperPlaying` and closes

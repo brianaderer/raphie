@@ -244,6 +244,8 @@ tested against a local server.
 
 ## Change log
 
+- 2026-12-23: The commits of the entries below that name only their own commit: the goal's
+  wording on a helper that fails is `04c386e`.
 - 2026-12-23: The goal no longer says the email is still written when the helper fails: the
   requester's failure, after its retries, now ends the run of the email (`plans/10-agent.md`),
   in the commit that adds this entry. Nothing in `src/requester/` changed: the budget, the

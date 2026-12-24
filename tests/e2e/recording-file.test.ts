@@ -81,6 +81,18 @@ describe("what the program printed, as kept in a recording", () => {
     ]);
   });
 
+  test("puts a moment in UTC to the millisecond, as a checkpoint is listed with, as a placeholder", () => {
+    const listed = "1f1ff2c3-fd78-6990-ffff-aae030715f9d  input      2026-12-23T23:54:53.993Z";
+    expect(outcomeLines(listed)).toEqual(["<id>  input      <time>"]);
+  });
+
+  test("puts a duration with a fraction, as the median of two calls, as one placeholder", () => {
+    const tally = "Tally, openai gpt-5.5: 2 calls, 0 failed, median 618.5 ms, slowest 702 ms";
+    expect(outcomeLines(tally)).toEqual([
+      "Tally, openai gpt-5.5: 2 calls, 0 failed, median <n> ms, slowest <n> ms",
+    ]);
+  });
+
   test("gives the same lines when given lines it has already made", () => {
     const lines = outcomeLines("Run: 3f2c9a1e-8b7d-4c6e-9f00-1a2b3c4d5e6f\nhttp://127.0.0.1:9/");
     expect(placeholdersIn(lines)).toEqual(lines);

@@ -43,6 +43,7 @@ flowchart TD
 *(Proposed; the tables follow from the three things the database holds.)*
 
 **`pipeline_runs`**: one row per run. `run_key` (primary key, the idempotency key of
+`plans/11-checkpointer.md`), `graph` (the name of the graph that ran it, `hello` or `email`;
 `plans/11-checkpointer.md`), `status` (an enum: started, succeeded, failed), `input` (what the
 run was asked, as JSON), `started_at`, `finished_at`, `failure` (text, when it failed).
 
@@ -56,14 +57,15 @@ Unique on (`request_key`, `attempt`), so writing the same attempt twice changes 
 
 **`emails`**: one row per email the tool produced, written by the first migration with the
 other tables. `id`, `run_key` (references `pipeline_runs`; one run may produce more than one
-email if it is resumed or re-run), `sender_name`, `recipient_name`, `company_name`, `tone` (an
+email if it is resumed or re-run), `recipient_name`, `company_name`, `tone` (an
 enum: direct, warm), `company_description` (what the person typed), `hints` (the helper's
 answer as it was used, JSON, or null when the helper gave none), `hints_used` (whether the
 hints shaped the email, and the confidence that decided it), `body`, `word_count`,
 `provider`, `model`, `created_at`. *(The columns are proposed; they follow from the four
-answers the brief asks a person for, the helper's hints and the email itself.)* As built,
-`hints_used` is two columns: `hints_used` (true or false) and `hints_confidence` (the helper's
-confidence that decided it, or null when there were no hints), so each holds one kind of value. An email is
+answers the brief asks a person for (the recipient's name, the company's name, a description
+and a tone), the helper's hints and the email itself.)* As built, `hints_used` is two columns:
+`hints_used` (true or false) and `hints_confidence` (the helper's confidence that decided it, or
+null when there were no hints), so each holds one kind of value. An email is
 never updated: a new attempt at the same run is a new row.
 
 **Checkpoint tables**: created and owned by the checkpointer's package, in the same database.
@@ -166,14 +168,17 @@ change: the tests start their own from the package, which `npm ci` installs on L
 ## Open in this plan
 
 - OPEN-47 *(gap, not an owner call)*: nothing writes a row to the `emails` table, so a run that printed an email has no email row.
-- OPEN-42: the `emails` table requires a subject and a sender's name, which an email does not have.
 - OPEN-43: whether the helper mock's model calls are recorded in the database.
 - OPEN-44: two runs share the tool's own Postgres, and the first to finish stops it under the other.
+- OPEN-50 *(gap, not an owner call)*: the alignment score's embeddings request is not stored under the run, so the record of a run lacks one of its calls.
 
 The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The runs table keeps its `graph` column for now; nothing is changed (OPEN-48). A
+  later move onto LangGraph's own facilities is left open in
+  `plans/17-moving-further-onto-langgraph.md`.
 - 2026-12-23: The `emails` table has no subject column. The email has no subject line, so the
   column was never used.
 - 2026-12-23: Every call and every response is stored whole under the run's key, each with
@@ -204,6 +209,13 @@ The items marked *(proposed)* await sign-off.
   pool's ten, stays open until close, and a server that ends unused connections after a while
   would cause the "lost while unused" line on standard error during a long wait (reasoned, not
   observed).
+- 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry. Its
+  `migrations/0002_emails_without_a_subject.sql` is still unchanged, and this line's 0003 and
+  0004 still follow it. The recording of a failed run raises main's `AggregateError` on a
+  resumed run too, since a new run and a resume end through the same function in
+  `src/agent/checkpointed-run.ts`; held by a test in `tests/agent/resume.test.ts`, seen to fail
+  with that function's old ending. No open question needed a new id: main uses none of OPEN-48,
+  OPEN-49 and OPEN-50.
 - 2026-12-23: Four known gaps closed, each from a test seen to fail without its code.
   `tests/groundwork/start-database.test.ts` now holds a test that fails every time when the tool's
   own Postgres is stopped before its process exists and the wait in `EmbeddedServer.stop()` is
@@ -216,7 +228,41 @@ The items marked *(proposed)* await sign-off.
   fails and recording that also fails, `src/agent/checkpointed-run.ts` and
   `src/model/handler.ts` raise both as one `AggregateError` with the first failure first, through
   `src/failures/first-failure.ts`; before, the recorder's error hid the model's (`2c97c9f`).
-
+- 2026-12-23: The email line joined again at `bfb6041`, in 8d772bb. Its `migrations/0002_emails_without_a_subject.sql`
+  is unchanged; this line's 0003 and 0004 follow it. Every caller this line added gives
+  `Database.connect` its lost-connection listener, and `src/cli/resume.ts` and
+  `src/cli/list-checkpoints.ts` make their `RunRecorder` with the settings' secret values. One
+  `RunNotFoundError` serves both lines. This line's open questions OPEN-42, OPEN-43 and OPEN-44
+  are renumbered OPEN-48, OPEN-49 and OPEN-50; the email line's OPEN-42 (a subject and a sender's
+  name in the `emails` table) is resolved by the two migrations that drop them.
+- 2026-12-23: The ruling that the `graph` column stays recorded, in the commit that adds this
+  entry. Nothing built.
+- 2026-12-23: The migrations made to follow the released line, in the commit that adds this
+  entry. `build/email` reaches `main` first, so its
+  `migrations/0002_emails_without_a_subject.sql` and its snapshot are published history and are
+  kept byte for byte; this line's unreleased `0002_emails_without_sender_or_subject.sql` and
+  `0003_runs_name_their_graph.sql` and their snapshots are gone. After the released three,
+  `drizzle-kit` wrote `migrations/0003_emails_without_a_sender.sql` (drops `sender_name`) and
+  `migrations/0004_runs_name_their_graph.sql` (adds `graph`, `hello` by default). To the second
+  one statement is added by hand: the released `write-email` records email runs before the
+  column exists, so a run whose input names a company is set to `email`. Held by
+  `tests/database/migrations.test.ts`: the released three come first and the third drops the
+  subject alone; a database migrated through them, holding a hello run and an email run,
+  migrates forward with no `sender_name` or `subject` and each run named by its graph.
+- 2026-12-23: The two lines of work joined, in the merge commit that adds this entry: one
+  `emails` migration remains, `migrations/0002_emails_without_sender_or_subject.sql`, written
+  again by `drizzle-kit` from the joined declaration in `src/database/schema.ts`; it drops both
+  `sender_name` and `subject`. The two earlier versions of 0002 (one dropping both columns, one
+  dropping `subject` only, `migrations/0002_emails_without_a_subject.sql`) and their snapshots are
+  gone. Both existed only on branches never released, so no database outside the tests has
+  applied either. Held by `tests/database/migrations.test.ts`, which lists the table's columns.
+- 2026-12-23: Built, in the commit that adds this entry: the `emails` table without
+  `sender_name` and `subject`, in a new migration written by `drizzle-kit` from the corrected
+  declaration (`migrations/0002_emails_without_sender_or_subject.sql`); the first migration is
+  not edited. Dropping the two columns loses nothing: no command has ever written a row to
+  `emails`. Held by `tests/database/migrations.test.ts`.
+- 2026-12-23: The `emails` table corrected against the brief: no sender's name, since every
+  email is from Raphie, and no subject, since the brief's emails are a body only.
 - 2026-12-23: `main` merged into the email line. Both lines had fixed the same two defects, and
   `main`'s fix is kept for each: the recorder removes the program's secret values by writing what
   it stores as JSON and removing each value from that text (`680e07b`), so the email line's

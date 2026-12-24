@@ -33,7 +33,7 @@ export function showFailure(failure: unknown, runKey: string): void {
   if (failure instanceof ModelFailedError) printRequestFailure(failure);
   else if (isSaidInItsMessage(failure)) console.error(failure.message);
   else throw failure;
-  console.error(`To resume it: npm run cli -- write-email --resume ${runKey}`);
+  console.error(`To resume it: npm run cli -- resume ${runKey}`);
 }
 
 /** A failure of the run, not of the program, whose message is all there is to tell the person. */

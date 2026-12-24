@@ -67,8 +67,8 @@ a name and password, since that is how a database is reached.
 
 - `src/cli.ts` loads the file, reads the settings, and turns the three errors into exit code 2.
 - `src/cli/test-endpoint.ts` checks a URL it is given with `hasCredentials`.
-- `src/cli/model-handler.ts`, for `test-model`, `write-email` and the helper mock, reads the key, the OpenAI
-  address and the provider's limits.
+- `src/cli/model-handler.ts`, for `test-model`, `write-email`, `resume` and the helper mock, reads
+  the key, the OpenAI address and the provider's limits.
 - `src/cli/helper-stand-in.ts` reads the helper mock's hold range and the key it must hide.
 - [The helper mock](helper-mock.md) imports the `HoldRange` type, and `checkedHoldRange` to
   refuse a range whose shortest is above its longest.
@@ -87,7 +87,7 @@ variable, and `README.md` explains each.
 
 | Variable | Default |
 |---|---|
-| `OPENAI_API_KEY` | none; needed by `write-email`, `test-model`, `--helper-stub modelled` and the smoke suite |
+| `OPENAI_API_KEY` | none; needed by `write-email`, `test-model`, `resume`, `--helper-stub modelled` and the smoke suite |
 | `HELPER_URL` | the endpoint in the brief |
 | `HELPER_ATTEMPT_TIMEOUT_MS` | `20000` |
 | `HELPER_MAX_ATTEMPTS` | `3` |

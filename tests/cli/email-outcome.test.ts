@@ -23,7 +23,7 @@ describe("write-email's failure, when a condition's code raises", () => {
     const failure = new ConditionCouldNotRunError("no em dash", new Error("broken"));
     expect(linesShownFor(failure)).toEqual([
       'The guards\' condition "no em dash" could not run: broken',
-      "To resume it: npm run cli -- write-email --resume run-1",
+      "To resume it: npm run cli -- resume run-1",
     ]);
   });
 });
@@ -33,7 +33,7 @@ describe("write-email's failure, when the model answers with no text", () => {
     const candidate = { provider: { name: "openai" }, model: "m" } as ModelCandidate;
     expect(linesShownFor(new ModelAnswerEmptyError(candidate))).toEqual([
       "openai m answered with no text.",
-      "To resume it: npm run cli -- write-email --resume run-1",
+      "To resume it: npm run cli -- resume run-1",
     ]);
   });
 });

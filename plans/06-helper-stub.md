@@ -163,6 +163,13 @@ Nothing logged. The flag's spelling is *(proposed)*.
 
 ## Change log
 
+- 2026-12-24: A move with no change in behaviour, in the commit that adds this entry. The
+  scenario names and their type (`SCENARIOS`, `StandInScenario`, `MODELLED_SCENARIO`) and the
+  function that starts the stand-in moved out of `src/cli/` into `src/helper-stand-in/`
+  (`scenarios.ts`, `helper-stand-in.ts`), so the smoke suite no longer imports the command
+  line. `src/cli/stub-flag.ts` keeps the reading of the flag and the check of a typed name,
+  which `src/cli.ts` now calls before it starts the stand-in. Documented in
+  `docs/architecture/helper-stand-in.md`.
 - 2026-12-23: The stand-in made the default helper, in the commit that adds this entry.
   `src/cli.ts` starts it for `write-email` and `test-endpoint` on the scenario the flag names,
   else the one `HELPER_STUB` names (`readHelperStubScenario` in `src/config/config.ts`), else

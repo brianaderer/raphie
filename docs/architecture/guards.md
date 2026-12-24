@@ -70,7 +70,7 @@ them, so "Furthermore," is the word furthermore.
 
 **The alignment score** (`src/guards/alignment.ts`). One embeddings request, through the model
 request handler, with four texts in this order: the body, the tone asked for, the other tone, the
-company's details. From the four vectors, with `cosineSimilarity` of `src/evals/cosine.ts`: tone
+company's details. From the four vectors, with `cosineSimilarity` of `src/similarity/cosine.ts`: tone
 alignment is the body's similarity to the tone asked for minus its similarity to the other tone;
 input-output correlation is its similarity to the company's details. When the request fails after
 the handler's retries, the failure is caught and returned as unavailable with its message,
@@ -95,7 +95,7 @@ A condition imports no model package and makes no request.
 
 - [Events](events.md): the request's events it reads, and the guards' event names, events and
   issue type it emits.
-- [Evals](evals.md): `cosineSimilarity` of `src/evals/cosine.ts`, for the alignment score.
+- [Similarity](similarity.md): `cosineSimilarity`, for the alignment score.
 - [Model](model.md): the `ModelEmbeddings` answer (`src/model/embeddings.ts`) of the handler's
   `embed(texts)`, for the alignment score. It imports no model package.
 

@@ -311,6 +311,10 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: A move with no change in behaviour, in the commit that adds this entry:
+  `modelHandlerFor` moved from `src/cli/model-handler.ts` to
+  `src/model/handler-from-settings.ts`, so the helper stand-in, which the smoke suite also
+  starts, can put the handler together without importing the command line.
 - 2026-12-23: The text now names the hot and record paths of the end-to-end tests as the one
   exception to a test never calling a live model, and says how recording and replay are built
   by them (`plans/16-end-to-end-tests.md`), replacing the earlier proposal of a provider that

@@ -130,12 +130,16 @@ proves that rule bites.
 - `openai`, only in `src/model/providers/openai.ts`, held there by the linter.
 - [The requester](requester.md), [alerts](alerts.md), [events](events.md), and types from
   [configuration](config.md).
+- [Configuration](config.md) and the `Logger` type of [the request log](logger.md), in
+  `src/model/handler-from-settings.ts`: it reads the OpenAI key, address, limits and prompt
+  caching switch.
 - [Failures](failures.md): `keepingTheFirstFailure`, in `src/model/handler.ts`.
 
 ## Used by
 
-- [The command line](cli.md): `src/cli/model-handler.ts` puts the handler together, for
-  `test-model`, `write-email` and the helper mock, and hands it to [the agent](agent.md): to the
+- [The command line](cli.md) and [the helper stand-in](helper-stand-in.md):
+  `modelHandlerFor` in `src/model/handler-from-settings.ts` puts the handler together, for
+  `test-model`, `write-email` and the helper mock, and they hand it to [the agent](agent.md): to the
   hello graph and the email graph, whose chat model calls it and stores each finished call in
   [the database](database.md), and to the company analysis, whose calls are in the request log
   and the tally, and not in the database. `src/cli/email-outcome.ts` names `ModelAnswerEmptyError`.

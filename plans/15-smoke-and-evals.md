@@ -516,7 +516,7 @@ and an aggregate of no runs, are refused rather than given as zero.
 Written first, under `tests/evals/`, offline: no live model, played back from recorded answers
 (`plans/07-agentic-request-handler.md`), against a real Postgres where a store is involved.
 
-- `tests/evals/cosine.test.ts`: two equal vectors give 1; two at right angles give 0; opposite
+- `tests/similarity/cosine.test.ts`: two equal vectors give 1; two at right angles give 0; opposite
   give minus 1; vectors of different lengths are refused, not compared; a zero vector is refused.
 - `tests/evals/scores.test.ts`: tone alignment is the similarity to the chosen tone minus the
   similarity to the other, and is positive for a body nearer the chosen one; the body embedded
@@ -608,6 +608,11 @@ await sign-off.
 
 ## Change log
 
+- 2026-12-24: Moves with no change in behaviour, in the commit that adds this entry.
+  `cosineSimilarity` and its two errors moved from `src/evals/cosine.ts` to
+  `src/similarity/cosine.ts`, with the test (`tests/similarity/cosine.test.ts`), so the guards
+  no longer import this module. The suite takes `startHelperStandIn` and the scenario names
+  from `src/helper-stand-in/` and no longer imports `src/cli/`.
 - 2026-12-23: The suite moved onto the stand-in helper, in the commit that adds this entry.
   `src/evals/cases.ts` reads each case's `helperScenario` and refuses a file without a known
   one; `src/evals/pass.ts` starts the stand-in for each pass through `helperPlaying` and closes

@@ -420,6 +420,13 @@ working mock is enough.
 
 ## Change log
 
+- 2026-12-24: Two moves with no change in behaviour, in the commit that adds this entry.
+  `CompanyAnswerMisfitError` moved from `src/agent/company-hints.ts` to
+  `src/helper-mock/company-answer-misfit.ts`: the mock needed only that class from the agent
+  package, and now imports nothing from it; `src/agent/company-hints.ts` raises the mock's
+  error. The composition of the mock moved from `src/cli/helper-stand-in.ts` to
+  `src/helper-stand-in/helper-stand-in.ts`, and `modelHandlerFor` from
+  `src/cli/model-handler.ts` to `src/model/handler-from-settings.ts`.
 - 2026-12-23: `modelled` made the scenario the stand-in plays when neither the flag nor
   `HELPER_STUB` names one, in the commit that adds this entry (`src/cli.ts`;
   `plans/06-helper-stub.md`). A smoke case may name `modelled` as its scenario

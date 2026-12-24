@@ -13,13 +13,13 @@ import { RunRecorder } from "../database/recorder.ts";
 import { GoToMarketHelper } from "../helper/helper-client.ts";
 import { createLogger, type Logger } from "../logger/logger.ts";
 import type { ModelRequestHandler } from "../model/handler.ts";
+import { modelHandlerFor } from "../model/handler-from-settings.ts";
 import { createRequester } from "../requester/requester.ts";
 import { type Command, type CommandContext, EXIT_FAILED, EXIT_OK, helperUrlOf } from "./command.ts";
 import { type EmailRequest, emailRequestFrom } from "./email-inputs.ts";
 import { showEmail, showFailure } from "./email-outcome.ts";
 import { askForWhatIsMissing } from "./email-questions.ts";
 import { EmailStatusPrinter } from "./email-status.ts";
-import { modelHandlerFor } from "./model-handler.ts";
 
 /**
  * The command the brief asks for (plans/02-command-line.md, write-email): the four inputs, from

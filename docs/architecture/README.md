@@ -17,7 +17,8 @@ built, and so are the graph that writes an email and `write-email`, the command 
 | `src/agent/` | [agent.md](agent.md) | Runs the model pipeline as LangGraph graphs: the email graph, from four inputs to a checked email, the one-step hello graph that `test-model` runs, and the helper mock's one-step company analysis |
 | `src/model/` | [model.md](model.md) | Asks a language model for text or for vectors through the requester, and counts how each model does |
 | `src/guards/` | [guards.md](guards.md) | Checks a model's draft against the brief's six rules for the email and reports every issue; a step of the email graph |
-| `src/evals/` | [evals.md](evals.md) | The smoke suite (`npm run smoke`, `npm run smoke:compare`), and the arithmetic of its scores: cosine similarity, and the shares and spread over repeated runs |
+| `src/evals/` | [evals.md](evals.md) | The smoke suite (`npm run smoke`, `npm run smoke:compare`), and the arithmetic of its scores: the shares and spread over repeated runs |
+| `src/similarity/` | [similarity.md](similarity.md) | The cosine similarity of two vectors, for the guards' alignment score and the smoke suite's scores |
 | `src/failures/` | [failures.md](failures.md) | Raises a failure and the failure to record it together, the first one first |
 | `src/events/` | [events.md](events.md) | The shared names and types of what happens to a request |
 | `src/logger/` | [logger.md](logger.md) | Writes the durable request log, and renders it for a person |
@@ -25,6 +26,7 @@ built, and so are the graph that writes an email and `write-email`, the command 
 | `src/helper/` | [helper.md](helper.md) | Asks the go-to-market helper for its hints about a company, through the requester |
 | `src/helper-stub/` | [helper-stub.md](helper-stub.md) | Answers in place of the go-to-market helper, on this machine |
 | `src/helper-mock/` | [helper-mock.md](helper-mock.md) | Answers in place of the helper, for testing: a real model makes up the hints for any company, and the confidence is drawn at random |
+| `src/helper-stand-in/` | [helper-stand-in.md](helper-stand-in.md) | Starts what answers for the helper on this machine, the stub or the mock, in a named scenario |
 | `src/database/` | [database.md](database.md) | Brings up Postgres, keeps its tables up to date, and records each pipeline run and its responses |
 
 How a model request passes through them:

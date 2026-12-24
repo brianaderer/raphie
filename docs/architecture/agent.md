@@ -47,7 +47,7 @@ company (every field but the confidence, which the mock draws).
 | `analyseCompany(company, parts)` | `src/agent/company-analysis.ts` | Runs the company analysis graph once: sends the fixed instructions in `src/agent/prompts/company-analysis.md` and one line each for the company's name and description (whichever the request carried) through `HandlerChatModel`, and answers with the six facts. Fails as the model call fails, or with `CompanyAnswerMisfitError`. `parts` is the handler and an optional event listener. |
 | `COMPANY_ANALYSIS_STEP` | `src/agent/company-analysis.ts` | `analyse`, the step's name in the graph. |
 | `companyFactsSchema`, `CompanyFacts`, `factsInAnswer(text)` | `src/agent/company-hints.ts` | The strict `zod` schema of the six facts (no `unknown` value in any set, at least one region, no other field), its type, and the facts in a model's text: parsed as JSON and checked against the schema. |
-| `CompanyAnswerMisfitError` | `src/agent/company-hints.ts` | The model's answer was not JSON, or not the six facts; the message names what did not fit, in `zod`'s words. |
+| `CompanyAnswerMisfitError` | `src/helper-mock/company-answer-misfit.ts` | The model's answer was not JSON, or not the six facts; the message names what did not fit, in `zod`'s words. |
 
 ## How it works
 
@@ -222,6 +222,8 @@ linter, so the text a model reads changes only when a person changes it.
   `ModelRequest` type the prompt is returned as.
 - `zod`, for the facts' schema, in `src/agent/company-hints.ts`, which imports nothing from
   LangChain.
+- [The helper mock](helper-mock.md): `CompanyAnswerMisfitError`
+  (`src/helper-mock/company-answer-misfit.ts`), which `factsInAnswer` raises.
 - [Model requests](model.md): the handler. [The database](database.md): `RunRecorder`.
   [Events](events.md): the listeners' types, the event names and the hints events.
 - [The helper client](helper.md): `GoToMarketHelper`, `HelperUnavailableError`, `CompanyHints`.
@@ -236,9 +238,8 @@ linter, so the text a model reads changes only when a person changes it.
 
 - [The command line](cli.md): `src/cli/test-model.ts` makes the saver, runs `runHello` and prints
   its answer; `src/cli/write-email.ts` runs `writeEmail`, reads `inputsSavedUnder` to resume, and
-  prints from the events and the answer; `src/cli/helper-stand-in.ts` gives `analyseCompany` to
-  the helper mock.
-- [The helper mock](helper-mock.md) names `CompanyAnswerMisfitError`.
+  prints from the events and the answer; and
+  [the helper stand-in](helper-stand-in.md) gives `analyseCompany` to the helper mock.
 - [The smoke suite](evals.md) runs `writeEmail`, reads `emailHistory`, and uses the `tone` and
   `company_info` segments.
 - `tests/agent/`, with `tests/support/email-graph.ts` for the email graph's tests.

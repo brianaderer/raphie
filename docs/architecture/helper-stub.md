@@ -1,4 +1,4 @@
-# Helper stand-in
+# Helper stub
 
 [← Architecture index](README.md)
 
@@ -71,9 +71,10 @@ Node's `http` only.
 
 ## Used by
 
-- `src/cli/helper-stand-in.ts`, which `src/cli.ts` calls to start it for one run, and closes it at
-  the end.
-- `src/cli/stub-flag.ts`, which takes the scenarios' names from `StubScenario`.
+- [The helper stand-in](helper-stand-in.md): `src/helper-stand-in/helper-stand-in.ts`, which
+  `src/cli.ts` calls to start it for one run, and closes it at the end, and
+  `src/helper-stand-in/scenarios.ts`, which takes the stub's scenario names from `StubScenario`.
+- `src/cli/stub-flag.ts`, for which a bare flag means `StubScenario.AsSpecified`.
 - [The helper mock](helper-mock.md), which is a `HelperResponder` and uses its 503 body.
 
 ## Configuration and data

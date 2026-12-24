@@ -1,13 +1,9 @@
+import { SCENARIOS, type StandInScenario } from "../helper-stand-in/scenarios.ts";
 import { StubScenario } from "../helper-stub/helper-stub.ts";
 import { UsageError } from "./command.ts";
 
 /** The flag that has a stand-in on this machine answer for the helper (plans/06-helper-stub.md). */
 export const STUB_FLAG = "--helper-stub";
-/** The scenario in which the helper mock answers, asking a model (plans/14-helper-mock.md). */
-export const MODELLED_SCENARIO = "modelled";
-/** Every scenario the flag can name: the stub's own, and the mock's. */
-export type StandInScenario = StubScenario | typeof MODELLED_SCENARIO;
-export const SCENARIOS: readonly string[] = [...Object.values(StubScenario), MODELLED_SCENARIO];
 
 export interface ProgramArguments {
   /** The scenario asked for with the flag, when the flag was given. */

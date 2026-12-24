@@ -748,8 +748,7 @@ From the review of the email command:
   skip the removal of secrets, and error bodies from a service are printed to the terminal
   without it.
 - Nothing writes the `emails` table yet.
-- Cleanups: the smoke suite repeats the model-handler wiring and a tone helper, the guards
-  import from the evals module, the config module has grown to hold the smoke settings, and a
+- Cleanups: the smoke suite repeats the model-handler wiring and a tone helper, the config module has grown to hold the smoke settings, and a
   few comments in the agent module describe an earlier state.
 - Tests: a test no longer catches the tool forgetting to close its database, and one
   helper-stand-in test still stops its program at 3 seconds, which can fail on a loaded machine.

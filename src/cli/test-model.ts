@@ -7,10 +7,10 @@ import { RunRecorder } from "../database/recorder.ts";
 import { EventName, type RequestEvent } from "../events/events.ts";
 import { createLogger } from "../logger/logger.ts";
 import type { CandidateFigures } from "../model/handler.ts";
+import { modelHandlerFor } from "../model/handler-from-settings.ts";
 import { Terminal } from "./ask.ts";
 import { printRequestFailure } from "./attempts.ts";
 import { type Command, EXIT_FAILED, EXIT_OK, parsedArguments } from "./command.ts";
-import { modelHandlerFor } from "./model-handler.ts";
 
 const DEFAULT_PROMPT = "Say hello in one sentence.";
 const DEFAULT_INSTRUCTIONS = "Answer plainly and briefly.";

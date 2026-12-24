@@ -1,4 +1,3 @@
-import { CompanyAnswerMisfitError } from "../agent/company-hints.ts";
 import type { HoldRange } from "../config/config.ts";
 import {
   type CompanyInRequest,
@@ -8,6 +7,7 @@ import {
   UNAVAILABLE_BODY,
 } from "../helper-stub/helper-stub.ts";
 import { withSecretsHidden, withSecretValuesRemoved } from "../logger/secrets.ts";
+import { CompanyAnswerMisfitError } from "./company-answer-misfit.ts";
 
 /**
  * A mock of the go-to-market helper endpoint that behaves as the real one was built to behave

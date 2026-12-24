@@ -25,6 +25,7 @@ for each helper request it works on, and needs `OPENAI_API_KEY`.
 | `createHelperMock(parts)` | The mock, as a `HelperResponder` that the helper's server (`startHelperServer`, [helper-stub.md](helper-stub.md)) answers valid requests with. It accepts a body with a `name`, a `description`, or both. |
 | `HelperMockParts` | `analyse`, the company analysis to ask; `random`, a source of numbers from 0 up to 1 (`Math.random` unless given); `holdRange`, the shortest and longest hold (`HOLD_RANGE` unless given); `secretsToHide`, values that must never reach an answer's body, such as the key. |
 | `CompanyAnalysis` | `(company) => Promise<object>`: what the mock asks, answering with the six facts. The program gives it `analyseCompany` from the agent package ([agent.md](agent.md)). |
+| `CompanyAnswerMisfitError` | In `src/helper-mock/company-answer-misfit.ts`: the analysis answered, and its answer was not the six facts. The message says what did not fit. |
 | `REFUSAL_SHARE`, `HOLD_SHARE`, `HOLD_RANGE` | 0.06, 0.24, and 5,700 to 14,900 ms: the figures the real endpoint was seen to show. |
 | `CONFIDENCE_DECIMAL_PLACES` | 2: the drawn confidence is rounded to this many places. |
 
@@ -61,22 +62,23 @@ The server, not the mock, sends the answer and waits out the hold; a wait ends w
 or the server closes ([helper-stub.md](helper-stub.md)). The mock keeps nothing between requests:
 two requests for the same company are two model calls.
 
-The mock imports nothing from LangChain and no provider. It names `CompanyAnswerMisfitError` from
-`src/agent/company-hints.ts`, which holds only the schema and the error.
+The mock imports nothing from LangChain, no provider and nothing from the agent package. The
+failure it tells apart, `CompanyAnswerMisfitError`, is its own, in
+`src/helper-mock/company-answer-misfit.ts`, which imports nothing; the analysis raises it.
 
 ## Uses
 
-- [The helper stand-in](helper-stub.md): the `HelperResponder` and `CompanyInRequest` types, the
+- [The helper stub](helper-stub.md): the `HelperResponder` and `CompanyInRequest` types, the
   503 body and its `error` text.
-- `src/agent/company-hints.ts` ([agent.md](agent.md)): `CompanyAnswerMisfitError`.
 - [The request log](logger.md): `withSecretsHidden` and `withSecretValuesRemoved` from
   `src/logger/secrets.ts`.
 - [Configuration](config.md): the `HoldRange` type.
 
 ## Used by
 
-- `src/cli/helper-stand-in.ts` ([cli.md](cli.md)), which puts it together for the scenario
-  `modelled`, for a command and for a pass of the smoke suite.
+- `src/helper-stand-in/helper-stand-in.ts` ([helper-stand-in.md](helper-stand-in.md)), which puts
+  it together for the scenario `modelled`, for a command and for a pass of the smoke suite.
+- [The agent](agent.md): `src/agent/company-hints.ts` raises `CompanyAnswerMisfitError`.
 - `tests/helper-mock/helper-mock.test.ts`, `tests/helper-stub/helper-stub.test.ts` and
   `tests/support/held-answer-abandoned.ts`.
 

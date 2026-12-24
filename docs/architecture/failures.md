@@ -30,9 +30,11 @@ Nothing in the project and no package.
   as failed in the database.
 - [Model requests](model.md): `src/model/handler.ts`, when a request has failed and its attempts are
   being handed to the caller's `onCallFinished` listener.
+- [The database](database.md): `src/database/embedded-postgres.ts`, when the tool's own Postgres
+  could not be given its database and is being stopped.
 
-It has no test file of its own. `tests/agent/hello.test.ts` and `tests/model/handler.test.ts` test it
-through those two callers.
+It has no test file of its own. `tests/agent/hello.test.ts`, `tests/model/handler.test.ts` and
+`tests/groundwork/start-database.test.ts` test it through those three callers.
 
 ## Configuration and data
 

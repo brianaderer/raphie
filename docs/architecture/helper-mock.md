@@ -67,6 +67,7 @@ The mock imports nothing from LangChain and no provider. It names `CompanyAnswer
 - [The helper stand-in](helper-stub.md): the `HelperResponder` and `CompanyInRequest` types, the
   503 body and its `error` text.
 - `src/agent/company-hints.ts` ([agent.md](agent.md)): `CompanyAnswerMisfitError`.
+- [Settings](config.md): the `HoldRange` type and `checkedHoldRange`.
 - [The request log](logger.md): `withSecretsHidden` and `withSecretValuesRemoved` from
   `src/logger/secrets.ts`.
 - [Configuration](config.md): the `HoldRange` type.
@@ -82,6 +83,8 @@ The mock imports nothing from LangChain and no provider. It names `CompanyAnswer
 
 It reads no settings itself. The program sets the hold range from `HELPER_MOCK_SHORTEST_HOLD_MS`
 and `HELPER_MOCK_LONGEST_HOLD_MS` when they are set, and the secret to hide from `OPENAI_API_KEY`.
+`createHelperMock` refuses a hold range whose shortest is above its longest with an
+`InvalidSettingError` that names both settings, which ends the program with exit code 2.
 It stores nothing: the model calls it causes are in the request log, whole, as every model call
 is; they are not recorded in the database (OPEN-43 in `plans/90-open-questions.md`).
 

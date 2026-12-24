@@ -18,6 +18,7 @@ environment variable itself. `src/cli.ts` passes the process's environment in.
 | `readOpenAiBaseUrl(environment)` | Answers with the address in `OPENAI_BASE_URL`, or `undefined` when it is not set. |
 | `readOpenAiPromptCaching(environment)` | Answers whether the OpenAI provider's prompt caching is on: true when `OPENAI_PROMPT_CACHING` is unset, empty or `on`, false when it is `off`; anything else raises `InvalidSettingError`. |
 | `readHelperMockHoldRange(environment)` | Answers with the helper mock's `HoldRange` ends whose variables are set, `HELPER_MOCK_SHORTEST_HOLD_MS` and `HELPER_MOCK_LONGEST_HOLD_MS`, and no others; the mock has its own defaults. |
+| `checkedHoldRange(range)` | Answers with the `HoldRange` it is given, or raises `InvalidSettingError` naming both hold variables when the shortest is above the longest. It is given the whole range, after the mock's defaults have filled the ends not set. |
 | `readProviderLimits(environment, settings)` | Answers with a model provider's `ProviderLimits`: the provider's own defaults, each replaced by its variable when that is set. |
 | `readModelName(environment, setting)` | Answers with the model a `ModelNameSetting` names: its variable's value, trimmed, or the provider's default when the variable is unset or empty. |
 | `readSmokeSettings(environment)` | Answers with the smoke suite's `SmokeSettings`: passes per case, the spending limit when set, each model's `ModelPrice`, and the results folder. |
@@ -69,7 +70,8 @@ a name and password, since that is how a database is reached.
 - `src/cli/model-handler.ts`, for `test-model`, `write-email` and the helper mock, reads the key, the OpenAI
   address and the provider's limits.
 - `src/cli/helper-stand-in.ts` reads the helper mock's hold range and the key it must hide.
-- [The helper mock](helper-mock.md) imports the `HoldRange` type.
+- [The helper mock](helper-mock.md) imports the `HoldRange` type, and `checkedHoldRange` to
+  refuse a range whose shortest is above its longest.
 - `src/database/open-database.ts` takes `DatabaseSettings`.
 - [The agent](agent.md) imports the `ConfidenceLines` type, which `buildEmailPrompt` and
   `treatmentOf` are given.

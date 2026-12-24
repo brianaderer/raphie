@@ -454,6 +454,25 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The greeting's handling of titles extended, in four commits; the rule for the
+  first name stays proposed: it has not been ruled on.
+  - `e19975a`: `src/guards/sentences.ts` exports one function that tells a title,
+    `isKnownPrefix`, and both the sentence splitter and `src/agent/salutation.ts` ask it; the
+    set of titles was built twice before.
+  - `00f301a`: a whole run of titles is passed over. "Prof. Dr. Hans Müller" was greeted
+    "Hi Dr.," and is now "Hi Hans,"; "Prof. Dr. Müller" is "Hi Prof. Dr. Müller,".
+  - `358acee`: when the word after the titles is "and" or "&" the whole typed name is greeted.
+    "Mr. and Mrs. Smith" was greeted "Hi and," and is now "Hi Mr. and Mrs. Smith,".
+  - `98708a8`: a title typed without its full stop is known. "Dr Sarah Chen" was greeted
+    "Hi Dr," and is now "Hi Sarah,"; "Ms Lee" is "Hi Ms Lee,". Only the eight listed titles
+    are known, as whole words, so "Sir Ian McKellen" is still greeted "Hi Sir," and "Major Tom"
+    "Hi Major,". Where a sentence ends is unchanged: the splitter asks only about a word that
+    ends in punctuation.
+  - The commit that adds this entry: the smoke suite's check C6 (`src/evals/checks.ts`) looks
+    for the name `firstNameOf` in `src/agent/salutation.ts` gives, the same function the
+    greeting is written with, so it no longer fails a recipient typed with a title.
+  Tests: `tests/agent/salutation.test.ts`, `tests/guards/sentences.test.ts`,
+  `tests/evals/checks.test.ts`. Nothing sent to the model changed.
 - 2026-12-23: The greeting no longer takes a title for the first name, in the commit that adds
   this entry (`src/agent/salutation.ts`, `tests/agent/salutation.test.ts`). Before it,
   "Dr. Sarah Chen" was greeted "Hi Dr.," and "Ms. Lee" "Hi Ms.,". Now a title typed first is

@@ -52,7 +52,8 @@ export function salutationFrame(inputs: SalutationInputs): EmailFrame {
   };
 }
 
-function firstNameOf(recipientName: string): string {
+/** The name the greeting uses, which the smoke suite's check looks for (src/evals/checks.ts). */
+export function firstNameOf(recipientName: string): string {
   const words = wordsOf(recipientName);
   const titleCount = countOfLeadingTitles(words);
   const [firstName, ...familyNames] = words.slice(titleCount);

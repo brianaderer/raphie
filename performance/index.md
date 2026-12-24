@@ -13,6 +13,8 @@ How to read them, and what they cannot tell, is in [README.md](README.md).
 | 2026-12-23 | `ca0ea25` | brief-payments | 5 of 5 | 5 of 5 | 5 of 5 | 1 of 5 | 1 of 5 | 0.855 | 0.710 | 0.852 | 0.532 | -0.141 | 0.561 | 13.8 s |
 | 2026-12-23 | `02a6bfb` | brief-operator | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.802 | 0.750 | 0.555 | 0.549 | 0.110 | 0.566 | 10.5 s |
 | 2026-12-23 | `02a6bfb` | brief-payments | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.870 | 0.698 | 0.838 | 0.632 | -0.101 | 0.568 | 10.7 s |
+| 2026-12-24 | `01f0a77` | brief-operator | 5 of 5 | 4 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.850 | 0.768 | 0.590 | 0.899 | 0.021 | 0.565 | 10.9 s |
+| 2026-12-24 | `01f0a77` | brief-payments | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.892 | 0.732 | 0.808 | 0.765 | -0.008 | 0.552 | 24.4 s |
 
 ## The runs
 
@@ -42,3 +44,10 @@ Run from `7db2c82` with the refined wording not yet committed; `02a6bfb` is the 
 
 Whole run: [`performance/runs/2026-12-23T23-39-37.319Z-02a6bfb/report.md`](runs/2026-12-23T23-39-37.319Z-02a6bfb/report.md), [`results.json`](runs/2026-12-23T23-39-37.319Z-02a6bfb/results.json). 5 passes per case; writing model `gpt-5.5`, embedding model `text-embedding-3-small`; 10 writing calls, 11 embedding calls, 18840 input tokens, 7626 output tokens.
 
+### 2026-12-24, commit `01f0a77`
+
+The closing paragraph reworded after a prompt review: it asks whether the offer as a whole is worth the reader's time and repeats none of the email's details; the direct tone gives how long the call takes, the warm tone presents it as informal and names the result for the reader's team.
+
+Run from `01f0a77` as committed, with nothing uncommitted. One first draft on `brief-operator` was rejected by the guards and rewritten.
+
+Whole run: [`performance/runs/2026-12-24T00-13-03.276Z-01f0a77/report.md`](runs/2026-12-24T00-13-03.276Z-01f0a77/report.md), [`results.json`](runs/2026-12-24T00-13-03.276Z-01f0a77/results.json). 5 passes per case; writing model `gpt-5.5`, embedding model `text-embedding-3-small`; 11 writing calls, 11 embedding calls, 21707 input tokens, 8924 output tokens.

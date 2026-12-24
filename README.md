@@ -447,6 +447,28 @@ existing machinery to dial in our accuracy over time.
 I would also expand the testing suite. Edge cases, like a rewrite after the guards reject a
 draft, aren't pinned and tested yet. We also don't have any cost benchmarking.
 
+### Known gaps
+
+These came out of code review during the build. None of them blocked a release, and each is
+written down so it isn't lost.
+
+- The test that guards the Postgres shutdown fix depends on timing. It would usually pass even
+  with the fix removed. I would replace it with one that holds the server's start back on
+  purpose, so the stop always arrives before the process exists.
+- When the tool loses a database connection it prints a message and carries on. That message
+  has no test of its own.
+- Two runs of the tool share one Postgres, and the first to finish stops it under the second.
+  The second run no longer crashes, but its later queries fail. I would have each run count
+  itself in and out, and stop the server only when the last one leaves.
+- If recording a failure to the database also fails, the second error hides the first. I would
+  raise both together.
+- If creating the database fails right after Postgres starts, Postgres is left running.
+- The code that reads whole-number settings exists twice in the config module.
+- Only `test-endpoint` says when the helper's stand-in is answering, and the emails table
+  cannot record that hints came from a stand-in. Before the email command used the stand-in, I
+  would make every command say so and store it with the email, so a made-up confidence can
+  never be mistaken for a real one.
+
 ### Infrastructure
 
 This is a dev level stub, built as a modular monolith. In a basic deploy, I would hoist it to

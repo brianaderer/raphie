@@ -750,12 +750,33 @@ From the review of the email command:
 - The alignment score's embeddings call is not stored in the database, the checkpoint tables
   skip the removal of secrets, and error bodies from a service are printed to the terminal
   without it.
-- Nothing writes the `emails` table yet.
+- Nothing writes the `emails` table yet, so `show-email` shows an email run as its recorded
+  input and the email, not with the `To:`, `Tone:` and `Description:` lines that step 6 of
+  Getting started describes.
 - Cleanups: the smoke suite repeats the model-handler wiring and a tone helper, the guards
   import from the evals module, the config module has grown to hold the smoke settings, and a
   few comments in the agent module describe an earlier state.
 - Tests: a test no longer catches the tool forgetting to close its database, and one
   helper-stand-in test still stops its program at 3 seconds, which can fail on a loaded machine.
+
+From the review of the email viewer and the one resume:
+
+- An answer printed live by `test-model`, or printed by `resume` for a run with nothing left to
+  run, still shows a key the model repeated; only `show-email` removes it. I would remove the
+  secret values wherever saved or streamed text is printed.
+- `write-email --resume` and `test-model --resume` are now refused as unknown options, without
+  saying that the command is `resume <run key>`.
+- A `resume --from` an earlier checkpoint that fails marks a run that had succeeded as failed,
+  and `show-email` then no longer shows its answer, though the checkpoint is kept.
+- The line saying how to resume leaves out `--helper-stub`, so resuming a run that used the
+  stand-in, from a checkpoint before the helper was asked, would ask the real helper. Resumed
+  from there, the helper is asked again and the treatment chosen afresh, so the prompt is the
+  same as the first time only from the hints step on.
+- An email run stopped before its first checkpoint ends `resume` in a stack trace, and
+  `show-email` does the same for a failed run with no step left.
+- A resumed call follows today's prompt-caching setting, not the one recorded.
+- `email.txt` from step 3 of Getting started is not ignored by git.
+- `Sir` and `Major` are not known titles, so `Sir Ian McKellen` is greeted `Hi Sir,`.
 
 ### Infrastructure
 

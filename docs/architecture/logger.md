@@ -15,7 +15,8 @@ that outlives the run. It also turns those lines into text a person can read.
 | `todaysLogFile(settings)` | `src/logger/logger.ts` | The full path of the file a logger with these settings writes to today. |
 | `renderLogLine(rawLine)` | `src/logger/render.ts` | One JSON line as readable text. |
 | `withSecretsHidden(value)` | `src/logger/secrets.ts` | A copy of the value in which every field named as a secret has its value replaced by its length. |
-| `withSecretValuesRemoved(line, secretValues)` | `src/logger/secrets.ts` | The line with each of the given values replaced by its length. |
+| `withSecretValuesRemoved(text, secretValues)` | `src/logger/secrets.ts` | The text, a log line or text to be printed, with each of the given values replaced by a mark of its length. |
+| `SHORTEST_SECRET`, `DEEPEST_SEARCHED` | `src/logger/secrets.ts` | The shortest value searched for (8 characters) and the deepest nesting searched by name (100 objects). |
 
 ## How it works
 
@@ -34,7 +35,11 @@ still leaves everything up to that point.
 - *By value.* The settings carry the values of the program's own secrets (`secretValues`, worked out
   by [configuration](config.md); today the OpenAI key, and `DATABASE_URL` with its password). Each finished line is searched for them just
   before it is written, and each one found becomes `[hidden, <n> characters]`. It does not matter
-  what carried the value: a header, an error's text or an answer that repeats it.
+  what carried the value: a header, an error's text or an answer that repeats it. Each value is
+  looked for as it is and as JSON writes it (a quote as `\"`). Every place any of them occurs is
+  found first; places that overlap, or one secret inside another such as the password inside the
+  database's address, are covered by one mark as long as the stretch they cover, so removing
+  one can never leave part of another in place, whatever order the values are given in.
 - *By name.* A secret that is not ours cannot be known in advance, so the value of any field named
   `authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`, `api-key` or
   `openai_api_key`, however it is capitalised, is replaced in the same way. Lists and objects of

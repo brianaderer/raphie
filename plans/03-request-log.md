@@ -148,6 +148,11 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry: the search by value finds every place each
+  secret occurs before it replaces any, and covers overlapping places with one mark. Before,
+  it replaced the values one at a time, so a password given before the address that holds it
+  left the address's user name and host in clear, and of two overlapping values the second
+  was left in part. Boundary tests for both guards are in `tests/logger/secrets.test.ts`.
 - 2026-12-23: In the commit that adds this entry: the password in `DATABASE_URL`, and the whole
   address, are among the secret values removed from every line; the same removal now applies to
   the database's stored rows (`plans/09-database.md`).

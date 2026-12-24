@@ -13,6 +13,7 @@ import {
   DatabaseStartError,
   type RunningDatabase,
 } from "../../src/database/embedded-postgres.ts";
+import { failureOf } from "../support/failure-of.ts";
 import { freePort } from "../support/free-port.ts";
 
 // Creating a Postgres folder and starting the server takes seconds, more on a busy machine.
@@ -152,6 +153,27 @@ describe("bringing up the embedded Postgres", () => {
         expect(String(failure)).toContain("password authentication failed");
         expect(existsSync(join(directory, "postmaster.pid"))).toBe(false);
       } finally {
+        await stopPostgresLeftIn(directory);
+      }
+    },
+  );
+
+  test(
+    "when its database cannot be made and stopping it fails too, the failure says both, the first first",
+    STARTS_POSTGRES,
+    async () => {
+      const directory = join(folder, "data");
+      const first = await bringUp(directory);
+      await runQuery(first.url, "alter role raphie password 'not the one the tool uses'");
+      await first.stop();
+      const stop = vi.spyOn(EmbeddedPostgres.prototype, "stop");
+      stop.mockRejectedValueOnce(new Error("the stop failed"));
+      try {
+        const failure = await failureOf(bringUpEmbeddedDatabase(optionsIn(directory)));
+        expect(String(failure)).toMatch(/password authentication failed.*the stop failed/s);
+        expect((failure as AggregateError).errors[0]).toBeInstanceOf(DatabaseStartError);
+      } finally {
+        stop.mockRestore();
         await stopPostgresLeftIn(directory);
       }
     },

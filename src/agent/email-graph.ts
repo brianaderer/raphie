@@ -156,15 +156,6 @@ export async function emailOf(runKey: string, reading: EmailReading): Promise<st
   return state.passed.email;
 }
 
-/** The inputs a run was started with, from its latest checkpoint; none when nothing is saved under the key. */
-export async function inputsSavedUnder(
-  runKey: string,
-  reading: EmailReading,
-): Promise<EmailInputs | undefined> {
-  const latest = (await emailHistory(runKey, reading)).at(-1);
-  return latest?.values.inputs as EmailInputs | undefined;
-}
-
 /** The step a run that stopped part-way was on: the next one its last checkpoint had to run. */
 export async function emailStoppedAt(runKey: string, reading: EmailReading): Promise<string> {
   return stepAheadOf(readingGraph(reading), runKey);

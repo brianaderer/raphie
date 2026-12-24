@@ -304,14 +304,14 @@ a live model or the real helper.
 - input ending after two answers names the third question, calls nothing, exit 2;
 - `--tone formal` and `--recipient ''` are refused with exit 2 and nothing asked.
 
-`tests/cli/write-email-resume.test.ts`:
-
-- a run whose model failed, resumed under its key once the model answers, asks the helper
-  nothing again, asks the model once, and prints the email, exit 0;
-- a finished run resumed prints the same email and calls nothing;
-- a run that ended with every draft rejected, resumed, prints its failure and calls nothing,
-  exit 1;
-- an unknown key is refused, naming it, exit 2, and no run is created.
+*(Superseded: `tests/cli/write-email-resume.test.ts`, which held `write-email --resume`: a run
+whose model failed resumed under its key, a finished run resumed, a run with every draft
+rejected resumed, and an unknown key refused. The file is removed with the option; the same
+cases for an email run are held by `tests/cli/resume.test.ts` and the end-to-end cases of
+`plans/16-end-to-end-tests.md`.)* `tests/cli/write-email.test.ts` holds that `write-email --resume
+<key>` is an option the command does not have: exit 2, naming it, no run created, nothing sent;
+and that a run the model failed ends with `To resume it: npm run cli -- resume <key>`.
+`tests/cli/usage.test.ts` holds that `help` lists `resume <run key>` and no `--resume`.
 
 `tests/cli/usage.test.ts` changes: no command now runs `write-email` (shown by its first
 question on standard error), `help` prints the usage and exits 0, and an unknown command still
@@ -375,6 +375,12 @@ its options, the program with no command running it, and its exit codes.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Built, in the commit that adds this entry: `write-email --resume` removed, as the
+  Decided entry on the one resume requires. `src/cli/email-inputs.ts` no longer reads the
+  option, so `write-email --resume <key>` is an unknown option, exit 2; `src/cli/write-email.ts`
+  always starts a new run under a new key; `inputsSavedUnder` is gone from
+  `src/agent/email-graph.ts`; a run that stopped prints `To resume it: npm run cli -- resume
+  <key>` (`src/cli/email-outcome.ts`). `tests/cli/write-email-resume.test.ts` is removed.
 - 2026-12-23: The line that built `write-email` (`build/email`, 62f4625) joined this one, in the
   merge commit that adds this entry. `write-email` and `resume` now show an email run the same
   way, through `src/cli/email-run.ts`: the email alone on standard output, the run's key, the

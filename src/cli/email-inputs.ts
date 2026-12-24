@@ -3,7 +3,7 @@ import { parsedArguments, UsageError } from "./command.ts";
 
 /**
  * What the person asks write-email for (plans/02-command-line.md, write-email): the four inputs
- * given as options, each checked as a typed answer is, or the key of a run to resume.
+ * given as options, each checked as a typed answer is. A run is resumed with `resume`, not here.
  */
 
 export type InputName = keyof EmailInputs;
@@ -15,15 +15,6 @@ export const INPUT_OPTIONS: Record<InputName, string> = {
   companyDescription: "description",
   tone: "tone",
 };
-
-const RESUME_OPTION = "resume";
-
-export interface EmailRequest {
-  /** The inputs given as options; the rest are asked. */
-  given: Partial<EmailInputs>;
-  /** The key of the run to resume, when one was given. */
-  resumeKey?: string;
-}
 
 /** An answer, typed or given as an option, that cannot be used, and why. */
 export class RefusedAnswerError extends Error {
@@ -53,23 +44,21 @@ function toneNamed(answer: string): Tone {
   return tone;
 }
 
-/** The command's options read and checked; anything written wrong is a `UsageError`. */
-export function emailRequestFrom(commandArguments: string[]): EmailRequest {
+/**
+ * The inputs given as options, read and checked; the rest are asked. Anything written wrong,
+ * an option the command does not have among them, is a `UsageError`.
+ */
+export function inputsGivenIn(commandArguments: string[]): Partial<EmailInputs> {
   const { values, positionals } = parsedArguments(commandArguments, {
     recipient: { type: "string" },
     company: { type: "string" },
     description: { type: "string" },
     tone: { type: "string" },
-    resume: { type: "string" },
   });
   if (positionals.length > 0) {
     throw new UsageError(`write-email takes options only, not "${positionals.join(" ")}".`);
   }
-  const given = givenInputs(values);
-  const resumeKey = values[RESUME_OPTION];
-  if (resumeKey === undefined) return { given };
-  refuseInputsWithAResume(given);
-  return { given, resumeKey: checkedResumeKey(resumeKey) };
+  return givenInputs(values);
 }
 
 function givenInputs(values: Record<string, string | undefined>): Partial<EmailInputs> {
@@ -89,18 +78,4 @@ function optionValueOf(name: InputName, option: string, value: string): string {
     if (!(error instanceof RefusedAnswerError)) throw error;
     throw new UsageError(`--${option}: ${error.message}`);
   }
-}
-
-function refuseInputsWithAResume(given: Partial<EmailInputs>): void {
-  const options = Object.keys(given).map((name) => `--${INPUT_OPTIONS[name as InputName]}`);
-  if (options.length === 0) return;
-  throw new UsageError(
-    `--${RESUME_OPTION} takes no input option (${options.join(", ")}): a run's inputs are saved with it and cannot change.`,
-  );
-}
-
-function checkedResumeKey(resumeKey: string): string {
-  const trimmed = resumeKey.trim();
-  if (trimmed === "") throw new UsageError(`--${RESUME_OPTION} needs a run's key.`);
-  return trimmed;
 }

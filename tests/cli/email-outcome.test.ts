@@ -21,7 +21,7 @@ describe("write-email's failure, when a condition's code raises", () => {
     const failure = new ConditionCouldNotRunError("no em dash", new Error("broken"));
     expect(linesShownFor(failure)).toEqual([
       'The guards\' condition "no em dash" could not run: broken',
-      "To resume it: npm run cli -- write-email --resume run-1",
+      "To resume it: npm run cli -- resume run-1",
     ]);
   });
 });

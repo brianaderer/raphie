@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { checkpointerFor } from "../agent/checkpointer.ts";
-import { inputsSavedUnder, writeEmail } from "../agent/email-graph.ts";
-import type { EmailInputs } from "../agent/email-state.ts";
-import type { Database } from "../database/database.ts";
+import { writeEmail } from "../agent/email-graph.ts";
 import type { Command } from "./command.ts";
-import { type EmailRequest, emailRequestFrom } from "./email-inputs.ts";
+import { inputsGivenIn } from "./email-inputs.ts";
 import { askForWhatIsMissing } from "./email-questions.ts";
 import { EmailRunPrinter } from "./email-run.ts";
 
@@ -19,28 +16,16 @@ import { EmailRunPrinter } from "./email-run.ts";
 export const writeEmailCommand: Command = {
   name: "write-email",
   usage:
-    "write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct|warm] | --resume <run key>",
+    "write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct|warm]",
   summary:
     "Ask the four questions the options leave out and write the email; the email alone goes to standard output.",
   async run(commandArguments, context) {
-    const request = emailRequestFrom(commandArguments);
+    const given = inputsGivenIn(commandArguments);
     const printer = new EmailRunPrinter(context);
     return context.withDatabase(async (database) => {
-      const { runKey, inputs } = await runAskedFor(request, database);
+      const inputs = await askForWhatIsMissing(given);
+      const runKey = randomUUID();
       return printer.runIn(database, runKey, (parts) => writeEmail({ runKey, inputs }, parts));
     });
   },
 };
-
-/** A run resumed with the inputs saved under its key; otherwise the questions, and a key. */
-async function runAskedFor(
-  request: EmailRequest,
-  database: Database,
-): Promise<{ runKey: string; inputs: EmailInputs }> {
-  const { resumeKey, given } = request;
-  const reading = { checkpointer: await checkpointerFor(database) };
-  const saved = resumeKey === undefined ? undefined : await inputsSavedUnder(resumeKey, reading);
-  if (resumeKey !== undefined && saved !== undefined) return { runKey: resumeKey, inputs: saved };
-  const inputs = await askForWhatIsMissing(given);
-  return { runKey: resumeKey ?? randomUUID(), inputs };
-}

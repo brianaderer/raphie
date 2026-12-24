@@ -97,8 +97,9 @@ questions and the progress still on the screen. The four answers can be given as
 npm run cli -- --helper-stub high-confidence write-email --recipient 'Jordan Quill' --company 'Riverline Sportsbook' --description 'A sportsbook with many settlement questions on weekend fixtures' --tone direct
 ```
 
-A run that stopped part-way prints `To resume it:` and the command that continues it from its last
-checkpoint without paying again for a draft already written. Without a key it prints
+A run that stopped part-way prints `To resume it: npm run cli -- resume <run key>`: that command
+continues it from its last checkpoint without paying again for a draft already written (step 6).
+`write-email` has no resume option of its own; `write-email --resume` ends with exit code 2. Without a key it prints
 `OPENAI_API_KEY is not set. Put it in .env (see .env.example).` and asks nothing.
 
 ### 4. Call the helper's stand-in
@@ -193,7 +194,11 @@ continues from the run's last; for a finished run there is nothing left to run, 
 `Run: <key>`, the saved answer, the provider, the model, the log's path and the tally, and sends
 nothing. With `--from` and the id of an earlier checkpoint it runs the steps after it again:
 you see the request's lines and the answer as `test-model` shows them, and the model is sent the
-same body as the first time, byte for byte. The new checkpoints are listed after the old ones,
+same body as the first time, byte for byte. A run of `write-email` is resumed the same way and
+shows what `write-email` shows: the email alone on standard output, and on standard error the
+key, the lines of any step run again, the alignment score, the key again and the log's path; its
+checkpoints are `input`, `__start__`, `hints`, `prompt`, `write`, `guards` and `alignment`.
+The new checkpoints are listed after the old ones,
 the first of them ending `resumed from <id>`. It needs the key from step 2, as it may ask the
 model again.
 
@@ -223,11 +228,10 @@ Run `npm run cli -- help` to see this list. `npm run cli` with nothing after it 
 | Command | What it does |
 |---|---|
 | `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions, leaving out any an option answered, writes the email through the agent, and prints it alone on standard output; the questions, the progress, the alignment score, the run's key and the log's path go to standard error. Ends with 1 when no email could be written, and 2 when an option is wrong or input ends before the four are answered. |
-| `write-email --resume <run key>` | Continues a run that stopped part-way from its last checkpoint, or prints a finished run's saved email and score (or its failure) without calling anything. A key with nothing saved under it starts a new run under that key. |
 | `help` | Prints this list. |
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
 | `test-model [prompt] [--instructions '<text>']` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database under a new run key, which it prints first. |
-| `list-checkpoints <run key>` | Lists the run's checkpoints, oldest first: each one's id, the step whose result it holds (`input`, `__start__`, `hello` for a `test-model` run; `hints`, `prompt`, `write`, `guards` for an email run), and its time in UTC to the millisecond. Needs no key and calls no model. |
+| `list-checkpoints <run key>` | Lists the run's checkpoints, oldest first: each one's id, the step whose result it holds (`input`, `__start__`, `hello` for a `test-model` run; `hints`, `prompt`, `write`, `guards`, `alignment` for an email run), and its time in UTC to the millisecond. Needs no key and calls no model. |
 | `resume <run key> [--from <checkpoint id>]` | The one command that resumes a run, of either graph. Continues it from that checkpoint, or from its last when none is named, and asks nothing: the checkpoint holds the prompt and the model the run first used, so the call goes out with the same body as the first time. A run with nothing left to run prints its saved answer or email and sends nothing. Needs the OpenAI key. |
 | `show-log [file]` | Prints a log file in readable form: today's, unless you name one. |
 | `show-email [run key]` | Lists the recorded prompts, newest first, and asks which one to show; with a run's key, shows that one without asking. Shows the email's body exactly as stored or, for a `test-model` run, the model's saved answer; a failed run's step and error; or that the run has not finished. Only reads: no model, no file written, no row changed. |

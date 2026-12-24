@@ -441,6 +441,20 @@ describe("a finished model call", () => {
     };
     expect(await failureOf(handler.complete(REQUEST, { onCallFinished }))).toBe(cannotKeep);
   });
+
+  test("that failed and cannot be kept raises the request's failure first, with the reason it was not kept", async () => {
+    const { handler } = await handlerAnswering(UNAVAILABLE);
+    const cannotKeep = new Error("the database is unreachable");
+    const onCallFinished = async () => {
+      throw cannotKeep;
+    };
+    const failure = (await failureOf(
+      handler.complete(REQUEST, { onCallFinished }),
+    )) as AggregateError;
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect(failure.errors[0]).toBeInstanceOf(RequestBudgetSpentError);
+    expect(failure.errors[1]).toBe(cannotKeep);
+  });
 });
 
 describe("the model a run first used", () => {

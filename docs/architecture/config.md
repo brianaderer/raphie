@@ -20,9 +20,11 @@ environment variable itself. `src/cli.ts` passes the process's environment in.
 | `readHelperMockHoldRange(environment)` | Answers with the helper mock's `HoldRange` ends whose variables are set, `HELPER_MOCK_SHORTEST_HOLD_MS` and `HELPER_MOCK_LONGEST_HOLD_MS`, and no others; the mock has its own defaults. |
 | `readProviderLimits(environment, settings)` | Answers with a model provider's `ProviderLimits`: the provider's own defaults, each replaced by its variable when that is set. |
 | `readModelName(environment, setting)` | Answers with the model a `ModelNameSetting` names: its variable's value, trimmed, or the provider's default when the variable is unset or empty. |
+| `readSmokeSettings(environment)` | Answers with the smoke suite's `SmokeSettings`: passes per case, the spending limit when set, each model's `ModelPrice`, and the results folder. |
+| `readSpendingLimit(value, name?)` | A limit in dollars above zero, or `undefined` when none is given; `name` is the setting or option an error names. |
 | `hasCredentials(url)` | Whether a URL carries a user name or a password. |
 | `InvalidSettingError`, `MissingSettingError`, `MalformedSecretError` | A setting a person must correct. Each message names the variable; the last never repeats the value. |
-| `RequestPolicy`, `ProviderLimits`, `ProviderLimitSettings`, `ModelNameSetting`, `LogSettings`, `DatabaseSettings`, `EmbeddedDatabaseSettings`, `Settings`, `Environment`, `LogLevel` | The types and the enum of levels that other modules share. |
+| `RequestPolicy`, `ProviderLimits`, `ProviderLimitSettings`, `ModelNameSetting`, `ConfidenceLines`, `HoldRange`, `SmokeSettings`, `ModelPrice`, `LogSettings`, `DatabaseSettings`, `EmbeddedDatabaseSettings`, `Settings`, `Environment`, `LogLevel` | The types and the enum of levels that other modules share. |
 
 ## How it works
 
@@ -71,7 +73,9 @@ a name and password, since that is how a database is reached.
 - `src/database/open-database.ts` takes `DatabaseSettings`.
 - [The agent](agent.md) imports the `ConfidenceLines` type, which `buildEmailPrompt` and
   `treatmentOf` are given.
-- `src/cli/command.ts`, [the request log](logger.md), [the requester](requester.md) and
+- [The smoke suite](evals.md) reads the settings, its own among them, and the embedding model's
+  name.
+- `src/cli/command.ts`, `src/cli/email-status.ts`, [the request log](logger.md), [the requester](requester.md) and
   [model requests](model.md) import its types; the log also uses the `LogLevel` enum.
 
 ## Configuration and data
@@ -81,7 +85,7 @@ variable, and `README.md` explains each.
 
 | Variable | Default |
 |---|---|
-| `OPENAI_API_KEY` | none; needed only by `write-email`, `test-model`, `resume` and `--helper-stub modelled` |
+| `OPENAI_API_KEY` | none; needed by `write-email`, `test-model`, `resume`, `--helper-stub modelled` and the smoke suite |
 | `HELPER_URL` | the endpoint in the brief |
 | `HELPER_ATTEMPT_TIMEOUT_MS` | `20000` |
 | `HELPER_MAX_ATTEMPTS` | `3` |
@@ -97,7 +101,10 @@ variable, and `README.md` explains each.
 | `OPENAI_PROMPT_CACHING` | `on` |
 | `OPENAI_ATTEMPT_TIMEOUT_MS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_TOTAL_BUDGET_MS`, `OPENAI_FIRST_BACKOFF_MS` | the matching `HELPER_` limit |
 | `OPENAI_SLOW_ALERT_MS` | `5000`, stated in `src/model/providers/openai.ts` |
-| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small`, stated in `src/model/providers/openai.ts`; read by no command yet |
+| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small`, stated in `src/model/providers/openai.ts`; read by the smoke suite; `write-email` uses the default |
+| `SMOKE_LIMIT_USD`, `SMOKE_PRICES` | none; the smoke suite does not start without them (`--limit-usd` can stand in for the first) |
+| `SMOKE_PASSES_PER_CASE` | `5` |
+| `SMOKE_RESULTS_DIRECTORY` | `evals/results` |
 | `DATABASE_URL` | unset: the tool runs its own Postgres ([database.md](database.md)) |
 | `DATABASE_DIRECTORY` | `data/postgres` |
 | `DATABASE_PORT` | `54329` |

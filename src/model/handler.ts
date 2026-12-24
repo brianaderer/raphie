@@ -5,6 +5,7 @@ import {
   type RequestEvent,
   type RequestEventListener,
 } from "../events/events.ts";
+import { keepingTheFirstFailure } from "../failures/first-failure.ts";
 import type {
   AttemptContext,
   AttemptOutcome,
@@ -132,7 +133,7 @@ export class ModelRequestHandler {
     };
     const { requestId, answer, attempts } = await this.run(chosen, operation, listeners).catch(
       async (failure: unknown) => {
-        await finished(attemptsOf(failure));
+        await keepingTheFirstFailure(failure, () => finished(attemptsOf(failure)));
         throw failure;
       },
     );

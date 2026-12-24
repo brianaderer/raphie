@@ -14,8 +14,8 @@ It is stubbed in now, ahead of the email itself, with those commands.
 `test-endpoint` exists to drive the requester and the log by hand against a real service before
 anything is built on them.
 
-A fourth command, `write-email` *(name proposed)*, is the one the brief asks for and is not
-built. It asks the brief's four questions at the terminal (the recipient's name, the company's
+A fourth command, `write-email` *(name proposed)*, is the one the brief asks for, and is built
+(`85f3d77`). It asks the brief's four questions at the terminal (the recipient's name, the company's
 name, a short description of the company, and the tone, "direct" or "warm"), runs the email
 graph of `plans/10-agent.md` on the answers, and prints the finished email. While it runs, the
 person is told when the tool is waiting on the helper and is shown the status of each draft as
@@ -75,6 +75,7 @@ flowchart TD
   HY --> DR[per draft: writing, checking, then passed or rejected with each issue's rule and place]
   HN --> DR
   DR -- "the model fails after the requester's retries" --> MX[each attempt's outcome; the key, how to resume, the log; exit 1]
+  DR -- "the model answers with no text" --> EX[a line naming the model; the key, how to resume, the log; exit 1]
   DR -- "a condition raises" --> CX[the condition's name and error; the key, how to resume, the log; exit 1]
   DR -- "a checkpoint cannot be saved" --> SX[say so; the key, the log; exit 1]
   DR -- "every draft rejected" --> AX[failure: the last draft, labelled rejected, and its issues; no email on standard output; the key, the log; exit 1]
@@ -215,6 +216,7 @@ succeed, 2 written wrong).
 | an email, the helper down after its retries (row C15) | the line saying there were no hints and why, then as above | the email | 0 |
 | an email, no alignment score | as above, with the line saying why there is no score | the email | 0 |
 | the model fails after the requester's retries | each attempt's outcome, the key, that the run can be resumed with `resume <key>`, the log | nothing | 1 |
+| the model answers with no text | a line naming the model and saying it answered with no text, the key, that the run can be resumed with `resume <key>`, the log; no stack trace | nothing | 1 |
 | every draft rejected | a failure: the last draft, labelled as rejected and not an email, with each of its issues, and how many drafts were written; the key, the log | nothing | 1 |
 | a condition raises | the condition's name and its error, the key, that the run can be resumed, the log | nothing | 1 |
 | a checkpoint cannot be saved | that the run stopped because a step with no checkpoint could be repeated on resume (`plans/11-checkpointer.md`), the key, the log *(not built: the saver's own error is not a named error yet, OPEN-26, so it is raised as a program error after the key and the log are printed)* | nothing | 1 |
@@ -281,6 +283,8 @@ a live model or the real helper.
   labelled as rejected with its issues, exit 1;
 - the model failing after its retries: standard output is empty, each attempt is shown, with
   the key and how to resume, exit 1;
+- the model answering with no text: standard output is empty, one line says so, with the key
+  and how to resume, and no stack trace, exit 1 (also in `tests/cli/email-outcome.test.ts`);
 - a condition that raises: its name is shown, exit 1 *(as built, in
   `tests/cli/email-outcome.test.ts`, through the function the command calls on a failed run,
   since nothing outside the process can make a condition's code raise)*;
@@ -375,6 +379,24 @@ its options, the program with no command running it, and its exit codes.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry. The
+  answer with no text keeps its line, and like every other unfinished run it now says
+  `To resume it: npm run cli -- resume <key>`: main's two tests that expected
+  `write-email --resume <key>` in that line were changed to expect `resume <key>` and no
+  `--resume` (`tests/cli/email-outcome.test.ts`, `tests/cli/write-email.test.ts`), and the table
+  of failures names `resume <key>` in both its model rows.
+- 2026-12-23: An answer from the model with no text ends `write-email` with a line for a person,
+  in the commit that adds this entry (`src/cli/email-outcome.ts`,
+  `tests/cli/write-email.test.ts`, `tests/cli/email-outcome.test.ts`): the model's name and
+  that it answered with no text, how to resume, the key and the log, exit 1. Before it, the
+  error was raised as the program's own and printed with a stack trace and no way to resume.
+  The flow, the table of failures and the list of tests gained the case. The line shows no
+  attempts, because that failure does not carry them (OPEN-16).
+- 2026-12-23: Where this plate stands now that the email line is merged (`e41d42d`): `write-email`
+  is built (`85f3d77`) and is what the program runs when no command is named. The older entries
+  below that call it planned or not built describe the time before that commit. The goal's
+  sentence on it changed to match. Still not built: a named message for a checkpoint that cannot
+  be saved (OPEN-26), and a row for the email in `emails` (OPEN-47).
 - 2026-12-23: `resume` driven end to end for both graphs, in ca80fc3
   (`tests/e2e/resume.e2e.test.ts`, `plans/16-end-to-end-tests.md`), including a run key and a
   checkpoint id that name nothing: exit 2, nothing sent, no run created.

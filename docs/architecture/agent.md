@@ -7,7 +7,7 @@
 Runs the model pipeline as LangGraph graphs. The email graph turns the four inputs a person types
 into a finished cold outreach email: it asks the helper for hints, builds the prompt, has the
 model write a draft and the guards check it, and sends a rejected draft back for a rewrite, up to
-a limit. No command runs it yet; the command and the smoke suite are to call `writeEmail`.
+a limit. The `write-email` command and the smoke suite call it, through `writeEmail`.
 
 The hello graph is the first stub, one step that asks the model to say hello; `test-model` runs
 it.
@@ -68,7 +68,10 @@ of a provider's package outside `src/model/providers/` ([model.md](model.md)).
 
 **The record.** The chat model is given the handler's listeners when it is made. The graph's step
 gives it one that stores the finished call with `storeModelCall`, so the call is in the database,
-whole, before the step goes on, and a failure to store it fails the step.
+whole, before the step goes on, and a failure to store it fails the step. When a run fails and
+marking it failed in the database fails too, both errors are raised together, the run's own first
+([failures.md](failures.md)). A new run and a resumed one end through the same function,
+`invokedAndRecorded`, so this holds for a resume as for a new run.
 
 **The prompt's segments.** Each segment is one file under `src/agent/prompt/`, a function from
 the email graph's state to its text. Fixed texts and layouts live under `src/agent/prompts/`, so
@@ -131,7 +134,9 @@ runs it; the definitions are not tied to one provider. `AVAILABLE_TOOLS` is empt
 segment is empty and left out. Nothing calls a tool's `run`.
 
 **The greeting and the sign-off.** The model writes the body only. `withSalutation` puts "Hi",
-the first word of the recipient's name and a comma on the first line, then a blank line, the
+the recipient's first name and a comma on the first line (the first word typed, or the word
+after a title from `KNOWN_PREFIXES` in `src/guards/sentences.ts`; a title with one word after it
+is kept whole, as in "Hi Ms. Lee,"), then a blank line, the
 body trimmed of the space around it, a blank line, and the sign-off: "Best," for the direct tone
 and "Warm regards," for the warm one, then "Raphie". It refuses a body whose first line, or whose
 last or second-to-last line, ends with a comma, or whose last line is the sender's name: the
@@ -245,14 +250,6 @@ included), a missing field, an empty region list, or a field the schema does not
 the hello graph it has no run recorder: its calls are in the request log whole, and not in the
 database (OPEN-43 in `plans/90-open-questions.md`).
 
-**The email's prompt, drafted and not used yet.** Every other file in `src/agent/prompts/` is draft
-text for the graph that will write the email (`plans/10-agent.md`): the fixed segments `identity.md`,
-`voice.md`, `background.md` and `instruction.md`, one text for each tone (`tone-direct.md`,
-`tone-warm.md`), and three layouts for the parts filled in on each run (`company-info.layout.md`,
-`turn-history.layout.md`, `alert.layout.md`). No code reads them. The build copies them into `dist/`
-with the rest of the folder. How the helper's confidence will be handled is in `README.md`, under "How
-the tool handles confidence"; no code applies that yet either.
-
 **Prompts are not reformatted.** `biome.json` leaves Markdown under `src/` out of the formatter and the
 linter, so the text a model reads changes only when a person changes it.
 
@@ -271,7 +268,9 @@ linter, so the text a model reads changes only when a person changes it.
   [Events](events.md): the listeners' types, the event names and the hints events.
 - [The helper client](helper.md): `GoToMarketHelper`, `HelperUnavailableError`, `CompanyHints`.
 - [The guards](guards.md): `Guards`, `BRIEF_CONDITIONS`, `noSalutationInBody` and `salutationsIn`,
-  `EmailFrame`, `ConditionCouldNotRunError`, and `scoreAlignment` with its `Embedder`.
+  `EmailFrame`, `ConditionCouldNotRunError`, and `scoreAlignment` with its `Embedder`; and
+  `KNOWN_PREFIXES` and `wordsOf`, by which the greeting tells a title from a name.
+- [Failures](failures.md): `keepingTheFirstFailure`, in `src/agent/checkpointed-run.ts`.
 - [The requester](requester.md): the three request failures, which the write step names as the
   model's.
 
@@ -284,8 +283,9 @@ linter, so the text a model reads changes only when a person changes it.
   `src/cli/list-checkpoints.ts` and `src/cli/show-email.ts` read a run through `savedRun`;
   `src/cli/helper-stand-in.ts` gives `analyseCompany` to the helper mock.
 - [The helper mock](helper-mock.md) names `CompanyAnswerMisfitError`.
-- `tests/agent/`, with `tests/support/email-graph.ts` for the email graph's tests. The smoke suite
-  (`plans/15-smoke-and-evals.md`) calls `writeEmail` too.
+- [The smoke suite](evals.md) runs `writeEmail`, reads `emailHistory`, and uses the `tone` and
+  `company_info` segments.
+- `tests/agent/`, with `tests/support/email-graph.ts` for the email graph's tests.
 
 ## Configuration and data
 

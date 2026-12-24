@@ -197,6 +197,25 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry. Its
+  `migrations/0002_emails_without_a_subject.sql` is still unchanged, and this line's 0003 and
+  0004 still follow it. The recording of a failed run raises main's `AggregateError` on a
+  resumed run too, since a new run and a resume end through the same function in
+  `src/agent/checkpointed-run.ts`; held by a test in `tests/agent/resume.test.ts`, seen to fail
+  with that function's old ending. No open question needed a new id: main uses none of OPEN-48,
+  OPEN-49 and OPEN-50.
+- 2026-12-23: Four known gaps closed, each from a test seen to fail without its code.
+  `tests/groundwork/start-database.test.ts` now holds a test that fails every time when the tool's
+  own Postgres is stopped before its process exists and the wait in `EmbeddedServer.stop()` is
+  removed; the earlier test passed about three runs in four without it (`b3f6713`, tests only).
+  `tests/database/open-database.test.ts` checks the message printed on standard error when an
+  unused connection is lost (`5807161`, tests only). When the database cannot be made right after
+  the tool's own Postgres starts, `bringUpEmbeddedDatabase` in
+  `src/database/embedded-postgres.ts` stops the server and raises `DatabaseStartError`; before,
+  Postgres was left running and the driver's own error came out (`0f0c138`). When a model call
+  fails and recording that also fails, `src/agent/checkpointed-run.ts` and
+  `src/model/handler.ts` raise both as one `AggregateError` with the first failure first, through
+  `src/failures/first-failure.ts`; before, the recorder's error hid the model's (`2c97c9f`).
 - 2026-12-23: The email line joined again at `bfb6041`, in 8d772bb. Its `migrations/0002_emails_without_a_subject.sql`
   is unchanged; this line's 0003 and 0004 follow it. Every caller this line added gives
   `Database.connect` its lost-connection listener, and `src/cli/resume.ts` and

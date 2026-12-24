@@ -95,8 +95,9 @@ Log: /path/to/raphie/logs/2026-12-23.log
 
 A draft that breaks one of the brief's rules shows `Draft 1: rejected` and each rule it broke, and
 the model is asked again, three drafts at most. Only the email goes to standard output, so
-`npm run cli -- --helper-stub high-confidence > email.txt` saves the email alone, with the
-questions and the progress still on the screen. The four answers can be given as options instead:
+`npm run --silent cli -- --helper-stub high-confidence > email.txt` saves the email alone, with the
+questions and the progress still on the screen. Without `--silent`, npm's own banner is written to
+the file too. The four answers can be given as options instead:
 
 ```bash
 npm run cli -- --helper-stub high-confidence write-email --recipient 'Jordan Quill' --company 'Riverline Sportsbook' --description 'A sportsbook with many settlement questions on weekend fixtures' --tone direct
@@ -233,7 +234,7 @@ Run `npm run cli -- help` to see this list. `npm run cli` with nothing after it 
 
 | Command | What it does |
 |---|---|
-| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions, leaving out any an option answered, writes the email through the agent, and prints it alone on standard output; the questions, the progress, the alignment score, the run's key and the log's path go to standard error. Ends with 1 when no email could be written, and 2 when an option is wrong or input ends before the four are answered. |
+| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions, leaving out any an option answered, writes the email through the agent, and prints it alone on standard output (to save it to a file, use `npm run --silent cli`, or npm's own banner is written to the file too); the questions, the progress, the alignment score, the run's key and the log's path go to standard error. Ends with 1 when no email could be written, and 2 when an option is wrong or input ends before the four are answered. |
 | `help` | Prints this list. |
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
 | `test-model [prompt] [--instructions '<text>']` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database under a new run key, which it prints first. |
@@ -266,7 +267,7 @@ while the real helper is down:
 npm run cli -- --helper-stub modelled test-endpoint --body '{"name":"Big Bet Sports"}'
 ```
 
-Press Return at the URL question, as in step 3. After a few seconds you should see `Status: 200` and
+Press Return at the URL question, as in step 4. After a few seconds you should see `Status: 200` and
 the seven hints. The hints are made up, for testing: the model gives a plausible answer for every
 field, whether or not it knows the company, and never answers `unknown`. The `confidence` is not the
 model's; it is drawn at random, evenly between 0 and 1, to two decimal places, so any company's name
@@ -360,16 +361,16 @@ The suite uses the tool's database like any run, so it starts the tool's own Pos
 ## The database
 
 The tool keeps a Postgres database: what it reads back about a run of the model pipeline, and
-the responses outside services gave it. Today only `test-model` uses it, for its run and the
-model's answers. The request log stays the full account for a person to read.
+the responses outside services gave it. `write-email`, `test-model` and the smoke suite use it, for
+their runs, the answers and the checkpoints a run is resumed from. The request log stays the full account for a person to read.
 
 **For now, the tool runs Postgres itself, as a stand-in.** `npm ci` installs real Postgres
 binaries through the `embedded-postgres` package; the tool starts them when it needs the
 database and stops them when it exits. The data is kept in `data/postgres` inside the clone,
 which git ignores, and stays from one run to the next; the server listens only on `127.0.0.1`,
 port `54329`. This is not how it would run in production: there the tool would be given the
-address of a managed Postgres in `DATABASE_URL`, and would start nothing. Run one `test-model` at
-a time: a second one started meanwhile shares the first one's Postgres, and cannot store its run once
+address of a managed Postgres in `DATABASE_URL`, and would start nothing. Run one command that
+uses the database at a time: a second one started meanwhile shares the first one's Postgres, and cannot store its run once
 the first ends and stops it (OPEN-44 in `plans/90-open-questions.md`). Docker is not used:
 the tool is not production-ready, and a container makes the data harder to get in and out.
 
@@ -425,8 +426,8 @@ To correct a key, copy it again from https://platform.openai.com/api-keys and pu
 
 The logs are never deleted by the tool. They hold the full text of every request and answer. The
 OpenAI key is replaced by its length wherever it appears in a line; what this does not catch is listed
-in `docs/architecture/logger.md`. The database holds the full text of what `test-model` sent and got
-back, with the key replaced by its length in the same way.
+in `docs/architecture/logger.md`. The database holds the full text of what `write-email`, `test-model` and the
+smoke suite sent and got back, with the key replaced by its length in the same way.
 
 ## Working on the code
 
@@ -499,8 +500,8 @@ code is built is described in `docs/architecture/README.md`.
 
 ## Primary objective
 
-This section states what the finished tool must do, taken from the brief. None of the email
-behaviour it describes is built yet; [Getting started](#getting-started) covers what runs today.
+This section states what the finished tool must do, taken from the brief. `write-email` is
+the command that does it; [Getting started](#getting-started) shows it running.
 
 Build a Node.js command-line tool that asks four questions, calls OpenAI's API, and prints an
 email that reads as if a person who understands the recipient's business wrote it.
@@ -639,8 +640,8 @@ Structure:
 The brief's two worked examples, an operator and a payments supplier, show the tailoring
 expected. They are in `docs/challenge-brief.md`.
 
-**The alignment score is a stub.** It is built as a function, `src/guards/alignment.ts`, and
-nothing calls it yet: the email command does not show it. Given a finished email, it makes one
+**The alignment score is a stub.** Once a draft has passed the rules, the program scores it
+(`src/guards/alignment.ts`) and the email command shows the score after the email. It makes one
 request to the embedding model, `text-embedding-3-small`, and returns two numbers with the
 model's name:
 
@@ -700,6 +701,49 @@ existing machinery to dial in our accuracy over time.
 
 I would also expand the testing suite. Edge cases, like a rewrite after the guards reject a
 draft, aren't pinned and tested yet. We also don't have any cost benchmarking.
+
+### Known gaps
+
+These came out of code review during the build. None of them blocked a release, and each is
+written down so it isn't lost.
+
+- Two runs of the tool share one Postgres, and the first to finish stops it under the second.
+  The second run no longer crashes, but its later queries fail. I would have each run count
+  itself in and out, and stop the server only when the last one leaves.
+- The code that reads whole-number settings exists twice in the config module.
+- Only `test-endpoint` says when the helper's stand-in is answering. `write-email` uses the
+  stand-in when it is started with `--helper-stub` and does not say so, and a resumed run
+  reuses the stand-in's hints silently. I would make every command say so and store it with
+  the run, so a made-up confidence can never be mistaken for a real one.
+
+From the review of the email command:
+
+- Two titles in a row are still greeted wrongly: `Prof. Dr. Hans Müller` gives `Hi Dr.,`, and
+  `Mr. and Mrs. Smith` gives `Hi and,`. I would skip the whole run of leading titles, and greet
+  a couple by the name as typed.
+- A model failure whose record also fails ends without the line saying how to resume, and a
+  failed stop of the tool's own Postgres hides the failure that caused it.
+- The list of titles exists twice, in the greeting and in the sentence guard.
+- A title typed without its full stop is still taken for the first name, so `Dr Sarah Chen` is
+  greeted `Hi Dr,`; I would recognise titles with or without the full stop.
+- The smoke suite's own greeting check looks for the first word typed, so it would fail a
+  correctly greeted `Dr. Sarah Chen`; I would have it use the same rule as the greeting.
+- The brief says the email must include the company's name, why its space suits automation, a
+  value proposition and a suggestion of a call. The prompt asks for all four, but no check on
+  the finished draft looks for them, so a draft missing one would still be printed. Every
+  stored smoke email and recorded run has them. I would add a check for each.
+- No stored run shows the same input written in both tones side by side.
+- A malformed embedding fails a run whose email had already passed, and a passed email waits
+  on its alignment score, up to 60 seconds.
+- The alignment score's embeddings call is not stored in the database, the checkpoint tables
+  skip the removal of secrets, and error bodies from a service are printed to the terminal
+  without it.
+- Nothing writes the `emails` table yet.
+- Cleanups: the smoke suite repeats the model-handler wiring and a tone helper, the guards
+  import from the evals module, the config module has grown to hold the smoke settings, and a
+  few comments in the agent module describe an earlier state.
+- Tests: a test no longer catches the tool forgetting to close its database, and one
+  helper-stand-in test still stops its program at 3 seconds, which can fail on a loaded machine.
 
 ### Infrastructure
 

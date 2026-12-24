@@ -418,6 +418,12 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry. The
+  nine cases passed cold after the joining, so nothing was recorded again and no live request
+  was made.
+- 2026-12-23: The three email cases recorded again (`bfb6041`), because the closing paragraph's
+  wording in the prompt had changed (`01f0a77`) and the old recordings no longer matched what the
+  program sends. The cases themselves are unchanged.
 - 2026-12-23: After the email line joined again at `bfb6041` (8d772bb), the cold run failed one
   case, the write-email resume, whose write step sent the reworded closing instructions no
   recording held. It was recorded again in 3bc135b with 5 live requests and read whole; the email

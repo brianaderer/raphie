@@ -14,8 +14,8 @@ checkpoint and does not count drafts, and no condition asks a model for anything
 Beside the conditions, `src/guards/alignment.ts` holds the alignment score, a stub: a quick
 embedding check of a finished email that returns two numbers with it and never rejects it.
 
-Nothing calls it yet. Attaching it to a step of the agent, and handling a rejection, is stage 3
-of the plan.
+The email graph runs both ([agent.md](agent.md)): the guards on every draft, and the score on the
+draft that passed. What happens after a rejection is the graph's work.
 
 ## Public interface
 
@@ -104,7 +104,10 @@ A condition imports no model package and makes no request.
 - [The agent](agent.md): the email graph's guards step checks every draft with the brief's six and
   `noSalutationInBody`, handing it the draft's kept stream and the greeting and sign-off as the
   frame; its alignment step calls `scoreAlignment` for the draft that passed.
-  `src/agent/salutation.ts` refuses a body with `salutationsIn`.
+  `src/agent/salutation.ts` refuses a body with `salutationsIn`, and tells a title before the
+  recipient's name with `KNOWN_PREFIXES` and `wordsOf` (`src/guards/sentences.ts`).
+- [The command line](cli.md): `src/cli/email-outcome.ts` prints the score and a condition's failure.
+- [The smoke suite](evals.md) runs the conditions and `scoreAlignment` on every pass.
 
 ## Configuration and data
 

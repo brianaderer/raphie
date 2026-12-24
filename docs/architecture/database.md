@@ -22,7 +22,7 @@ full account for a person to read; the database is for the program.
 | `applyMigrations(database, folder?)`, `MIGRATIONS_FOLDER` | `src/database/migrations.ts` | Applies the SQL files in `migrations/` that are not yet applied. |
 | `pipelineRuns`, `apiResponses`, `emails` | `src/database/schema.ts` | The data model, declared once with `drizzle-orm`. |
 | `DatabaseStartUpError` | `src/database/start-up-error.ts` | The kind of every error below, by which the command line knows to print the message and end with exit code 1. |
-| `DatabaseStartError`, `DatabaseNotReadyError` | `src/database/embedded-postgres.ts` | The tool's own Postgres did not start; or it started, was not accepting connections within 60 seconds, and was stopped. |
+| `DatabaseStartError`, `DatabaseNotReadyError` | `src/database/embedded-postgres.ts` | The tool's own Postgres did not start, or its database could not be made and it was stopped; or it started, was not accepting connections within 60 seconds, and was stopped. |
 | `DatabaseUnreachableError` | `src/database/database.ts` | Nothing usable answered at the address. The message leaves out the name and password in it. |
 | `MigrationFailedError` | `src/database/migrations.ts` | A migration failed; the message names it. |
 | `recordedPrompts(database)` | `src/database/recorded-prompts.ts` | Every run's prompt, newest first: its key, the graph that ran it, when it was asked (the run's start), its state (`unfinished`, `succeeded`, `failed`) and its input as recorded. Reads only. |
@@ -45,7 +45,8 @@ already running, and it is used and left running: only the process that started 
 If starting fails because another process started it a moment earlier, that one is used.
 Everything Postgres prints is appended to `logs/database.log`. A failure to start raises
 `DatabaseStartError` with Postgres's own words, the log's path, and the settings to check. A
-server not ready within 60 seconds is stopped and raises `DatabaseNotReadyError`. The package
+server not ready within 60 seconds is stopped and raises `DatabaseNotReadyError`. A server that
+started but could not be given its database is stopped too, and raises `DatabaseStartError`. The package
 spawns its process only after steps of its own, which on a busy machine can come after the wait
 has run out; stopping therefore first waits until the process exists or the start has failed,
 and then stops it, so a late start never leaves a server running.
@@ -136,8 +137,12 @@ or the start has failed.
   `src/cli/resume.ts` read a run with `runOf`, to name a key no run has and to learn its graph;
   `src/cli/command.ts` counts `RunNotFoundError` and `RunKeyTakenError` as the person's to fix.
 - [The command line](cli.md): `src/cli/show-email.ts` reads `recordedPrompts` and `resultOf`.
-- [The agent](agent.md): `src/agent/checkpointed-run.ts` records a new run, `src/agent/resume.ts`
-  confirms and restarts one, and `src/agent/call-record.ts` stores each attempt.
+- [The agent](agent.md): `src/agent/checkpointed-run.ts` records a new run, for the hello and the
+  email graph, and `src/agent/resume.ts` confirms and restarts one; both end through the same
+  function, which raises a failure to mark a run failed together with the run's own error
+  ([failures.md](failures.md)). `src/agent/call-record.ts` stores each attempt, and
+  `src/agent/checkpointer.ts` uses the pool.
+- [The smoke suite](evals.md) opens the database, records its runs and reads their responses back.
 - `tests/support/database-cluster.ts`: the tests' one Postgres, started before the tests run.
 
 ## Configuration and data

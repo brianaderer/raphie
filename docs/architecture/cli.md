@@ -51,7 +51,7 @@ one, the environment, for settings that only some commands need, the name of the
 played, if any, and `withDatabase(work)`, which opens the database ([database.md](database.md)),
 does the work with it and closes it, stopping the tool's own Postgres if this run started it. Only a
 command that uses the database calls it, so no other waits for Postgres. It closes the stand-in at
-the end. With no command it runs `write-email`; `help` prints the usage to standard output before any
+the end. A command line that names no command runs `write-email`; `help` prints the usage to standard output before any
 setting is read; an unknown command prints it to standard error, with exit code 2. An error that a person must correct is
 printed as its message alone, with exit code 2. The database's start-up errors are printed as their
 message alone, with exit code 1. Any other error is left to stop the program.
@@ -105,10 +105,12 @@ request, and the helper's client with one alerter for both, and hands `writeEmai
 lines, never printing a token, and starts a timer on each attempt at the helper so a wait past
 `HELPER_SLOW_ALERT_MS` prints `Still waiting on the helper` while it goes on.
 `src/cli/email-outcome.ts` prints the email, or the run's failure: the model's, with each attempt
-and the command that resumes it, `resume <key>`; a condition that raised, by name, with the same; every draft
+and the command that resumes it, `resume <key>`; a model that answered with no text, or a condition
+that raised, by its message, with the same; every draft
 rejected, with the last draft labelled as rejected and not an email, line by line, and its issues.
 Any other error is raised. The key and the log's path are printed last, on every ending once the
-run is named. The email is not written to the `emails` table (OPEN-47).
+run is named. The email is not written to the `emails` table: nothing in the program writes there
+yet (OPEN-47 in `plans/90-open-questions.md`).
 
 **`show-email`** (`src/cli/show-email.ts`) reads through the database's two viewer queries
 ([database.md](database.md)) and, for what only a run's checkpoints hold, through `savedRun`

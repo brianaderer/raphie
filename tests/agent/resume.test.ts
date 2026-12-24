@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { CheckpointNotFoundError } from "../../src/agent/checkpointed-run.ts";
 import { type Checkpointer, checkpointerFor } from "../../src/agent/checkpointer.ts";
 import { emailGraph, emailHistory, writeEmail } from "../../src/agent/email-graph.ts";
@@ -12,6 +12,7 @@ import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
 import { RunNotFoundError, RunRecorder } from "../../src/database/recorder.ts";
 import { FirstCandidateChooser } from "../../src/model/chooser.ts";
+import { RequestBudgetSpentError } from "../../src/requester/requester.ts";
 import { createTestDatabase, failOnConnectionLost, runQuery } from "../support/database.ts";
 import {
   EMBEDDINGS_ANSWERING,
@@ -160,6 +161,19 @@ describe("the hello graph, resumed", () => {
     await resumeHello(from, helloPartsAgainst(model, choosingTheFirst));
     expect(JSON.parse(model.received[1]?.body ?? "{}").model).toBe(SECOND_MODEL);
     expect(model.received[1]?.body).toBe(model.received[0]?.body);
+  });
+
+  test("raises the model's failure first, with the recorder's, when the failed resume cannot be recorded", async () => {
+    const failing = await serverAnswering(MODEL_UNAVAILABLE);
+    const runKey = randomUUID();
+    await failureOf(runHello({ runKey, request: REQUEST }, helloPartsAgainst(failing)));
+    const parts = helloPartsAgainst(await serverAnswering(MODEL_UNAVAILABLE));
+    const cannotRecord = new Error("the database is unreachable");
+    vi.spyOn(parts.recorder, "failRun").mockRejectedValue(cannotRecord);
+    const failure = (await failureOf(resumeHello({ runKey }, parts))) as AggregateError;
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect(failure.errors[0]).toBeInstanceOf(RequestBudgetSpentError);
+    expect(failure.errors[1]).toBe(cannotRecord);
   });
 });
 

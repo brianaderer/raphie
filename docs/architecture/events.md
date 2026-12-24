@@ -67,8 +67,8 @@ They come in that order, ending in reject or pass. A draft whose request fails o
 breaks off gets guards streaming at most, and no other. An issue (`GuardsIssue`) names the
 condition that found it, the rule in the brief's words, the sentence or sentences that broke it,
 and a plain sentence on what is wrong. The email graph's guards step hands them to its caller's
-listener ([agent.md](agent.md)). The request log does not record them, and no command shows
-them yet.
+listener ([agent.md](agent.md)). The request log does not record them; `write-email` shows
+them as each draft's status ([cli.md](cli.md)).
 
 **The hints events** (`plans/10-agent.md`). The email graph's hints step reports on the helper,
 as `HintsEvent`:
@@ -101,7 +101,9 @@ Nothing.
 - [Model requests](model.md) reads each attempt's event for the tally and the alerts, and passes
   every event on. The OpenAI provider uses the outcomes.
 - [The agent](agent.md) hands its caller's listener to the handler.
-- [The command line](cli.md): `test-model`, `write-email` and `resume` print them.
+- [The command line](cli.md): `test-model` and a hello run's `resume` print them, and `write-email`
+  and an email run's `resume` turn them into its status lines.
+- [The smoke suite](evals.md): its guards and its passes take the events' types and names.
 - [The guards](guards.md) read a request's events and emit their own, and their conditions
   report issues in the shape defined here.
 - [The agent](agent.md): the email graph emits the hints events, keeps a draft's request

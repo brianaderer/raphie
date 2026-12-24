@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { type Checkpointer, checkpointerFor } from "../../src/agent/checkpointer.ts";
 import { HELLO_STEP, runHello } from "../../src/agent/hello.ts";
 import { Database } from "../../src/database/database.ts";
@@ -51,13 +51,20 @@ async function helloAgainst(...replies: Parameters<typeof LocalServer.answering>
   const records = handlerAgainst(server, logFolder);
   const events: RequestEvent[] = [];
   const runKey = randomUUID();
+  const recorder = new RunRecorder(database, []);
   const parts = {
     handler: records.handler,
-    recorder: new RunRecorder(database, []),
+    recorder,
     checkpointer,
     onEvent: (event: RequestEvent) => events.push(event),
   };
-  return { runKey, records, events, run: () => runHello({ runKey, request: REQUEST }, parts) };
+  return {
+    runKey,
+    records,
+    events,
+    recorder,
+    run: () => runHello({ runKey, request: REQUEST }, parts),
+  };
 }
 
 async function failureOf(running: Promise<unknown>): Promise<unknown> {
@@ -163,5 +170,15 @@ describe("the hello graph", () => {
       [runKey],
     );
     expect(stored).toEqual({ status: "failed" });
+  });
+
+  test("raises the model's failure first, with the recorder's, when the failed run cannot be recorded", async () => {
+    const { run, recorder } = await helloAgainst(UNAVAILABLE);
+    const cannotRecord = new Error("the database is unreachable");
+    vi.spyOn(recorder, "failRun").mockRejectedValue(cannotRecord);
+    const failure = (await failureOf(run())) as AggregateError;
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect(failure.errors[0]).toBeInstanceOf(RequestBudgetSpentError);
+    expect(failure.errors[1]).toBe(cannotRecord);
   });
 });

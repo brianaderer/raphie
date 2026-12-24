@@ -4,8 +4,9 @@ import { readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   bringUpEmbeddedDatabase,
   DatabaseNotReadyError,
@@ -23,6 +24,8 @@ const NODES_WORKER_THREADS = Number(process.env.UV_THREADPOOL_SIZE ?? 4);
 // The threads are let go when the start gives up, or after this. A start that waits for its
 // process lets go only then; this only bounds how long such a start is held.
 const RELEASE_THE_THREADS_AFTER_MS = 200;
+// Far longer than the wait for readiness, so the stop is always asked for before the process exists.
+const PROCESS_SPAWNED_AFTER_MS = 200;
 
 let folder: string;
 let port: number;
@@ -134,6 +137,27 @@ describe("bringing up the embedded Postgres", () => {
   );
 
   test(
+    "when its database cannot be made once it has started, it is stopped and the failure is a start failure",
+    STARTS_POSTGRES,
+    async () => {
+      const directory = join(folder, "data");
+      const first = await bringUp(directory);
+      await runQuery(first.url, "alter role raphie password 'not the one the tool uses'");
+      await first.stop();
+      try {
+        const failure = await bringUpEmbeddedDatabase(optionsIn(directory)).catch(
+          (error: unknown) => error,
+        );
+        expect(failure).toBeInstanceOf(DatabaseStartError);
+        expect(String(failure)).toContain("password authentication failed");
+        expect(existsSync(join(directory, "postmaster.pid"))).toBe(false);
+      } finally {
+        await stopPostgresLeftIn(directory);
+      }
+    },
+  );
+
+  test(
     "when it is not ready within the wait, it says so and where its log is, and leaves nothing running",
     STARTS_POSTGRES,
     async () => {
@@ -171,6 +195,27 @@ describe("bringing up the embedded Postgres", () => {
     },
   );
 
+  test(
+    "when it is stopped before its process exists, nothing is left running",
+    STARTS_POSTGRES,
+    async () => {
+      const directory = join(folder, "data");
+      await (await bringUp(directory)).stop();
+      const late = startingItsProcessLate();
+      try {
+        const failing = bringUpEmbeddedDatabase({
+          ...optionsIn(directory),
+          readyWithinMs: NO_POSTGRES_IS_READY_THIS_FAST_MS,
+        }).catch((error: unknown) => error);
+        await late.startHasEnded;
+        expect(existsSync(join(directory, "postmaster.pid"))).toBe(false);
+        expect(await failing).toBeInstanceOf(DatabaseNotReadyError);
+      } finally {
+        await late.stopWhatStarted();
+      }
+    },
+  );
+
   test("what Postgres prints goes to its log file", STARTS_POSTGRES, async () => {
     await bringUp();
     expect(readFileSync(join(folder, "database.log"), "utf8")).toContain(
@@ -192,6 +237,32 @@ async function runQuery(url: string, text: string): Promise<unknown[]> {
 }
 
 /**
+ * Makes the package spawn Postgres only after a pause, so a stop asked for meanwhile finds no
+ * process. `startHasEnded` resolves once the late start is over: Postgres is ready, or has exited.
+ */
+function startingItsProcessLate() {
+  const startNow = EmbeddedPostgres.prototype.start;
+  const started: EmbeddedPostgres[] = [];
+  let tellStartHasEnded: () => void;
+  const startHasEnded = new Promise<void>((resolveEnded) => {
+    tellStartHasEnded = resolveEnded;
+  });
+  const spy = vi.spyOn(EmbeddedPostgres.prototype, "start");
+  spy.mockImplementation(async function startLate(this: EmbeddedPostgres) {
+    started.push(this);
+    await new Promise((resolveLater) => setTimeout(resolveLater, PROCESS_SPAWNED_AFTER_MS));
+    await startNow.call(this).finally(tellStartHasEnded);
+  });
+  return {
+    startHasEnded,
+    async stopWhatStarted() {
+      spy.mockRestore();
+      for (const server of started) await server.stop();
+    },
+  };
+}
+
+/**
  * Holds every one of Node's worker threads on a read from a named pipe, which waits for a writer.
  * `release` writes to each pipe, so the reads end and the threads are free again.
  */
@@ -209,6 +280,14 @@ function holdNodesWorkerThreads(inFolder: string) {
       await Promise.all(reads);
     },
   };
+}
+
+/** Only a failing run leaves one: the server is asked to stop, and waited for, so the folder can go. */
+async function stopPostgresLeftIn(directory: string): Promise<void> {
+  const lockFile = join(directory, "postmaster.pid");
+  if (!existsSync(lockFile)) return;
+  process.kill(Number(readFileSync(lockFile, "utf8").split("\n")[0]), "SIGINT");
+  await expect.poll(() => existsSync(lockFile), { timeout: 10_000 }).toBe(false);
 }
 
 async function listenOn(portToTake: number): Promise<Server> {

@@ -241,6 +241,31 @@ owner typed, it is the release branch's worktree).
 
 Files staged for other work stay staged and are not part of the new commit.
 
+**The chain's fast mode.** The owner asks for it with `/push-chain --fast`, or in the message that
+carries `/push-chain`. It is a set of instructions in `.claude/skills/push-chain/SKILL.md`: no script
+here knows of it, and none behaves differently under it. Every stage still runs. What changes:
+
+- the documentation, the clean-code review and the brief check each run once, together, with no
+  second pass;
+- only a critical finding holds the release. The skill lists what counts: a leaked secret, lost user
+  data, the product broken on an ordinary path, a breach of the rules for text a model reads, a
+  stand-in answering unannounced, or a test that cannot fail guarding one of these. It is fixed in one
+  commit, test first, which the reviewer reads once more; a second critical finding in the fix stops
+  the run and goes to the owner;
+- the boot test runs once, from GitHub after `main` has moved;
+- reviewers and boot tests make no copy of the project and install nothing.
+
+It never skips the build and tests of the gathered branches, `.githooks/pre-push`, the run on GitHub
+before `main` moves, or the rule that a branch with a held-back commit is not gathered.
+
+**The laundry list.** In either mode, a finding that does not hold a release becomes one sentence in
+`README.md`, under "Known gaps", added in a documentation-only commit before the push. After the
+release, whoever ran the chain hands the list to subagents in one batch, grouped so that no two edit
+the same files. Each works on its own branch, marks it ready and does not push. The next release
+gathers those branches and removes the items they closed. An item that needs the owner's choice is
+also logged in `plans/90-open-questions.md` and stays on the list; one whose fix needs a paid model
+call stays with that reason beside it.
+
 **The tests.** `tests/hooks/test_push_checks.sh` builds throwaway git repositories under
 `.test-tmp/` in the repository, with a bare repository standing in for the remote, and removes
 them when it ends, along with `.test-tmp/` itself when nothing else is in it. It needs no

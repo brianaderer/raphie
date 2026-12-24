@@ -49,6 +49,11 @@ export interface CommandContext {
   withDatabase<Result>(work: (database: Database) => Promise<Result>): Promise<Result>;
 }
 
+/** Said before the helper is asked, so that no one mistakes the stand-in's answer for another address's. */
+export function standInLine(scenario: string): string {
+  return `The helper's stand-in is answering, playing "${scenario}".`;
+}
+
 export interface Command {
   name: string;
   /** How the command is written, shown in the usage. */

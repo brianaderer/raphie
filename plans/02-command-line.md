@@ -386,6 +386,10 @@ its options, the program with no command running it, and its exit codes.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: `--help` and `-h` print the usage and exit 0, as `help` does, in the commit that
+  adds this entry (`src/cli.ts`; tests in `tests/cli/usage.test.ts`). Before, each was refused
+  as an unknown command. `write-email` and `resume` say when the helper's stand-in is answering
+  (`plans/06-helper-stub.md`).
 - 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
   commit that adds this entry. `write-email` keeps its helper rules (a helper unavailable after
   its retries, or an answer that cannot be read, ends the run with no email and exit 1) and loses

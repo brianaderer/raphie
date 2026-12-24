@@ -312,6 +312,9 @@ describe("an email run, through the same commands", () => {
     });
     expect(resumed.exitCode, resumed.stderr).toBe(0);
     expect(resumed.stdout).toContain(PASSING_BODY);
+    expect(resumed.stderr).toContain(
+      'The helper\'s stand-in is answering, playing "high-confidence".',
+    );
     expect(helper.received).toHaveLength(0);
   });
 

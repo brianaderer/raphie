@@ -102,7 +102,8 @@ is not JSON or has no usable `name`; 404 for any other path or method; `x-reques
 the settings as its default. When the stand-in is started, by the flag, the variable or the
 default, it offers the stand-in's URL as its default, and says in its first line that the
 stand-in is answering and which scenario it plays, so no one mistakes its answer for another
-address's.
+address's. `write-email` and `resume` say the same sentence on standard error, just before the
+line that says the helper is being asked.
 
 ## Tests
 
@@ -164,6 +165,12 @@ Nothing logged. The flag's spelling is *(proposed)*.
 
 ## Change log
 
+- 2026-12-23: `write-email` and `resume` now say that the stand-in is answering and which
+  scenario it plays, as `test-endpoint` did alone, in the commit that adds this entry. The
+  sentence is `standInLine` in `src/cli/command.ts`; `src/cli/email-status.ts` prints it before
+  the line that says the helper is being asked. Tests in `tests/cli/write-email.test.ts` and
+  `tests/cli/resume.test.ts`. The four end-to-end recordings of email runs were made again,
+  since each pins what the run prints.
 - 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
   commit that adds this entry, bringing the one `resume` command. `resume` is marked as asking
   the helper (`src/cli/resume.ts`), so it gets the stand-in on the same scenario rules as

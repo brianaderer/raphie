@@ -23,6 +23,13 @@ export interface StatusLimits {
   helperSlowAlertMs: number;
 }
 
+/** What the printer is told of the run it shows. */
+export interface StatusOptions {
+  limits: StatusLimits;
+  /** The line saying the helper's stand-in is answering, when it is. */
+  standInLine?: string;
+}
+
 const TREATMENT_WORDS: Record<HintTreatment, string> = {
   [HintTreatment.KnownFacts]: "so every hint is given as fact",
   [HintTreatment.LikelyKind]: "so only the industry and the kind of company are given, as likely",
@@ -42,7 +49,13 @@ export class EmailStatusPrinter {
   private asking = Asking.Model;
   private stillWaiting: NodeJS.Timeout | undefined;
 
-  constructor(private readonly limits: StatusLimits) {}
+  private readonly limits: StatusLimits;
+  private readonly standInLines: string[];
+
+  constructor(options: StatusOptions) {
+    this.limits = options.limits;
+    this.standInLines = options.standInLine === undefined ? [] : [options.standInLine];
+  }
 
   readonly print = (event: EmailRunEvent): void => {
     for (const line of this.linesFor(event)) console.error(line);
@@ -57,7 +70,7 @@ export class EmailStatusPrinter {
     switch (event.name) {
       case EventName.HintsRequested:
         this.asking = Asking.Helper;
-        return [this.waitingLine(event.companyName)];
+        return [...this.standInLines, this.waitingLine(event.companyName)];
       case EventName.HintsReceived:
         this.asking = Asking.Model;
         return [hintsLine(event.confidence, event.treatment as HintTreatment)];

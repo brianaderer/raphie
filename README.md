@@ -80,6 +80,7 @@ tool also sets up its own Postgres in `data/postgres`, which takes a few seconds
 
 ```
 Run: 2365169b-576b-4b24-94b5-c7e08cf64110
+The helper's stand-in is answering, playing "high-confidence".
 Asking the helper about Riverline Sportsbook. Waiting up to 60 seconds in all, at most 20 for each attempt.
 Hints: confidence 0.85, so every hint is given as fact.
 Draft 1: writing
@@ -126,6 +127,7 @@ times and path, after about two seconds of retries:
 
 ```
 Run: dafabe5c-ad7c-4a6e-9225-5441b07b09c4
+The helper's stand-in is answering, playing "always-unavailable".
 Asking the helper about Riverline Sportsbook. Waiting up to 60 seconds in all, at most 20 for each attempt.
 · helper, attempt 1: answered, unavailable (503), 10 ms
 ALERT  helper  failed  http://127.0.0.1:58429/company-analysis  10 ms  attempt 1: answered, unavailable (503)
@@ -280,12 +282,13 @@ source is newer.
 
 ## Commands
 
-Run `npm run cli -- help` to see this list. `npm run cli` with nothing after it runs `write-email`.
+Run `npm run cli -- help` to see this list; `--help` and `-h` do the same. `npm run cli` with
+nothing after it runs `write-email`.
 
 | Command | What it does |
 |---|---|
 | `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions, leaving out any an option answered, writes the email through the agent, and prints it alone on standard output (to save it to a file, use `npm run --silent cli`, or npm's own banner is written to the file too); the questions, the progress, the alignment score, the run's key and the log's path go to standard error. Ends with 1 when no email could be written (the helper unavailable after its retries, the model failing, or every draft rejected), and 2 when an option is wrong or input ends before the four are answered. |
-| `help` | Prints this list. |
+| `help`, `--help` or `-h` | Prints this list. |
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
 | `test-model [prompt] [--instructions '<text>']` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database under a new run key, which it prints first. |
 | `list-checkpoints <run key>` | Lists the run's checkpoints, oldest first: each one's id, the step whose result it holds (`input`, `__start__`, `hello` for a `test-model` run; `hints`, `prompt`, `write`, `guards`, `alignment` for an email run), and its time in UTC to the millisecond. Needs no key and calls no model. |
@@ -298,8 +301,10 @@ could not be made ready, and 2 when it was typed wrong, a setting is wrong or mi
 or checkpoint id names nothing. A new run is never started under a key a run already has: that is
 refused with exit code 2, and the first run is left as it was.
 
-**The helper's stand-in.** For the go-to-market helper, `write-email` and `test-endpoint` ask the
-tool's own stand-in helper: a small server the tool starts on your machine for the run. With
+**The helper's stand-in.** For the go-to-market helper, `write-email`, `test-endpoint` and `resume`
+ask the tool's own stand-in helper: a small server the tool starts on your machine for the run.
+Each says so, and the scenario, in a line before it asks: `The helper's stand-in is answering,
+playing "modelled".` (`resume` says it only when the run it continues still has the helper to ask.) With
 nothing set it plays the scenario `modelled`. `HELPER_STUB=<scenario>` in `.env` chooses another
 for every run, and `--helper-stub <scenario>` before the command wins for one run. A value that
 is no scenario stops the program with exit code 2 and the list of scenarios. The scenarios:
@@ -338,7 +343,7 @@ model call is in the request log whole. Without `OPENAI_API_KEY` the program sto
 code 2 and `OPENAI_API_KEY is not set.`
 
 If you set `HELPER_URL` to an address of your own, and name no scenario by the flag or by
-`HELPER_STUB`, the two commands ask that address and start no stand-in. Against a helper that
+`HELPER_STUB`, the three commands ask that address and start no stand-in. Against a helper that
 answers 503 every time (try `--helper-stub always-unavailable`), `test-endpoint` tries up to three
 times, prints `No usable answer after 3 attempt(s)` with each attempt, and ends with exit code 1.
 
@@ -789,10 +794,10 @@ written down so it isn't lost.
 - Two runs of the tool share one Postgres, and the first to finish stops it under the second.
   The second run no longer crashes, but its later queries fail. I would have each run count
   itself in and out, and stop the server only when the last one leaves.
-- Only `test-endpoint` says when the helper's stand-in is answering. `write-email` asks the
-  stand-in too and does not say so, or which scenario it plays, and a resumed run
-  reuses the stand-in's hints silently. I would make every command say so and store it with
-  the run, so a made-up confidence can never be mistaken for a real one.
+- A resumed run reuses the stand-in's hints silently, and nothing stored with a run says its
+  hints came from the stand-in or which scenario it played. `write-email` and `resume` say so
+  on the terminal when they ask it; I would store it with the run too, so a made-up confidence
+  can never be mistaken for a real one.
 
 From the review of the email command:
 

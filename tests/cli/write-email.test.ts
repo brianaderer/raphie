@@ -191,6 +191,24 @@ describe("write-email, when the helper fails or is slow", () => {
     expect(helper?.received).toHaveLength(0);
   });
 
+  test("asking the stand-in: says so, and the scenario it plays, before the helper is asked", async () => {
+    const { stderr } = await writeEmail({
+      model: [modelWriting(PASSING_BODY)],
+      environment: { HELPER_STUB: "low-confidence" },
+    });
+    const [standIn, asking] = positionsIn(stderr, [
+      /^The helper's stand-in is answering, playing "low-confidence"\.$/m,
+      /^Asking the helper about /m,
+    ]);
+    expect(standIn).toBeGreaterThan(-1);
+    expect(standIn).toBeLessThan(asking ?? -1);
+  });
+
+  test("asking an address of the person's own: does not claim the stand-in is answering", async () => {
+    const { stderr } = await writeEmail({ model: [modelWriting(PASSING_BODY)] });
+    expect(stderr).not.toContain("stand-in");
+  });
+
   test("a helper slower than its slow limit: a still-waiting line comes before the hints line", async () => {
     const { stderr } = await writeEmail({
       model: [modelWriting(PASSING_BODY)],

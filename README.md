@@ -663,6 +663,12 @@ written down so it isn't lost.
 
 From the review of the email command:
 
+- Two titles in a row are still greeted wrongly: `Prof. Dr. Hans Müller` gives `Hi Dr.,`, and
+  `Mr. and Mrs. Smith` gives `Hi and,`. I would skip the whole run of leading titles, and greet
+  a couple by the name as typed.
+- A model failure whose record also fails ends without the line saying how to resume, and a
+  failed stop of the tool's own Postgres hides the failure that caused it.
+- The list of titles exists twice, in the greeting and in the sentence guard.
 - A title typed without its full stop is still taken for the first name, so `Dr Sarah Chen` is
   greeted `Hi Dr,`; I would recognise titles with or without the full stop.
 - The smoke suite's own greeting check looks for the first word typed, so it would fail a

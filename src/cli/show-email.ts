@@ -8,6 +8,7 @@ import {
   resultOf,
   type WrittenEmail,
 } from "../database/recorded-prompts.ts";
+import { withSecretValuesRemoved } from "../logger/secrets.ts";
 import { InputEndedError, Terminal } from "./ask.ts";
 import { type Command, EXIT_FAILED, EXIT_OK, parsedArguments, UsageError } from "./command.ts";
 
@@ -25,6 +26,16 @@ const NOTHING_RECORDED = "Nothing has been recorded yet: no prompt has been give
 const LONGEST_LISTED_PROMPT = 60;
 const CUT_SHORT = "…";
 
+/**
+ * Where the viewer reads from, with the secret values it must never print. What it shows was
+ * typed by a person or written by a model, either of which can have repeated a key, and the
+ * saved checkpoints are stored without their secrets removed.
+ */
+interface Records {
+  database: Database;
+  secretValues: readonly string[];
+}
+
 export const showEmail: Command = {
   name: "show-email",
   usage: "show-email [run key]",
@@ -32,9 +43,11 @@ export const showEmail: Command = {
     "List the recorded prompts and show the email one produced (for test-model's runs, the answer).",
   async run(commandArguments, context) {
     const runKey = runKeyGiven(commandArguments);
-    return context.withDatabase((database) =>
-      runKey === undefined ? chooseAndShow(database) : show(runKey, database),
-    );
+    const secretValues = context.settings.log.secretValues ?? [];
+    return context.withDatabase((database) => {
+      const records = { database, secretValues };
+      return runKey === undefined ? chooseAndShow(records) : show(runKey, records);
+    });
   },
 };
 
@@ -44,15 +57,15 @@ function runKeyGiven(commandArguments: string[]): string | undefined {
   return positionals[0];
 }
 
-async function chooseAndShow(database: Database): Promise<number> {
-  const prompts = await recordedPrompts(database);
+async function chooseAndShow(records: Records): Promise<number> {
+  const prompts = await recordedPrompts(records.database);
   if (prompts.length === 0) {
     console.log(NOTHING_RECORDED);
     return EXIT_OK;
   }
   const terminal = new Terminal();
   try {
-    return await show(await chosenFrom(prompts, terminal), database);
+    return await show(await chosenFrom(prompts, records.secretValues, terminal), records);
   } catch (error) {
     if (!(error instanceof InputEndedError)) throw error;
     return EXIT_OK;
@@ -62,9 +75,13 @@ async function chooseAndShow(database: Database): Promise<number> {
 }
 
 /** Shows the list and asks until the answer is a number on it. */
-async function chosenFrom(prompts: RecordedPrompt[], terminal: Terminal): Promise<string> {
+async function chosenFrom(
+  prompts: RecordedPrompt[],
+  secretValues: readonly string[],
+  terminal: Terminal,
+): Promise<string> {
   for (;;) {
-    printList(prompts);
+    printList(prompts, secretValues);
     const answer = await terminal.answerTo(`Which one? (1-${prompts.length})`);
     const chosen = /^\d+$/.test(answer) ? prompts[Number(answer) - 1] : undefined;
     if (chosen) return chosen.runKey;
@@ -72,25 +89,26 @@ async function chosenFrom(prompts: RecordedPrompt[], terminal: Terminal): Promis
   }
 }
 
-function printList(prompts: RecordedPrompt[]): void {
+function printList(prompts: RecordedPrompt[], secretValues: readonly string[]): void {
   console.log("Recorded prompts, newest first:");
   prompts.forEach((prompt, index) => {
     const when = prompt.askedAt.toISOString();
-    console.log(`${index + 1}. ${when}  ${prompt.state.padEnd(10)}  ${listedPromptOf(prompt)}`);
+    const listed = withSecretValuesRemoved(listedPromptOf(prompt), secretValues);
+    console.log(`${index + 1}. ${when}  ${prompt.state.padEnd(10)}  ${listed}`);
   });
 }
 
-async function show(runKey: string, database: Database): Promise<number> {
-  const result = await resultOf(database, runKey);
+async function show(runKey: string, records: Records): Promise<number> {
+  const result = await resultOf(records.database, runKey);
   printHeading(result.prompt);
   const { outcome } = result;
   switch (outcome.kind) {
     case "email":
-      return printEmail(outcome);
+      return printEmail(outcome, records.secretValues);
     case "no email":
-      return printSavedAnswer(result, database);
+      return printSavedAnswer(result, records);
     case "failed":
-      return printFailure(result, outcome.failure, database);
+      return printFailure(result, outcome.failure, records);
     case "unfinished":
       return printUnfinished(runKey);
   }
@@ -103,30 +121,29 @@ function printHeading(prompt: RecordedPrompt): void {
 }
 
 /** The body goes out last and exactly as stored: nothing added after it, nothing trimmed. */
-function printEmail(email: WrittenEmail): number {
-  console.log(`To: ${email.recipientName}, ${email.companyName}`);
-  console.log(`Tone: ${email.tone}`);
-  console.log(`Description: ${email.companyDescription}`);
-  process.stdout.write(`\n${email.body}`);
+function printEmail(email: WrittenEmail, secretValues: readonly string[]): number {
+  const shown = (text: string) => withSecretValuesRemoved(text, secretValues);
+  console.log(shown(`To: ${email.recipientName}, ${email.companyName}`));
+  console.log(shown(`Tone: ${email.tone}`));
+  console.log(shown(`Description: ${email.companyDescription}`));
+  process.stdout.write(shown(`\n${email.body}`));
   return EXIT_OK;
 }
 
-async function printSavedAnswer(result: RunResult, database: Database): Promise<number> {
-  const answer = await savedRunOf(result.prompt, database).result();
-  console.log(`Prompt: ${promptTextOf(result.prompt.input)}`);
-  process.stdout.write(`\n${answer}`);
+async function printSavedAnswer(result: RunResult, records: Records): Promise<number> {
+  const answer = await savedRunOf(result.prompt, records.database).result();
+  const shown = (text: string) => withSecretValuesRemoved(text, records.secretValues);
+  console.log(shown(`Prompt: ${promptTextOf(result.prompt.input)}`));
+  process.stdout.write(shown(`\n${answer}`));
   return EXIT_OK;
 }
 
-async function printFailure(
-  result: RunResult,
-  failure: string,
-  database: Database,
-): Promise<number> {
+async function printFailure(result: RunResult, failure: string, records: Records): Promise<number> {
   const { runKey } = result.prompt;
-  const step = await savedRunOf(result.prompt, database).stoppedAt();
-  console.log(`Prompt: ${promptTextOf(result.prompt.input)}`);
-  console.error(`The run ${runKey} failed at the step ${step}: ${failure}`);
+  const step = await savedRunOf(result.prompt, records.database).stoppedAt();
+  const shown = (text: string) => withSecretValuesRemoved(text, records.secretValues);
+  console.log(shown(`Prompt: ${promptTextOf(result.prompt.input)}`));
+  console.error(shown(`The run ${runKey} failed at the step ${step}: ${failure}`));
   return EXIT_FAILED;
 }
 

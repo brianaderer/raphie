@@ -208,6 +208,19 @@ describe("show-email, for test-model's hello runs", () => {
   });
 });
 
+describe("show-email, when a saved answer holds a secret", () => {
+  test("shows the answer with the key replaced by its length", async () => {
+    const repeatsTheKey = replyWithEvents(eventsOfAnAnswer("m", ["Your key is ", KEY, "."]));
+    const runKey = await testModelRun("what is my key?", repeatsTheKey);
+
+    const result = await showEmail([runKey]);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("Your key is [hidden, ");
+    expect(result.stdout).not.toContain(KEY);
+  });
+});
+
 describe("show-email only reads", () => {
   test("it calls no model and changes no row", async () => {
     const runKey = await testModelRun("Say hello to Jane.");

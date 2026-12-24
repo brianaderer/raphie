@@ -697,6 +697,17 @@ test bodies and subject lines (the brief's emails have no subject line yet, so I
 one), and write modules to track open and engagement rates, allowing us to further leverage the
 existing machinery to dial in our accuracy over time.
 
+I think there is still more first-paragraph alignment that can be done to make the model feel
+more human.
+
+### Tone
+
+The tool only has the two tones from the brief, direct and warm. At the moment it switches
+between them: tone is an enum, and each tone has its own section of the prompt. If tone were
+dynamic on a live copy, that wouldn't work as an enum. The prompt would have to be redrafted to
+handle dynamic tones, or perhaps the enum expanded based on what we were given. For now we have
+only what we have observed, and this may be a bit overfit depending on the spec.
+
 ### Testing
 
 I would also expand the testing suite. Edge cases, like a rewrite after the guards reject a

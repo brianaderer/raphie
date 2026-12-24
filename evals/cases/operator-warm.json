@@ -1,5 +1,6 @@
 {
   "why": "The first example's input in the other tone, so the two tones of one input can be read side by side (C11).",
+  "helperScenario": "high-confidence",
   "inputs": {
     "recipientName": "Jane Doe",
     "companyName": "Riverline Sportsbook",

@@ -49,14 +49,28 @@ export interface CommandContext {
   withDatabase<Result>(work: (database: Database) => Promise<Result>): Promise<Result>;
 }
 
+/** Said before the helper is asked, so that no one mistakes the stand-in's answer for another address's. */
+export function standInLine(scenario: string): string {
+  return `The helper's stand-in is answering, playing "${scenario}".`;
+}
+
 export interface Command {
   name: string;
   /** How the command is written, shown in the usage. */
   usage: string;
   /** One line on what it does, shown in the usage. */
   summary: string;
+  /** Set on a command that asks the helper, so the helper's stand-in is started for it. */
+  asksTheHelper?: true;
   /** Runs the command and answers with the program's exit code. */
   run(commandArguments: string[], context: CommandContext): Promise<number>;
+}
+
+/** Where the helper is for this run: the stand-in's address, or the one a person set. */
+export function helperUrlOf(context: CommandContext): string {
+  const { helperUrl } = context.settings;
+  if (helperUrl === undefined) throw new Error("This command was started with no helper to ask.");
+  return helperUrl;
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { EmailInputs, HelperAnswer } from "../agent/email-state.ts";
 import type { Verdict } from "../guards/condition.ts";
+import type { StubScenario } from "../helper-stub/helper-stub.ts";
 import type { CaseAggregate } from "./aggregate.ts";
 import type { Sample } from "./cases.ts";
 import type { CheckResult } from "./checks.ts";
@@ -22,7 +23,6 @@ export interface SuiteReport {
   limitUsd: number;
   maxDrafts: number;
   models: { writing: string[]; embedding: string[] };
-  helperUrl: string;
   /** Why the suite stopped before every pass ran; absent when it did not. */
   stop?: string;
   cases: CaseReport[];
@@ -33,7 +33,11 @@ export interface CaseReport {
   name: string;
   why: string;
   inputs: EmailInputs;
+  /** The scenario the helper's stand-in played on every pass of the case. */
+  helperScenario: string;
   sample?: Sample;
+  /** The scenario of the helper's stand-in the case's passes asked; absent when they asked helperUrl. */
+  helperStub?: StubScenario;
   passes: PassReport[];
   /** Absent when no pass of the case ran. */
   aggregate?: CaseFigures;

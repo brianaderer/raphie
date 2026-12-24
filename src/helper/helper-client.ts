@@ -66,6 +66,17 @@ export class HelperUnavailableError extends Error {
   }
 }
 
+/**
+ * The helper answered, and its answer is not hints. Nothing was retried: it did answer. It is a
+ * kind of the helper giving no usable answer, so whatever handles that handles this.
+ */
+export class HelperAnswerUnreadableError extends HelperUnavailableError {
+  constructor(attempts: AttemptRecord[]) {
+    super("The helper's answer is not an object of hints.", attempts);
+    this.name = "HelperAnswerUnreadableError";
+  }
+}
+
 /** How the alerter and the stored record name the helper. */
 export const HELPER_SERVICE = "helper";
 
@@ -136,10 +147,7 @@ function asHelperFailure(failure: unknown): unknown {
 function hintsIn(result: RunResult): CompanyHints {
   const body = result.answer.body;
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    throw new HelperUnavailableError(
-      "The helper's answer is not an object of hints.",
-      result.attempts,
-    );
+    throw new HelperAnswerUnreadableError(result.attempts);
   }
   return hintsOf(body as Record<string, unknown>);
 }

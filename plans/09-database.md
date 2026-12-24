@@ -135,7 +135,9 @@ backend), each in a schema of its own so they do not meet:
 - `tests/database/recorder.test.ts`: a started run is read back as started; finishing marks
   it; a stored response is read back whole under its run; storing the same attempt twice
   leaves one row; a key in a request's headers is stored as its length, not its value; a
-  response for an unknown run is refused.
+  response for an unknown run is refused. As built, also: the program's own secret is not stored
+  in a run's input, its failure, a request or an answer; a run never started cannot be finished or
+  failed.
 - `tests/groundwork/start-database.test.ts`: with the database down, the script brings it up
   and exits 0; with it already up, it exits 0 quickly; when it cannot be started, it exits 1
   and says what to do. As built, these are tests of the bring-up itself, since there is no
@@ -147,7 +149,9 @@ backend), each in a schema of its own so they do not meet:
 - `tests/database/open-database.test.ts`: the hook connects to `DATABASE_URL` and migrates
   it; an address nothing answers at is named without its password; with no address it starts,
   migrates and, on close, stops the tool's own Postgres.
-- `tests/database/database.test.ts`: closing waits for every connection to close.
+- `tests/database/database.test.ts`: closing waits for every connection to close. As built, also: a
+  connection the server ends while it is unused is reported, and the next query is answered on a new
+  one.
 
 `.github/workflows/checks.yml` gains a Postgres for the tests to use. As built it needs no
 change: the tests start their own from the package, which `npm ci` installs on Linux too.
@@ -161,7 +165,10 @@ change: the tests start their own from the package, which `npm ci` installs on L
 
 ## Open in this plan
 
-- OPEN-41 *(gap, not an owner call)*: nothing writes a row to the `emails` table, so a run that printed an email has no email row.
+- OPEN-47 *(gap, not an owner call)*: nothing writes a row to the `emails` table, so a run that printed an email has no email row.
+- OPEN-42: the `emails` table requires a subject and a sender's name, which an email does not have.
+- OPEN-43: whether the helper mock's model calls are recorded in the database.
+- OPEN-44: two runs share the tool's own Postgres, and the first to finish stops it under the other.
 
 The items marked *(proposed)* await sign-off.
 
@@ -184,6 +191,14 @@ The items marked *(proposed)* await sign-off.
   start-up scripts.
 
 ## Change log
+
+- 2026-12-23: `main` merged into the email line. Both lines had fixed the same two defects, and
+  `main`'s fix is kept for each: the recorder removes the program's secret values by writing what
+  it stores as JSON and removing each value from that text (`680e07b`), so the email line's
+  function that walked the data, `withSecretValuesRemovedFrom`, is gone; and the tool's own
+  Postgres waits for its process to exist before a stop (`845e940`). Kept from the email line:
+  `started_at` from the program's clock and its tests of secrets in stored rows. Every caller on
+  the email line now gives `Database.connect` its listener for a lost connection.
 
 - 2026-12-23: The `subject` column dropped from `emails`, in the commit that adds this entry:
   `migrations/0002_emails_without_a_subject.sql`, from a failing test in
@@ -208,6 +223,26 @@ The items marked *(proposed)* await sign-off.
   was left running; a stop now waits for the process to exist, or the start to fail, first.
   Found when a full test run hung; reproduced by holding Node's worker threads; held by
   `tests/groundwork/start-database.test.ts`.
+- 2026-12-23: Fixed in `845e940`: when the tool's own Postgres is not ready within the wait, it is
+  now stopped even if its process did not exist yet when the stop was asked for. Before, that stop
+  did nothing, the Postgres that appeared a moment later ran on, and the tool hung. The test is the
+  one in `tests/groundwork/start-database.test.ts` for a server not ready within the wait, which had
+  hung about one run in four; the commit records no hang in 40 runs with the fix. What remains of
+  the plate is unchanged.
+- 2026-12-23: Built in `680e07b`: the recorder removes the program's own secret values from
+  everything a run stores (its input, its failure, each request and each answer), which closes
+  OPEN-41; a connection lost while unused is reported on standard error and no longer ends the
+  program; and finishing or failing a run that was never started is refused. Tests for each are in
+  `tests/database/recorder.test.ts`, `tests/database/database.test.ts` and
+  `tests/cli/test-model.test.ts`. Still open: OPEN-42, OPEN-43, and OPEN-44, logged with this entry
+  (the first of two runs to finish stops the Postgres they share).
+- 2026-12-23: The commits of the two "Built" entries below: the database, its migration and the
+  recorder are `03505c0`; the program opening it and `test-model` storing its run are `dbb4ed7`. Since
+  `64799de` the agent stores the calls, under the step `hello` (`src/agent/call-record.ts`). The
+  tests in `tests/database/` and `tests/groundwork/start-database.test.ts` pass. Nothing writes to
+  `emails`, and calls to the helper are not stored. Three differences between plate and code are
+  logged: OPEN-41 (a key repeated in a response's text is stored in clear), OPEN-42 (`emails`
+  requires a subject and a sender) and OPEN-43 (the helper mock's model calls are not stored).
 - 2026-12-23: Built, in the commit that adds this entry, on top of `215fb71`: the program opens
   the database for a command that uses it, and its start-up errors end the program with exit
   code 1 and their message; `test-model` records its run under a new key, which it prints, and

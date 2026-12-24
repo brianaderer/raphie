@@ -532,6 +532,13 @@ The items marked *(proposed)* await sign-off.
   section markers; unknown hints left out; the drafts carry issues, not verdicts; the tools
   layout's placeholder sentence; the salutation's blank lines and its refusal by shape. Nothing
   calls these yet; no model was asked.
+- 2026-12-23: The commits of the entries below: the hello graph and the chat model of our own are
+  `64799de`; the email graph's plan, the prompt drafts and the confidence strategy in `README.md`
+  arrived in `7df169a`. `742cfa6` added a second graph to `src/agent/`, the helper mock's company
+  analysis (`plans/14-helper-mock.md`). Of the tests this plate lists, `tests/agent/hello.test.ts`
+  and `tests/cli/test-model.test.ts` exist and pass; the others wait for the email graph, of which no
+  code is built. The ruling that the model be given sports betting's working knowledge, in the
+  decision log since `42bdcf6`, is not yet carried into this plate.
 - 2026-12-23: The strategy for confidence written into `README.md`, and the push chain and
   the prompt-review skill told to keep it up to date. One real call was made with the
   drafted prompt through `test-model`, for the brief's first example with the direct tone; the

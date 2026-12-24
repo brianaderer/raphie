@@ -16,7 +16,6 @@ that outlives the run. It also turns those lines into text a person can read.
 | `renderLogLine(rawLine)` | `src/logger/render.ts` | One JSON line as readable text. |
 | `withSecretsHidden(value)` | `src/logger/secrets.ts` | A copy of the value in which every field named as a secret has its value replaced by its length. |
 | `withSecretValuesRemoved(line, secretValues)` | `src/logger/secrets.ts` | The line with each of the given values replaced by its length. |
-| `withSecretValuesRemovedFrom(value, secretValues)` | `src/logger/secrets.ts` | A copy of plain data (lists, objects, texts) with each of the given values replaced by its length in every text and every name. |
 
 ## How it works
 
@@ -81,10 +80,12 @@ run's id is left out. A line that is not a log event is shown as it is, after
 
 - [The requester](requester.md) records every request, attempt, retry and result.
 - [Alerts](alerts.md) records each alert, and each one that could not be delivered.
-- [The command line](cli.md): `test-endpoint` and `test-model` create a logger, and `show-log`
-  reads a file through `renderLogLine`.
-- [The database](database.md)'s recorder hides secrets in what it stores with `withSecretsHidden`
-  and `withSecretValuesRemovedFrom`.
+- [The command line](cli.md): `test-endpoint`, `test-model`, `write-email` and the helper mock's
+  composition create a logger, and `show-log` reads a file through `renderLogLine`.
+- [The database](database.md) hides secrets in what it stores, by name and by value, with both
+  functions in `src/logger/secrets.ts`.
+- [The helper mock](helper-mock.md) hides secrets in the 503 bodies it sends, with both functions
+  in `src/logger/secrets.ts`.
 
 ## Configuration and data
 
@@ -92,6 +93,7 @@ run's id is left out. A line that is not a log event is shown as it is, after
 (default `debug`: `trace` events are left out). The values to hide come from
 `OPENAI_API_KEY`. Git ignores `logs/`. The same folder holds the
 tally of model calls, `model-calls-<YYYY-MM-DD>.log`, which [model requests](model.md) writes
-itself and `show-log` does not read as log events.
+itself and `show-log` does not read as log events, and `database.log`, where the tool's own Postgres
+prints ([database.md](database.md)).
 
 The tests are in `tests/logger/`.

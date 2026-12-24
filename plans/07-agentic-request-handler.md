@@ -332,6 +332,11 @@ The items marked *(proposed)* await sign-off.
   attempt already holds the whole usage block. The test that the switch is the chosen
   provider's is in `tests/model/handler.test.ts`, not the provider's test file, because only the
   handler can show it. The "to be confirmed" note above is replaced by what was confirmed.
+- 2026-12-23: The commits of the three entries below, newest first: the caching switch was written
+  into this plate in `7df169a` and is not built; the lint rule that holds the invariant was built in
+  `6f05837`; the finished call handed to the caller was built in `dbb4ed7`. `742cfa6` moved the
+  putting together of the handler into `src/cli/model-handler.ts`, which `test-model` and the helper
+  mock share. The tests in `tests/model/` pass. Recording and replaying calls is not built.
 - 2026-12-23: The provider's caching switch written into the data model and the tests. Not
   built.
 - 2026-12-23: The invariant's check built, as proposed, in the commit that adds this entry: the

@@ -18,7 +18,11 @@ database's `emails` table.
 - **Node.js 24, or 26 or later**, which brings `npm`. Check with `node --version`; it should print a
   version that starts with `v24`, or with `v26` or higher. Get it from https://nodejs.org, or run `nvm install` in the clone if you use `nvm`. The
   test tool does not support Node 23 or 25.
-- An OpenAI API key, to write an email and for `test-model`. Everything else runs without one.
+- An OpenAI API key, to write an email, for `test-model` and for the `modelled` stand-in of the
+  helper. Everything else runs without one.
+
+You do not need to install or start a database: `npm ci` brings a Postgres with it, and the tool
+starts it when a command needs it.
 
 ### 1. Get the code and install
 
@@ -31,7 +35,8 @@ npm ci
 `npm ci` installs the exact versions this project names. Among them is a real Postgres, for the
 tool's database (see [The database](#the-database)), so the first install downloads more than
 usual: about 133 MB on a Mac with Apple silicon, which unpacks to about 350 MB, or about 24 MB on
-Linux on x64. It prints a line such as `added 126 packages, and audited 127 packages in 4s`; the
+Linux on x64. With the other packages, the install takes about 675 MB on that Mac, so have about
+1 GB of disk space free. It prints a line such as `added 148 packages, and audited 149 packages in 4s`; the
 numbers can differ between machines. It then reports `4 moderate severity vulnerabilities`: they
 are in an old copy of `esbuild` inside `drizzle-kit`, the tool that writes database migrations
 while developing, and none is in what the program runs. Do not run the `npm audit fix --force` it
@@ -156,7 +161,8 @@ model's answer as it is written, and then the provider, the model, the number of
 path and a line of figures starting `Tally`. The run, and every attempt with what was sent, what came
 back and when, are stored in the database. The first time, the tool also sets up its own Postgres in
 `data/postgres`, which takes a few seconds more; what Postgres prints goes to `logs/database.log`.
-Without a key it prints `OPENAI_API_KEY is not set. Put it in .env (see .env.example).`
+Without a key it prints `OPENAI_API_KEY is not set. Put it in .env (see .env.example).` and stops
+before any database is started.
 If it prints `OPENAI_API_KEY is not in a form that can be used`, the key was not copied cleanly: see
 [Settings](#settings).
 
@@ -188,7 +194,8 @@ Run `npm run cli -- help` to see this list. `npm run cli` with nothing after it 
 | `test-model [prompt] [--instructions '<text>'] [--resume <run key>]` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database. With `--resume` and a run's key, a finished run prints its saved answer without asking the model again. |
 | `show-log [file]` | Prints a log file in readable form: today's, unless you name one. |
 
-A command ends with exit code 0 when it worked, 1 when what it tried failed, and 2 when it was typed
+A command ends with exit code 0 when it worked, 1 when what it tried failed or the database it needs
+could not be made ready, and 2 when it was typed
 wrong or a setting is wrong or missing.
 
 **The helper's stand-in.** Put `--helper-stub <scenario>` before the command to have a small server on
@@ -200,6 +207,32 @@ your machine answer in place of the real helper for that run:
 | `always-unavailable` | Always a 503, so you can watch the retries fail. |
 | `high-confidence` | Always answers, with `confidence` 0.85. |
 | `low-confidence` | Always answers, with `confidence` 0.15. |
+| `modelled` | The helper mock: a real model makes up plausible hints for any company, for testing, and the `confidence` is drawn at random. Needs `OPENAI_API_KEY`, makes one real model call per helper request, and is charged to your OpenAI account. See below. |
+
+The first four have no model: they know the three companies the brief names and answer every other
+name the same way, so they are what the tests use. `modelled` is for trying the tool on any company
+while the real helper is down:
+
+```bash
+npm run cli -- --helper-stub modelled test-endpoint --body '{"name":"Big Bet Sports"}'
+```
+
+Press Return at the URL question, as in step 3. After a few seconds you should see `Status: 200` and
+the seven hints. The hints are made up, for testing: the model gives a plausible answer for every
+field, whether or not it knows the company, and never answers `unknown`. The `confidence` is not the
+model's; it is drawn at random, evenly between 0 and 1, to two decimal places, so any company's name
+can land on either side of the confidence line. Run the command again to see the other side. Two
+requests for the same company are two model calls, and may get different hints as well as a
+different confidence.
+
+It behaves as the real helper was seen to: about 6 requests in 100 get a 503 at once, with no model
+call, which `test-endpoint` retries; about 24 in 100 are held back, so the answer comes no sooner than
+5.7 to 14.9 seconds after the request (a floor, not added to the model's own time); a body with a
+`description` and no `name` is accepted. When the model fails, the answer is a 503 whose message
+begins `LLM API request failed:`; when its answer is not the six facts it is asked for, a 503 that
+says so. Every
+model call is in the request log whole. Without `OPENAI_API_KEY` the program stops at once with exit
+code 2 and `OPENAI_API_KEY is not set.`
 
 Without the flag, `test-endpoint` offers the real helper. On 2026-12-23 that answered 503 to every
 valid request (`docs/helper-endpoint-outage.md`). While it does, the command tries up to three times,
@@ -278,15 +311,17 @@ The suite uses the tool's database like any run, so it starts the tool's own Pos
 ## The database
 
 The tool keeps a Postgres database: what it reads back about a run of the model pipeline, and
-every response an outside service gave it. The request log stays the full account for a person
-to read.
+the responses outside services gave it. Today only `test-model` uses it, for its run and the
+model's answers. The request log stays the full account for a person to read.
 
 **For now, the tool runs Postgres itself, as a stand-in.** `npm ci` installs real Postgres
 binaries through the `embedded-postgres` package; the tool starts them when it needs the
 database and stops them when it exits. The data is kept in `data/postgres` inside the clone,
 which git ignores, and stays from one run to the next; the server listens only on `127.0.0.1`,
 port `54329`. This is not how it would run in production: there the tool would be given the
-address of a managed Postgres in `DATABASE_URL`, and would start nothing. Docker is not used:
+address of a managed Postgres in `DATABASE_URL`, and would start nothing. Run one `test-model` at
+a time: a second one started meanwhile shares the first one's Postgres, and cannot store its run once
+the first ends and stops it (OPEN-44 in `plans/90-open-questions.md`). Docker is not used:
 the tool is not production-ready, and a container makes the data harder to get in and out.
 
 The tables are declared in `src/database/schema.ts`. After changing that file, run
@@ -323,6 +358,7 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | `SMOKE_PRICES` | the smoke suite will not start | Each model's price in dollars per million tokens, as `model=input/output` separated by commas; an embedding model has only an input price |
 | `SMOKE_PASSES_PER_CASE` | `5` | How many passes the smoke suite runs on each case; `--passes` wins |
 | `SMOKE_RESULTS_DIRECTORY` | `evals/results` | Where the smoke suite makes one results folder per suite run |
+| `HELPER_MOCK_SHORTEST_HOLD_MS`, `HELPER_MOCK_LONGEST_HOLD_MS` | `5700`, `14900` | Under `--helper-stub modelled`, the shortest and longest time a held answer is held, from the request's arrival |
 | `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. It may carry a name and password; the address and its password are kept out of the log and out of every stored record of a run. |
 | `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
 | `DATABASE_PORT` | `54329` | The port the tool's own Postgres listens on |
@@ -340,7 +376,8 @@ To correct a key, copy it again from https://platform.openai.com/api-keys and pu
 
 The logs are never deleted by the tool. They hold the full text of every request and answer. The
 OpenAI key is replaced by its length wherever it appears in a line; what this does not catch is listed
-in `docs/architecture/logger.md`.
+in `docs/architecture/logger.md`. The database holds the full text of what `test-model` sent and got
+back, with the key replaced by its length in the same way.
 
 ## Working on the code
 
@@ -350,7 +387,7 @@ npm run check
 
 This runs everything a change must pass: the linter, the type check, the tests with coverage, the
 end-to-end tests from their recordings (below), and the build. It needs no network and no key. You should see a line such as
-`Test Files  67 passed (67)` with none failed, a coverage summary, then `Test Files  2 passed (2)` for the end-to-end tests, and no error after the build. The linter also prints
+`Test Files  69 passed (69)` with none failed, a coverage summary, then `Test Files  2 passed (2)` for the end-to-end tests, and no error after the build. The linter also prints
 `Found 1 info`, which is not a failure. The tests run the same whatever is in your `.env`.
 
 The tests run against a real Postgres. Before they start, one is brought up in a temporary folder
@@ -406,6 +443,9 @@ GitHub runs the same checks on every push and pull request (`.github/workflows/c
 code is built is described in `docs/architecture/README.md`.
 
 ## Primary objective
+
+This section states what the finished tool must do, taken from the brief. None of the email
+behaviour it describes is built yet; [Getting started](#getting-started) covers what runs today.
 
 Build a Node.js command-line tool that asks four questions, calls OpenAI's API, and prints an
 email that reads as if a person who understands the recipient's business wrote it.
@@ -574,6 +614,65 @@ Eastern on 2026-12-23.
 
 ## With more time
 
+### The helper endpoint
+
+The helper endpoint is failing. It returns 503 on every valid request, because the model it
+calls was retired on 2026-11-30. I reported it with my logs and root cause analysis
+(`docs/helper-endpoint-outage.md`), and was asked to continue and note it here. So the endpoint
+I built against is a reverse engineered stub. I worked out its behavior from the brief and from
+how the real one responds, and built a local stand-in that does the same: it calls a model for
+the hints, returns a 503 some of the time, and varies its response time. Its hints and its
+confidence are made up for testing. The tool still calls the real endpoint by default, and the
+stand-in answers when it is started with `--helper-stub modelled`. With more time, and a working
+endpoint, I would test against the real thing and tune the confidence handling to what it
+actually returns.
+
+### The prompt
+
+With more time I would do more prompt refinement. I think that where I have gotten to is solid,
+and I have tests to back it up - but I've never written a really good prompt in a few hours, and
+prompts continue to evolve over the lifecycle of a project. So what I have built is a durable
+refinement infrastructure which I have iterated a few times to show what it can do. It's
+designed to create a system to support long term, continual iterative improvement and
+stability.
+
+In a fleshed out environment I would leverage the prompt modularization I have written to A/B
+test bodies and subject lines (the brief's emails have no subject line yet, so I would add
+one), and write modules to track open and engagement rates, allowing us to further leverage the
+existing machinery to dial in our accuracy over time.
+
+### Testing
+
+I would also expand the testing suite. Edge cases, like a rewrite after the guards reject a
+draft, aren't pinned and tested yet. We also don't have any cost benchmarking.
+
+### Infrastructure
+
+This is a dev level stub, built as a modular monolith. In a basic deploy, I would hoist it to
+pods in a Kubernetes cluster as a single container image, using Argo CD to deploy, AWS or
+GitHub secrets management, etc. This sets us up for a high volume distributed deploy if
+necessary, and enables us to step into a cloud infrastructure gently. It also sets us up to
+break the modules into microservices later, but keeps iteration speed early.
+
+### Prompt injection and red team
+
+I didn't do any prompt injection defense or input sanitization. That's a major hole. The
+recipient's name, the company's name and the company description are typed in and go straight
+into the prompt, and so does the helper's answer. Any of them could carry text that tries to
+talk the model out of its instructions. I usually custom train classifier models for prompt
+injection and for subject matter alignment, and that is what I would do here. Until those were
+trained, I would sanitize and bound those inputs, mark them in the prompt as data and not
+instructions, and validate the helper's answer before it is used.
+
+I didn't red team it either. I would start with those same inputs. After that I'd feed it
+inputs built to push it toward the banned forms, and see how often the checks reject a draft.
+Edge cases come next: huge descriptions, odd punctuation in names, other languages, companies
+outside the market, and confidence values right at the lines. Last, I'd search the logs after a
+hostile run for anything that shouldn't be there, like a key. Every finding becomes a failing
+test first, same as any other change here.
+
+### The smoke suite
+
 Left out on purpose, and what each would add:
 
 - **Smoke suite cases that set the helper's answer.** The suite asks the real helper on every
@@ -613,7 +712,8 @@ prints yours), `bash` and `python3` on the machine. The check before a push also
 `npm run check`, so it needs a Node version named under
 [What you need](#what-you-need) and the packages installed by `npm ci`.
 
-To turn on the check that runs before a push, once per clone, from its root:
+Only if you will push from this clone: to turn on the check that runs before a push, once per
+clone, from its root:
 
 ```bash
 git config core.hooksPath .githooks
@@ -627,13 +727,15 @@ git config core.hooksPath
 
 You should see `.githooks`. From then on, `git push` is refused with a list of commits while it
 holds code that has not been documented and reviewed (`AGENTS.md`, rule 12). A refused push
-prints these four lines, with one line for each commit held back, and then git's own line saying
+prints these lines, with one line for each commit held back, and then git's own line saying
 it failed to push:
 
 ```
 pre-push: these commits have not been through the push chain:
   43abb14
-Run /push-chain in an agent session (or: claude -p "/push-chain"), then push again.
+Have them documented and reviewed, then push again. In an agent session, run
+  /push-chain origin/main..HEAD
+That form reviews and records and pushes nothing. /push-chain alone is the owner's release.
 To push without it, once: SKIP_PUSH_CHAIN=1 git push ...
 ```
 
@@ -641,7 +743,9 @@ When no commit is held back, the hook runs `npm run check` and shows its output.
 pushes as usual. If it fails, or if the packages are not installed, the push is refused with a line
 that says which.
 
-To see the refusal without sending anything, add `--dry-run` to the push. On a new branch git
+To see the refusal without sending anything, add `--dry-run` to the push. It shows a refusal
+only once you have made a commit that changes code; on a fresh clone git says
+`Everything up-to-date`. On a new branch git
 wants `git push -u origin <branch>`; a bare `git push` stops earlier, with git's own message about
 a missing upstream. The one-push skip shown in the message is for the repository's owner only, and it
 does not skip `npm run check`.
@@ -649,9 +753,10 @@ does not skip `npm run check`.
 Clearing a refusal means running the push chain, which needs Claude Code installed and signed in.
 How far it goes depends on how it is started:
 
-- **`/push-chain` typed by the owner goes all the way to GitHub.** It gathers the finished branches
-  into one release branch, builds and tests it, documents and reviews it, pushes it to `main`,
-  watches the run on GitHub and checks a fresh clone. No second `git push` is needed. It also
+- **`/push-chain` typed by the owner goes all the way to GitHub.** It gathers the branches their
+  agents have marked ready into one release branch, builds and tests it, documents and reviews
+  it, pushes that branch and watches its run on GitHub, moves `main` only when the run is green,
+  and checks a fresh clone. No second `git push` is needed. It also
   needs GitHub's `gh` tool, signed in, and the right to push to this repository. Do not type it
   only to clear a refusal.
 - **`/push-chain <from>..<to>`**, for example `/push-chain origin/main..HEAD`, documents and reviews

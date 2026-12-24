@@ -79,20 +79,57 @@ const UNKNOWN_COMPANY: Hints = {
   kycAmlIntensity: "unknown",
   confidence: LOW_CONFIDENCE,
 };
-const UNAVAILABLE_BODY = {
-  error: "Failed to analyze company go-to-market hints",
+/** The `error` of every 503 the real endpoint was seen to send. */
+export const HELPER_FAILURE_ERROR = "Failed to analyze company go-to-market hints";
+/** The real endpoint's 503 when it refuses a request without working on it. */
+export const UNAVAILABLE_BODY = {
+  error: HELPER_FAILURE_ERROR,
   message: "API service temporarily unavailable",
 };
 
-type Answer = { status: number; body: object | string; delayMs?: number };
+/** One answer to a request: its status, its body, and how long to hold it before it is sent. */
+export interface HelperAnswer {
+  status: number;
+  body: object | string;
+  delayMs?: number;
+}
 
-export async function startHelperStub(
+/** What a request said of the company, trimmed. A part the body did not carry is empty. */
+export interface CompanyInRequest {
+  name: string;
+  description: string;
+}
+
+/** What answers a valid request: the stub's scenarios, or the helper mock. */
+export interface HelperResponder {
+  /** Whether the request says enough of the company to be answered, or gets a 400. */
+  canAnswer(company: CompanyInRequest): boolean;
+  /** The answer, which may take time to work out. */
+  answer(company: CompanyInRequest): HelperAnswer | Promise<HelperAnswer>;
+}
+
+const NAME_REQUIRED_BODY = {
+  success: false,
+  error: 'Field "name" is required and cannot be empty',
+};
+const BROKEN_ANSWER_STATUS = 500;
+
+export function startHelperStub(
   scenario: StubScenario,
   options: StubOptions = {},
 ): Promise<HelperStub> {
-  const answerFor = answererFor(scenario, options);
+  return startHelperServer(stubResponder(scenario, options));
+}
+
+/** Serves the helper's path on a free local port, with the responder answering valid requests. */
+export async function startHelperServer(responder: HelperResponder): Promise<HelperStub> {
   const server = createServer((request, response) => {
-    readBody(request).then((body) => send(response, request, answerTo(request, body, answerFor)));
+    readBody(request)
+      .then((body) => answerTo(request, body, responder))
+      .then(
+        (answer) => send(response, request, answer),
+        (error) => send(response, request, { status: BROKEN_ANSWER_STATUS, body: String(error) }),
+      );
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
@@ -121,39 +158,46 @@ function readBody(request: IncomingMessage): Promise<string> {
 }
 
 /** The checks the real endpoint was seen to make, in the order it makes them. */
-function answerTo(
+async function answerTo(
   request: IncomingMessage,
   body: string,
-  answerFor: (name: string) => Answer,
-): Answer {
+  responder: HelperResponder,
+): Promise<HelperAnswer> {
   if (request.method !== "POST" || request.url !== HELPER_PATH)
     return { status: 404, body: "404 Not Found" };
-  const name = nameIn(body);
-  if (name === undefined) return { status: 400, body: "Malformed JSON in request body" };
-  if (name === "")
-    return {
-      status: 400,
-      body: { success: false, error: 'Field "name" is required and cannot be empty' },
-    };
-  return answerFor(name);
+  const company = companyIn(body);
+  if (company === undefined) return { status: 400, body: "Malformed JSON in request body" };
+  if (!responder.canAnswer(company)) return { status: 400, body: NAME_REQUIRED_BODY };
+  return responder.answer(company);
 }
 
-/** The name in the body: undefined when the body is not JSON, empty when it has no usable name. */
-function nameIn(body: string): string | undefined {
+/** The company in the body, or undefined when the body is not JSON. */
+function companyIn(body: string): CompanyInRequest | undefined {
   try {
     const parsed: unknown = JSON.parse(body);
-    const name =
-      typeof parsed === "object" && parsed !== null
-        ? (parsed as { name?: unknown }).name
-        : undefined;
-    return typeof name === "string" ? name.trim() : "";
+    const fields = typeof parsed === "object" && parsed !== null ? parsed : {};
+    return { name: textOf(fields, "name"), description: textOf(fields, "description") };
   } catch {
     return undefined;
   }
 }
 
-function answererFor(scenario: StubScenario, options: StubOptions): (name: string) => Answer {
-  const answerers: Record<StubScenario, (name: string) => Answer> = {
+function textOf(fields: object, field: "name" | "description"): string {
+  const value = (fields as Record<string, unknown>)[field];
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/** The stub's own scenarios all need a name, as the brief's request does. */
+function stubResponder(scenario: StubScenario, options: StubOptions): HelperResponder {
+  const answerFor = answererFor(scenario, options);
+  return {
+    canAnswer: (company) => company.name !== "",
+    answer: (company) => answerFor(company.name),
+  };
+}
+
+function answererFor(scenario: StubScenario, options: StubOptions): (name: string) => HelperAnswer {
+  const answerers: Record<StubScenario, (name: string) => HelperAnswer> = {
     [StubScenario.AsSpecified]: asSpecified(options),
     [StubScenario.AlwaysUnavailable]: () => ({ status: 503, body: UNAVAILABLE_BODY }),
     [StubScenario.HighConfidence]: (name) => ({
@@ -168,7 +212,7 @@ function answererFor(scenario: StubScenario, options: StubOptions): (name: strin
   return answerers[scenario];
 }
 
-function asSpecified(options: StubOptions): (name: string) => Answer {
+function asSpecified(options: StubOptions): (name: string) => HelperAnswer {
   const random = options.random ?? Math.random;
   const quickestSlowMs = options.quickestSlowMs ?? DEFAULT_QUICKEST_SLOW_MS;
   const slowestMs = options.slowestMs ?? DEFAULT_SLOWEST_MS;
@@ -184,7 +228,9 @@ function hintsFor(name: string): Hints {
   return KNOWN_COMPANIES.get(name.toLowerCase()) ?? UNKNOWN_COMPANY;
 }
 
-function send(response: ServerResponse, request: IncomingMessage, answer: Answer): void {
+function send(response: ServerResponse, request: IncomingMessage, answer: HelperAnswer): void {
+  // The asker went while the answer was worked out: there is no one to send it to.
+  if (response.destroyed) return;
   const isJson = typeof answer.body !== "string";
   const requestId = request.headers["x-request-id"];
   const delay = setTimeout(() => {

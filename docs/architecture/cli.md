@@ -24,7 +24,10 @@ command is named; the others exercise the parts it is built on.
 
 `--helper-stub [scenario]` or `--helper-stub=<scenario>`, before the command, answers for the helper
 from a stand-in during this run ([helper-stub.md](helper-stub.md)). With no scenario it plays
-`as-specified`. It wins over `HELPER_URL`.
+`as-specified`. It wins over `HELPER_URL`. The scenario `modelled` is the helper mock
+([helper-mock.md](helper-mock.md)), which makes one real model call per helper request and needs
+`OPENAI_API_KEY`; without it the program stops with exit code 2, naming the variable, before the
+stand-in starts.
 
 | Exit code | Meaning |
 |---|---|
@@ -51,9 +54,24 @@ setting is read; an unknown command prints it to standard error, with exit code 
 printed as its message alone, with exit code 2. The database's start-up errors are printed as their
 message alone, with exit code 1. Any other error is left to stop the program.
 
+**The stand-in** is started by `startHelperStandIn(scenario, settings)` in
+`src/cli/helper-stand-in.ts`, which checks the scenario's name (`src/cli/stub-flag.ts`). For the
+stub's scenarios it starts the stub. For `modelled` it puts the mock together, in this order: the
+model handler, the company analysis on it ([agent.md](agent.md)), the mock on the analysis with
+the hold range from the settings and the key to hide, and the server on the mock. The mock's
+model calls are written to a log of its own run in the same file as the command's.
+
+**The model handler** is put together by `modelHandlerFor(settings, { logger, alerter })` in
+`src/cli/model-handler.ts`, for `test-model`, `write-email` and the mock, each of which makes its
+own logger and terminal alerter: the OpenAI provider with its key,
+limits and address, the first-candidate chooser, the tally, the terminal alerts and the requester.
+
 **`test-model`** makes a run key, prints `Run: <key>`, and runs the agent's hello graph under it
 ([agent.md](agent.md)), which records the run, stores each attempt of the model call with what was
-sent, what came back, and when it was sent and answered, and marks the run succeeded or failed.
+sent, what came back, and when it was sent and answered, and marks the run succeeded or failed. The
+command makes the recorder with the settings' secret values, so that none of them is stored
+([database.md](database.md)). The model handler is put together before the database is opened, so
+without a key the command stops before any database is started.
 
 **`write-email`** (`src/cli/write-email.ts`) reads its options first (`src/cli/email-inputs.ts`:
 an empty value, a tone other than direct or warm, a positional word, or an input option beside
@@ -99,7 +117,7 @@ person the path. When the stand-in is answering, `test-endpoint` says so before 
 
 ## Uses
 
-- [Configuration](config.md), [the agent](agent.md), [the database](database.md), [the request log](logger.md), [the requester](requester.md),
+- [Configuration](config.md), [the agent](agent.md), [the helper mock](helper-mock.md), [the database](database.md), [the request log](logger.md), [the requester](requester.md),
   [events](events.md), [alerts](alerts.md), [model requests](model.md),
   [the helper's client](helper.md), [the guards](guards.md) (their errors and the alignment score's
   shape) and [the helper stand-in](helper-stub.md).
@@ -109,8 +127,8 @@ person the path. When the stand-in is answering, `test-endpoint` says so before 
 
 - `npm run cli`, through `tsx`, and `npm start`, through the copy compiled to `dist/`.
 - The tests in `tests/cli/`, which run it as a real child process (`tests/support/run-cli.ts`). The
-  child runs in an empty folder and is given none of the developer's `HELPER_`, `OPENAI_` or `LOG_`
-  settings. The helper's and OpenAI's addresses point at a local port that nothing answers, unless the
+  child runs in an empty folder and is given none of the developer's `HELPER_`, `OPENAI_`, `LOG_` or
+  `DATABASE_` settings. The helper's, OpenAI's and the database's addresses point at a local port that nothing answers, unless the
   test gives its own. `tests/cli/stub-flag.test.ts` tests the flag's functions directly, and
   `tests/cli/email-outcome.test.ts` the failure a condition's code raising, which no process run
   can cause. `write-email`'s tests (`tests/cli/write-email.test.ts`,
@@ -122,5 +140,5 @@ person the path. When the stand-in is answering, `test-endpoint` says so before 
 
 It holds none. `scripts/build-if-stale.js` runs before `npm start` and compiles when `dist/cli.js`
 is missing or older than the newest file in `src/`. `npm run build` compiles, then runs
-`scripts/copy-non-typescript-files.js`, which copies every file under `src/` that is not
-TypeScript (the prompt texts) to the same place under `dist/`.
+`scripts/copy-prompts.js`, which copies every folder named `prompts` under `src/` (the prompt
+texts) to the same place under `dist/`.

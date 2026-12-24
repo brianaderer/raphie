@@ -79,8 +79,7 @@ transcript is read. `tests/run-all.sh` runs them with the other tests.
 ## Used by
 
 - The `boot-up` skill (`.claude/skills/boot-up/SKILL.md`), as its first step. Nothing else calls
-  it, and no hook runs it. The `push-chain` skill reaches it through `boot-up`, to learn whether
-  another session is still working on a branch before gathering it.
+  it, and no hook runs it.
 
 ## Configuration and data
 

@@ -10,7 +10,7 @@ import { type Guard, type HelloParts, helloHistory, runHello } from "../../src/a
 import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
 import { RunRecorder } from "../../src/database/recorder.ts";
-import { createTestDatabase, runQuery } from "../support/database.ts";
+import { createTestDatabase, failOnConnectionLost, runQuery } from "../support/database.ts";
 import { LocalServer, replyWithEvents } from "../support/local-server.ts";
 import { handlerAgainst, TEST_KEY } from "../support/model-handler.ts";
 import { eventsOfAnAnswer } from "../support/openai-stream.ts";
@@ -27,7 +27,7 @@ let server: LocalServer;
 
 beforeAll(async () => {
   databaseUrl = await createTestDatabase();
-  database = await Database.connect(databaseUrl);
+  database = await Database.connect(databaseUrl, failOnConnectionLost);
   await applyMigrations(database);
   checkpointer = await checkpointerFor(database);
 });

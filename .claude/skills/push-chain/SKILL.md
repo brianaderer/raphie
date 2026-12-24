@@ -1,6 +1,6 @@
 ---
 name: push-chain
-description: Takes finished work from its branches to a confirmed main on GitHub. Typed by the owner, it gathers the finished branches into one release branch, builds and tests it, documents and reviews it once, pushes it to main, watches the run on GitHub and confirms the result from a fresh clone. Started by an agent, it does only the middle part (one documentation commit and one review for the commits about to be pushed, then the record that lets a push through) and never pushes. Takes branch names to gather, or a range (from..to) for the middle part alone.
+description: Takes finished work from its branches to a confirmed main on GitHub. Typed by the owner, it gathers the branches their agents have marked ready into one release branch, builds and tests it, documents and reviews it once, pushes the release branch and watches its run on GitHub, moves main only on green, and confirms the result from a fresh clone. Started by an agent, it does only the middle part (one documentation commit and one review for the commits about to be pushed, then the record that lets a push through) and never pushes. Takes branch names to gather, or a range (from..to) for the middle part alone.
 argument-hint: "[branch ...] | [from..to]"
 ---
 
@@ -18,6 +18,8 @@ holds.
   (`AGENTS.md`, rule 6). Run every stage, 1 to 7, without stopping to ask.
 - **An agent started it**, because a push was refused or to prepare a branch. Run stage 3 only,
   on the current branch, then report (stage 7). Do not gather, do not push, do not merge.
+  When the branch is finished, mark it ready (`.claude/hooks/mark-ready.sh`), so that the
+  owner's next run gathers it.
 - **The argument is a range** (`from..to`): stage 3 only, on that range, whoever started it.
 
 If it is not plain which of these holds, it is the second.
@@ -37,12 +39,17 @@ of commits, or `held`, with the reason. Give the owner every line as printed.
 
 - If `origin/main` holds commits the local `main` does not, stop and say so: the release would
   be built on an old base.
+- **A branch is ready only when the agent that worked on it has marked it so**
+  (`.claude/hooks/mark-ready.sh`), at the commit it now stands on. Nothing is guessed: a branch
+  nobody marked is held, however finished it looks, and so is one that has moved since its mark.
+- The chain never marks a branch on another agent's behalf. An agent marks its own branch when
+  its work is committed and its own checks pass, and says so in its report. The script runs
+  `npm run check` in the branch's worktree itself, and refuses the mark when the check fails,
+  when anything there is uncommitted, when the packages are not installed, or when no worktree
+  has the branch checked out.
+- With no argument, gather every `ready` branch.
 - With branch names as arguments, gather only those, and only the ones printed as `ready`. Name
   each one asked for that is `held`, with its reason.
-- With no argument, gather every `ready` branch.
-- The script sees files, not agents. A branch that a running session or subagent is still
-  committing to is left out even when it is printed as `ready`: check what the other sessions
-  are doing (skill: `boot-up`) before trusting the word.
 - If nothing is left to gather, say so and stop.
 
 Open the release branch in a worktree of its own and merge each branch into it, oldest first:
@@ -142,7 +149,10 @@ comments are reviewed. If none remain, skip the review and say so.
 **Check the range against the brief**, started together with the review: if any commit
 remained, start the `brief-check` subagent with the worktree `$WT` and those commits. It checks
 the code against every direct instruction in `docs/challenge-brief.md`, using the checklist
-`docs/challenge-criteria.md`. A row it reports as broken is a must-fix finding. A row not yet
+`docs/challenge-criteria.md`. A row it reports as broken is a must-fix finding. In a second
+round the check is run again only if the fix commit changes something a row of the checklist
+can depend on: when it changes only the agent tooling (`.claude/`, `.githooks/`, `tests/hooks/`,
+`tests/skills/`) or documentation, say that the first round's result stands. A row not yet
 built holds nothing back, unless the owner has said this push is the submission: then every such
 row is reported to the owner before the push is recorded.
 
@@ -188,20 +198,43 @@ HEAD.
 
 An agent that started the chain itself goes from here to stage 7.
 
-## 4. Promote to main
+## 4. Push the release branch and watch its run
 
-Only in a run the owner typed, and only once 3.8 recorded HEAD.
+Only in a run the owner typed, and only once 3.8 recorded HEAD. The checks run on GitHub before
+`main` moves, so a red mark is found while `main` still holds the last good commit.
+
+```bash
+sha=$(git rev-parse HEAD)
+git push origin "HEAD:refs/heads/$release"
+gh run list --commit "$sha" --json databaseId,workflowName,status,conclusion,url
+```
+
+- The push is an ordinary one. Git's own hook checks it again; nothing is skipped and nothing is
+  forced.
+- **Refused by the hook:** show its output and stop. Either the record and the commits disagree,
+  which is a defect in the chain, or the project's own checks failed, which is a defect in what
+  was gathered. Neither is pushed past.
+- **The pushed tree has no file under `.github/workflows/`:** there is nothing to watch. Say
+  exactly that. It is not a green mark. Go on to stage 5.
+- A run can take some seconds to appear. Ask again for up to a minute before saying none came.
+- Watch each run to its end: `gh run watch <id> --exit-status`.
+- **Red:** read the failing step (`gh run view <id> --log-failed`) and tell the owner at once,
+  with the step and its output. `main` is not moved. The release branch stays on GitHub and in
+  its worktree for inspection. The failure is a defect like any other: reproduced locally, a
+  failing test, a fix on the branch that brought it, and a new run of the chain.
+
+## 5. Promote to main
+
+Only when every run in stage 4 ended green, or there was none to watch.
 
 ```bash
 git push origin HEAD:main
 ```
 
-- The push is an ordinary one. Git's own hook checks it again; nothing is skipped and nothing is
-  forced.
-- **Refused by the hook:** show its output and stop. The record and the commits disagree, which
-  is a defect in the chain, not something to push past.
 - **Refused by GitHub because `main` moved:** stop and say so. Someone pushed while the chain
   ran; the run starts again from stage 1.
+- The push starts the workflow again, on `main`, for the commit that was just green. Watch that
+  run to its end as well and report it; a red mark here is reported the same way.
 
 Then bring the local `main` level, in the checkout that has it:
 
@@ -211,23 +244,6 @@ git -C <the checkout holding main> merge --ff-only <release branch>
 
 If that checkout has edits in the way, leave it, and tell the owner that the local `main` is
 behind GitHub and why.
-
-## 5. Watch the run on GitHub
-
-A push is not finished when it leaves the laptop (`plans/05-continuous-integration.md`).
-
-```bash
-sha=$(git rev-parse HEAD)
-gh run list --commit "$sha" --json databaseId,workflowName,status,conclusion,url
-```
-
-- **The pushed tree has no file under `.github/workflows/`:** there is nothing to watch. Say
-  exactly that. It is not a green mark.
-- A run can take some seconds to appear. Ask again for up to a minute before saying none came.
-- Watch each run to its end: `gh run watch <id> --exit-status`.
-- **Red:** read the failing step (`gh run view <id> --log-failed`) and tell the owner at once,
-  with the step and its output. `main` is not rewound (`AGENTS.md`, rule 6). The failure is a
-  defect like any other: reproduced locally, a failing test, a fix, and a new run of the chain.
 
 ## 6. Confirm what GitHub holds
 
@@ -239,9 +255,10 @@ Then run `/test-boot $sha github`, naming the pushed commit and not `main`, sinc
 `main` may have been left behind: a fresh clone from GitHub, the README followed as written,
 the project used.
 
-When both hold, remove the release worktree and delete the release branch, which `main` now
-contains. The gathered branches and their worktrees are left alone: they belong to the sessions
-that made them.
+When both hold, remove the release worktree, delete the release branch here and on GitHub
+(`git push origin --delete "$release"`), since `main` now contains it, and remove the mark of
+each gathered branch (`git update-ref -d refs/chain/ready/<branch>`). The gathered branches and
+their worktrees are left alone: they belong to the sessions that made them.
 
 ## 7. Report
 
@@ -252,8 +269,8 @@ Tell the owner, in prose and in this order:
 - the build and the tests: the commands run and their result;
 - which commits were covered, what was documented and the landed commit, the review's findings
   by severity and what was done about each, the boot test's result if it ran;
-- for a run the owner typed: the commit now on `main`, the link to the run on GitHub and its
-  result, and what the fresh clone showed;
+- for a run the owner typed: the runs on GitHub with their links and results, the commit now
+  on `main`, and what the fresh clone showed;
 - for a run an agent started: whether the push may now go. It waits for the owner's word.
 
 Each statement is marked as verified or inferred (`AGENTS.md`, rule 2). A stage that did not

@@ -40,6 +40,47 @@ export function withSecretValuesRemoved(text: string, secretValues: readonly str
   );
 }
 
+/**
+ * Text that arrives in pieces, such as a model's answer as it streams, passed on with the given
+ * secret values removed. The end of a piece that could be the start of a secret is held back
+ * until the next piece shows whether the secret follows, so no part of one is ever passed on;
+ * text that could not be is passed on at once.
+ */
+export class SecretValueStream {
+  private heldBack = "";
+  private readonly forms: string[];
+
+  constructor(
+    private readonly secretValues: readonly string[],
+    private readonly passOn: (text: string) => void,
+  ) {
+    this.forms = secretValues.filter(isLongEnoughToSearchFor).flatMap(formsWrittenOf);
+  }
+
+  write(piece: string): void {
+    const removed = withSecretValuesRemoved(this.heldBack + piece, this.secretValues);
+    const holdFrom = removed.length - this.lengthOfAStartAtTheEnd(removed);
+    this.heldBack = removed.slice(holdFrom);
+    if (holdFrom > 0) this.passOn(removed.slice(0, holdFrom));
+  }
+
+  /** Passes on what was held back: the text has ended, so no secret can complete it. */
+  end(): void {
+    if (this.heldBack !== "") this.passOn(this.heldBack);
+    this.heldBack = "";
+  }
+
+  // The longest end of the text that one of the secrets begins with, short of the whole secret.
+  private lengthOfAStartAtTheEnd(text: string): number {
+    const longestStart = Math.max(0, ...this.forms.map((form) => form.length - 1));
+    for (let length = Math.min(longestStart, text.length); length > 0; length--) {
+      const end = text.slice(-length);
+      if (this.forms.some((form) => form.startsWith(end))) return length;
+    }
+    return 0;
+  }
+}
+
 function isLongEnoughToSearchFor(secretValue: string): boolean {
   return secretValue.length >= SHORTEST_SECRET;
 }

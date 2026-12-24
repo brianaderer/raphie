@@ -158,6 +158,31 @@ describe("test-model", () => {
   });
 });
 
+describe("test-model, when the model's answer repeats the key", () => {
+  const SPLIT_AT = 12;
+  const REPEATED_IN_TWO_PIECES = replyWithEvents(
+    eventsOfAnAnswer("m", ["Your key is ", KEY.slice(0, SPLIT_AT), KEY.slice(SPLIT_AT), "."]),
+  );
+
+  test("the key is not shown as the answer streams in, though it arrives in two pieces", async () => {
+    // A database of its own: the run's checkpoints keep the answer as it was written.
+    const result = await testModel([REPEATED_IN_TWO_PIECES], {
+      DATABASE_URL: await createTestDatabase(),
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).not.toContain(KEY.slice(0, SPLIT_AT));
+    expect(result.stdout).toContain(`Your key is [hidden, ${KEY.length} characters].`);
+  });
+});
+
+describe("test-model, when the answer ends with what could be the start of the key", () => {
+  test("the end held back is printed once the answer is complete", async () => {
+    const endsLikeTheKey = replyWithEvents(eventsOfAnAnswer("m", ["Hello", " Jane, ", "test-"]));
+    const result = await testModel([endsLikeTheKey]);
+    expect(result.stdout).toContain("Hello Jane, test-\n");
+  });
+});
+
 describe("test-model, when a service repeats the key back", () => {
   const REPEATS_THE_KEY = replyWith(401, {
     error: { message: `Incorrect API key provided: ${KEY}` },

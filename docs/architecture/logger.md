@@ -16,6 +16,7 @@ that outlives the run. It also turns those lines into text a person can read.
 | `renderLogLine(rawLine)` | `src/logger/render.ts` | One JSON line as readable text. |
 | `withSecretsHidden(value)` | `src/logger/secrets.ts` | A copy of the value in which every field named as a secret has its value replaced by its length. |
 | `withSecretValuesRemoved(text, secretValues)` | `src/logger/secrets.ts` | The text, a log line or text to be printed, with each of the given values replaced by a mark of its length. |
+| `SecretValueStream(secretValues, passOn)` | `src/logger/secrets.ts` | Text arriving in pieces, such as a streamed answer, passed on with the values removed. `write(piece)` passes on at once all that cannot be the start of a secret and holds back an end that could be; `end()` passes on what is held. |
 | `SHORTEST_SECRET`, `DEEPEST_SEARCHED` | `src/logger/secrets.ts` | The shortest value searched for (8 characters) and the deepest nesting searched by name (100 objects). |
 
 ## How it works
@@ -93,6 +94,8 @@ run's id is left out. A line that is not a log event is shown as it is, after
 - [The database](database.md) hides secrets in what it stores, by name and by value, with both
   functions in `src/logger/secrets.ts`.
 - [Configuration](config.md) refuses a key shorter than `SHORTEST_SECRET`.
+- [The command line](cli.md) prints every text a model wrote through `withSecretValuesRemoved`, and
+  `test-model`'s streamed text through `SecretValueStream`.
 - [The helper mock](helper-mock.md) hides secrets in the 503 bodies it sends, with both functions
   in `src/logger/secrets.ts`.
 

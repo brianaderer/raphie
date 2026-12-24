@@ -198,6 +198,18 @@ describe("resume <run key> [--from <checkpoint id>]", () => {
     expect(model.received).toHaveLength(1);
   });
 
+  test("a finished run whose saved answer repeats the key prints the answer without it", async () => {
+    await model.close();
+    model = await LocalServer.answering(
+      replyWithEvents(eventsOfAnAnswer("m", ["Your key is ", KEY, "."])),
+    );
+    const runKey = await aFinishedRun();
+    const result = await cli(["resume", runKey]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain(`Your key is [hidden, ${KEY.length} characters].`);
+    expect(result.stdout).not.toContain(KEY);
+  });
+
   test("with --from and no checkpoint id, exits 2 and sends nothing", async () => {
     const runKey = await aFinishedRun();
     const result = await cli(["resume", runKey, "--from"]);

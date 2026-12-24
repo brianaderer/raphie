@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   DEEPEST_SEARCHED,
+  SecretValueStream,
   SHORTEST_SECRET,
   withSecretsHidden,
   withSecretValuesRemoved,
@@ -109,5 +110,51 @@ describe("the search by name, at the depth limit", () => {
     let nested: unknown = { authorization: KEY };
     for (let depth = 0; depth < DEEPEST_SEARCHED - 1; depth++) nested = { inner: nested };
     expect(JSON.stringify(withSecretsHidden(nested))).not.toContain(KEY);
+  });
+});
+
+describe("text that arrives in pieces", () => {
+  function streamed(pieces: string[], secretValues: string[] = [KEY]) {
+    const passedOn: string[] = [];
+    const stream = new SecretValueStream(secretValues, (text) => passedOn.push(text));
+    const afterEachPiece = pieces.map((piece) => {
+      stream.write(piece);
+      return passedOn.join("");
+    });
+    stream.end();
+    return { afterEachPiece, whole: passedOn.join("") };
+  }
+
+  test("a secret split across two pieces is removed", () => {
+    const { whole } = streamed(["Your key is ", KEY.slice(0, 10), KEY.slice(10), "."]);
+    expect(whole).toBe(`Your key is ${PLACEHOLDER_OF_KEY}.`);
+  });
+
+  test("a secret split into single characters is removed", () => {
+    expect(streamed([...`<${KEY}>`]).whole).toBe(`<${PLACEHOLDER_OF_KEY}>`);
+  });
+
+  test("no part of a secret is passed on before the piece that completes it", () => {
+    const { afterEachPiece } = streamed(["a ", KEY.slice(0, 10), KEY.slice(10)]);
+    expect(afterEachPiece.join("|")).not.toContain(KEY.slice(0, 3));
+  });
+
+  test("text that cannot be the start of a secret is passed on at once", () => {
+    const { afterEachPiece } = streamed(["Hello", " Jane."]);
+    expect(afterEachPiece).toEqual(["Hello", "Hello Jane."]);
+  });
+
+  test("a start held back that turns out not to be a secret is passed on unchanged", () => {
+    const { afterEachPiece, whole } = streamed(["a sk-not", " here"]);
+    expect(afterEachPiece[0]).toBe("a ");
+    expect(whole).toBe("a sk-not here");
+  });
+
+  test("what is held back when the text ends is passed on", () => {
+    expect(streamed(["ends with sk-no"]).whole).toBe("ends with sk-no");
+  });
+
+  test("with no secret values, every piece is passed on as it is", () => {
+    expect(streamed(["sk-", "not"], []).afterEachPiece).toEqual(["sk-", "sk-not"]);
   });
 });

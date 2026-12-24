@@ -130,6 +130,12 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Decided
 
+- 2026-12-23 *(proposed)*: What a model wrote is printed with the program's secret values removed,
+  in the same way as the log: by `test-model` as it streams, by `resume`, by `write-email` (the
+  email and the last rejected draft) and by `show-email`, through the one search in
+  `src/logger/secrets.ts`. While text streams, an end that could be the start of a secret is held
+  back until the next piece shows whether it is, so the person may see the last few characters of
+  a piece a moment later.
 - 2026-12-23 *(proposed)*: An OpenAI key shorter than 8 characters, the shortest value the log
   searches for, is refused at start-up with exit code 2 and without being repeated, so no key the
   program uses is ever silently left unsearched. A database password that short is accepted, since
@@ -153,6 +159,11 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry: `SecretValueStream` added; `test-model`'s live
+  text, `resume`'s print of a saved hello answer, and the email and rejected draft `write-email`
+  and `resume` print now remove the secret values, as `show-email` already did. Tests in
+  `tests/logger/secrets.test.ts`, `tests/cli/test-model.test.ts`, `tests/cli/resume.test.ts` and
+  `tests/cli/email-outcome.test.ts`.
 - 2026-12-23: In the commit that adds this entry: a streamed piece's line holds its length, not its
   text, in keeping with OPEN-19 (the log holds basic metadata, the full record is in Postgres). The
   pieces of an answer are therefore no longer a way for a secret to reach the log split across

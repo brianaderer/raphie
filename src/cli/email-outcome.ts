@@ -2,18 +2,20 @@ import { EveryDraftRejectedError, ModelFailedError } from "../agent/email-errors
 import type { WrittenEmail } from "../agent/email-graph.ts";
 import type { AlignmentScore } from "../guards/alignment.ts";
 import { ConditionCouldNotRunError } from "../guards/guards.ts";
+import { withSecretValuesRemoved } from "../logger/secrets.ts";
 import { ModelAnswerEmptyError } from "../model/handler.ts";
 import { printRequestFailure } from "./attempts.ts";
 
 /**
  * How a run of write-email ends, as the person sees it (plans/02-command-line.md, Failures): the
- * email alone on standard output, once; everything else on standard error.
+ * email alone on standard output, once; everything else on standard error. What the model wrote
+ * is printed with the program's secret values removed, since a model can repeat a key it was shown.
  */
 
 const DECIMAL_PLACES = 3;
 
-export function showEmail(written: WrittenEmail): void {
-  process.stdout.write(`${written.email}\n`);
+export function showEmail(written: WrittenEmail, secretValues: readonly string[]): void {
+  process.stdout.write(`${withSecretValuesRemoved(written.email, secretValues)}\n`);
   console.error(alignmentLine(written.alignment));
 }
 
@@ -25,9 +27,13 @@ function alignmentLine(score: AlignmentScore): string {
 }
 
 /** Shows a way the graph ends without an email; raises anything else, which is the program's fault. */
-export function showFailure(failure: unknown, runKey: string): void {
+export function showFailure(
+  failure: unknown,
+  runKey: string,
+  secretValues: readonly string[],
+): void {
   if (failure instanceof EveryDraftRejectedError) {
-    showEveryDraftRejected(failure);
+    showEveryDraftRejected(failure, secretValues);
     return;
   }
   if (failure instanceof ModelFailedError) printRequestFailure(failure);
@@ -43,10 +49,14 @@ function isSaidInItsMessage(failure: unknown): failure is Error {
 
 // The last draft is shown so the person can see what was refused, and labelled so it is never
 // taken for the email.
-function showEveryDraftRejected({ lastDraft, draftCount }: EveryDraftRejectedError): void {
+function showEveryDraftRejected(
+  { lastDraft, draftCount }: EveryDraftRejectedError,
+  secretValues: readonly string[],
+): void {
   console.error(`No email: all ${draftCount} drafts were rejected.`);
   console.error("The last draft, rejected and not an email:");
-  for (const line of lastDraft.text.trim().split("\n")) console.error(`  | ${line}`);
+  const draft = withSecretValuesRemoved(lastDraft.text.trim(), secretValues);
+  for (const line of draft.split("\n")) console.error(`  | ${line}`);
   console.error("Its issues:");
   for (const issue of lastDraft.issues) console.error(`  - ${issue.rule}: ${issue.location}`);
 }

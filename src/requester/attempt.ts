@@ -36,6 +36,16 @@ export interface RequestMarks {
   idempotencyKey: string;
 }
 
+/** One attempt as it is kept in a failure and in the log, with the marks it was sent under. */
+export interface AttemptRecord extends AttemptOutcome, RequestMarks {
+  attempt: number;
+  /** When the attempt began, to the millisecond. */
+  sentAt: Date;
+  /** When it ended: answered, or given up on. */
+  answeredAt: Date;
+  durationMs: number;
+}
+
 export interface AttemptContext extends RequestMarks {
   /** Aborted when the attempt's time limit, or the request's, runs out. */
   signal: AbortSignal;

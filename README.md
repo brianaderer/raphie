@@ -882,6 +882,18 @@ From the review of the stand-in as the default and the helper's failure ending t
   `SMOKE_CASES_DIRECTORY`, the settings table's `HELPER_STUB` row leaves out `resume`, and the
   smoke report keeps a field nothing sets.
 
+From the review of the stored email row:
+
+- When storing the email fails after it was written, `write-email` ends with a stack trace
+  and prints no email; `resume` recovers it. I would say so in one line with the resume command.
+- A run that stops between storing its email and saving that step would store a second row
+  when resumed.
+- No test holds that `show-email` removes secret values from a stored email row, though it does.
+- The lists of the email run's steps in step 6 of Getting started, in the commands table and in
+  the agent's architecture page leave out the new `store` step.
+- With no key set, `resume` with an unknown run key prints the missing-key line, and that line
+  never says that the default stand-in is what needs the key.
+
 ### Infrastructure
 
 This is a dev level stub, built as a modular monolith. In a basic deploy, I would hoist it to

@@ -86,6 +86,12 @@ In the same way, the package says its server has stopped when the process exits,
 report before the last of the server's output has been read; stopping also waits for the output
 to close, so no line reaches the log after the caller has moved on.
 
+**Stopping a server that is still starting.** When the server is not ready within the wait, it is
+stopped while its start is still under way. The package creates the Postgres process a moment after
+it is told to start, and a stop asked for before then does nothing: the process would appear
+afterwards and run on. So stopping first waits, with no limit of its own, until the process exists
+or the start has failed.
+
 ## Uses
 
 - `drizzle-orm` and `pg`, imported only here; `embedded-postgres`, loaded only when the tool's

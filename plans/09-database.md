@@ -189,6 +189,12 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Fixed in `845e940`: when the tool's own Postgres is not ready within the wait, it is
+  now stopped even if its process did not exist yet when the stop was asked for. Before, that stop
+  did nothing, the Postgres that appeared a moment later ran on, and the tool hung. The test is the
+  one in `tests/groundwork/start-database.test.ts` for a server not ready within the wait, which had
+  hung about one run in four; the commit records no hang in 40 runs with the fix. What remains of
+  the plate is unchanged.
 - 2026-12-23: Built in `680e07b`: the recorder removes the program's own secret values from
   everything a run stores (its input, its failure, each request and each answer), which closes
   OPEN-41; a connection lost while unused is reported on standard error and no longer ends the

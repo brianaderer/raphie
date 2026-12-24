@@ -4,8 +4,9 @@ import { readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   bringUpEmbeddedDatabase,
   DatabaseNotReadyError,
@@ -23,6 +24,8 @@ const NODES_WORKER_THREADS = Number(process.env.UV_THREADPOOL_SIZE ?? 4);
 // The threads are let go when the start gives up, or after this. A start that waits for its
 // process lets go only then; this only bounds how long such a start is held.
 const RELEASE_THE_THREADS_AFTER_MS = 200;
+// Far longer than the wait for readiness, so the stop is always asked for before the process exists.
+const PROCESS_SPAWNED_AFTER_MS = 200;
 
 let folder: string;
 let port: number;
@@ -171,6 +174,27 @@ describe("bringing up the embedded Postgres", () => {
     },
   );
 
+  test(
+    "when it is stopped before its process exists, nothing is left running",
+    STARTS_POSTGRES,
+    async () => {
+      const directory = join(folder, "data");
+      await (await bringUp(directory)).stop();
+      const late = startingItsProcessLate();
+      try {
+        const failing = bringUpEmbeddedDatabase({
+          ...optionsIn(directory),
+          readyWithinMs: NO_POSTGRES_IS_READY_THIS_FAST_MS,
+        }).catch((error: unknown) => error);
+        await late.startHasEnded;
+        expect(existsSync(join(directory, "postmaster.pid"))).toBe(false);
+        expect(await failing).toBeInstanceOf(DatabaseNotReadyError);
+      } finally {
+        await late.stopWhatStarted();
+      }
+    },
+  );
+
   test("what Postgres prints goes to its log file", STARTS_POSTGRES, async () => {
     await bringUp();
     expect(readFileSync(join(folder, "database.log"), "utf8")).toContain(
@@ -189,6 +213,32 @@ async function runQuery(url: string, text: string): Promise<unknown[]> {
   } finally {
     await client.end();
   }
+}
+
+/**
+ * Makes the package spawn Postgres only after a pause, so a stop asked for meanwhile finds no
+ * process. `startHasEnded` resolves once the late start is over: Postgres is ready, or has exited.
+ */
+function startingItsProcessLate() {
+  const startNow = EmbeddedPostgres.prototype.start;
+  const started: EmbeddedPostgres[] = [];
+  let tellStartHasEnded: () => void;
+  const startHasEnded = new Promise<void>((resolveEnded) => {
+    tellStartHasEnded = resolveEnded;
+  });
+  const spy = vi.spyOn(EmbeddedPostgres.prototype, "start");
+  spy.mockImplementation(async function startLate(this: EmbeddedPostgres) {
+    started.push(this);
+    await new Promise((resolveLater) => setTimeout(resolveLater, PROCESS_SPAWNED_AFTER_MS));
+    await startNow.call(this).finally(tellStartHasEnded);
+  });
+  return {
+    startHasEnded,
+    async stopWhatStarted() {
+      spy.mockRestore();
+      for (const server of started) await server.stop();
+    },
+  };
 }
 
 /**

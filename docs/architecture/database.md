@@ -17,7 +17,7 @@ full account for a person to read; the database is for the program.
 |---|---|---|
 | `openDatabase(settings, logDirectory)` | `src/database/open-database.ts` | The start-up hook. Brings the tool's own Postgres up, or reaches the one `DATABASE_URL` names, applies the migrations not yet applied, and returns the `Database` with a `close()` that also stops the server if this process started it. |
 | `Database` | `src/database/database.ts` | One pool of connections. `Database.connect(url, onConnectionLost)` proves the connection with one query, and calls the listener (`ConnectionLostListener`) with the error when a connection is lost while unused; `close()` resolves once every connection has closed. `pool` is handed to a package that needs a `pg` pool of its own. |
-| `RunRecorder` | `src/database/recorder.ts` | Made with the database and the program's secret values (`log.secretValues`). `startRun(runKey, input)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`. |
+| `RunRecorder` | `src/database/recorder.ts` | Made with the database and the program's secret values (`log.secretValues`). `startRun({ runKey, graph, input })`, `restartRun(runKey)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`. `startRun` raises `RunKeyTakenError` for a key a run already has, writing nothing. |
 | `bringUpEmbeddedDatabase(options)` | `src/database/embedded-postgres.ts` | Starts the Postgres the `embedded-postgres` package installed, in a folder and on a port, or finds it already running there. |
 | `applyMigrations(database, folder?)`, `MIGRATIONS_FOLDER` | `src/database/migrations.ts` | Applies the SQL files in `migrations/` that are not yet applied. |
 | `pipelineRuns`, `apiResponses`, `emails` | `src/database/schema.ts` | The data model, declared once with `drizzle-orm`. |
@@ -25,7 +25,9 @@ full account for a person to read; the database is for the program.
 | `DatabaseStartError`, `DatabaseNotReadyError` | `src/database/embedded-postgres.ts` | The tool's own Postgres did not start, or its database could not be made and it was stopped; or it started, was not accepting connections within 60 seconds, and was stopped. |
 | `DatabaseUnreachableError` | `src/database/database.ts` | Nothing usable answered at the address. The message leaves out the name and password in it. |
 | `MigrationFailedError` | `src/database/migrations.ts` | A migration failed; the message names it. |
-| `RunNotFoundError`, `UnknownRunError` | `src/database/recorder.ts` | No run under that key, when one is read, finished or failed; a response offered for a run that was never started. |
+| `recordedPrompts(database)` | `src/database/recorded-prompts.ts` | Every run's prompt, newest first: its key, the graph that ran it, when it was asked (the run's start), its state (`unfinished`, `succeeded`, `failed`) and its input as recorded. Reads only. |
+| `resultOf(database, runKey)` | `src/database/recorded-prompts.ts` | The run's prompt and what became of it: the last email it wrote, with the brief's answers it was written from, or `no email`, `failed` with the reason, or `unfinished`. `RunNotFoundError` for a key no run has. Reads only. |
+| `RunNotFoundError`, `UnknownRunError`, `RunKeyTakenError` | `src/database/recorder.ts` | No run under that key, when one is read, finished or failed; a response offered for a run that was never started; a new run given a key a run already has. |
 
 ## How it works
 
@@ -51,24 +53,36 @@ and then stops it, so a late start never leaves a server running.
 
 **Migrations.** `drizzle-kit` writes them: after a change to `src/database/schema.ts`,
 `npm run database:migration` compares the declaration with the last migration and writes the
-difference as a new numbered file in `migrations/`. A migration is never edited once applied.
+difference as a new numbered file in `migrations/`. A migration is never edited once applied,
+and the three released on `main` (`0000` to `0002_emails_without_a_subject.sql`) are kept byte
+for byte; `0003_emails_without_a_sender.sql` drops `sender_name`, and `0004` adds `graph`, with
+one statement written by hand after drizzle-kit's to name the runs recorded before it.
 At start-up each migration not yet applied is handed to drizzle on its own, so each runs in a
 transaction of its own and is recorded in drizzle's table, `drizzle.__drizzle_migrations`. One
 that fails is rolled back, those before it stay, nothing after it runs, and the error names it.
 (drizzle's own `migrate` would run them all in one transaction and not say which failed.)
 
 **The tables.**
-- `pipeline_runs`: one row per run, keyed by `run_key`, with `status` (started, succeeded,
-  failed), `input`, `started_at`, `finished_at` (UTC to the millisecond, from the program's
-  clock, like every other time the tool stores), `failure`. Starting a run already recorded
-  marks it started again, for a resume, and keeps its first input and its first start.
+- `pipeline_runs`: one row per run, keyed by `run_key`, with `graph` (the name of the graph that
+  made it, `hello` or `email`; for the runs from before the column, migration
+  `migrations/0004_runs_name_their_graph.sql` writes `email` where the run's input names a
+  company, as only the email graph's does, and `hello` otherwise),
+  `status` (started, succeeded, failed), `input`, `started_at`, `finished_at` (UTC to the
+  millisecond, from the program's clock, like every other time the tool stores), `failure`.
+  Starting a run under a key already recorded is refused (`RunKeyTakenError`, from Postgres's
+  unique violation on the key), so a run is never overwritten. A resume marks the row started
+  again (`restartRun`) and keeps its first input and its first start.
 - `api_responses`: one row per attempt on an outside service: the run, the step, the service,
   the request's idempotency key, the attempt's number, the request and the response whole,
   the status, the outcome, the duration, and `sent_at` and `answered_at`: UTC to the
   millisecond, taken when the attempt was sent and when it was answered or given up on, not when
   the row was written. Unique on (request key, attempt), so storing the same attempt twice leaves
   one row. A response for a run never started is refused.
-- `emails`: one row per email the tool writes. The table exists; nothing writes to it yet.
+- `emails`: one row per email the tool writes: the brief's four answers (the recipient's name,
+  the company's name, its description and the tone), the helper's hints and whether they were
+  used, the body, its word count, the provider and model. No sender, since every email is from
+  Raphie, and no subject, since the brief's emails are a body only. The table exists; nothing
+  writes to it yet.
 - The checkpointer's tables (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`,
   `checkpoint_migrations`) are in the same database, but made and kept by LangGraph's own
   package, not by these migrations ([agent.md](agent.md)).
@@ -81,8 +95,10 @@ length, and so is each of the program's secret values (the OpenAI key, `DATABASE
 password) wherever it appears. A run's `failure` is plain
 text, so only the second applies to it. What the search by value misses in the log it misses here too:
 a secret shorter than eight characters, or one written in another form ([logger.md](logger.md)). The checkpointer's tables are not
-covered: LangGraph writes them itself, and a model's answer that repeats the key is saved there in
-clear (OPEN-27 in `plans/90-open-questions.md`).
+covered, a known limit accepted by the owner (OPEN-27 in `plans/90-open-questions.md`): LangGraph
+writes them itself, and its serializer is left as it is, so a checkpoint stays exactly what was
+sent. A secret reaches them only if a person types it into a prompt or a faulty service echoes it,
+since the model is never given the key.
 
 **A connection lost while unused.** The server can end a connection that is waiting in the pool, for
 instance when it is stopped. The pool drops that connection and tells the listener given to
@@ -116,11 +132,16 @@ or the start has failed.
 ## Used by
 
 - [The command line](cli.md): `src/cli.ts` opens the database for a command that asks for it;
-  `src/cli/test-model.ts` and `src/cli/write-email.ts` make the `RunRecorder` they hand to the
-  agent, with the secret values from the settings.
-- [The agent](agent.md): `src/agent/checkpointed-run.ts` records the run, for the hello and the email
-  graph, and raises a failure to mark a run failed together with the run's own error
-  ([failures.md](failures.md)); `src/agent/call-record.ts` stores each attempt, and `src/agent/checkpointer.ts` uses the pool.
+  `src/cli/hello-run.ts`, `src/cli/email-run.ts` and the smoke suite make the `RunRecorder` they
+  hand to the agent, with the secret values from the settings; `src/cli/list-checkpoints.ts` and
+  `src/cli/resume.ts` read a run with `runOf`, to name a key no run has and to learn its graph;
+  `src/cli/command.ts` counts `RunNotFoundError` and `RunKeyTakenError` as the person's to fix.
+- [The command line](cli.md): `src/cli/show-email.ts` reads `recordedPrompts` and `resultOf`.
+- [The agent](agent.md): `src/agent/checkpointed-run.ts` records a new run, for the hello and the
+  email graph, and `src/agent/resume.ts` confirms and restarts one; both end through the same
+  function, which raises a failure to mark a run failed together with the run's own error
+  ([failures.md](failures.md)). `src/agent/call-record.ts` stores each attempt, and
+  `src/agent/checkpointer.ts` uses the pool.
 - [The smoke suite](evals.md) opens the database, records its runs and reads their responses back.
 - `tests/support/database-cluster.ts`: the tests' one Postgres, started before the tests run.
 

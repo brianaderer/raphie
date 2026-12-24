@@ -1,6 +1,6 @@
 # 10 — Agent (DRAFT)
 
-[← Index](00-index.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [11 Checkpointer](11-checkpointer.md) · [12 Guards](12-guards.md) · [02 Command line](02-command-line.md) · [Open questions](90-open-questions.md)
+[← Index](00-index.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [11 Checkpointer](11-checkpointer.md) · [12 Guards](12-guards.md) · [02 Command line](02-command-line.md) · [17 Moving further onto LangGraph](17-moving-further-onto-langgraph.md) · [Open questions](90-open-questions.md)
 
 ## Goal
 
@@ -230,7 +230,8 @@ company's name as the brief gives it. A helper that fails after the requester's 
 the run (decided 2026-12-23, below): the step raises the client's `HelperUnavailableError`, with
 why and every attempt, the run is recorded as failed, the model is never asked, and no email is
 written. The attempts at the helper are stored under the step `hints` before the failure is
-raised. Nothing of the step is checkpointed, so the same key run again asks the helper again.
+raised. Nothing of the step is checkpointed, so the run resumed with `resume <key>`
+(`plans/11-checkpointer.md`) asks the helper again.
 A helper that answers with a low confidence is a different case: it answered, and the email is
 written from the description (How the helper's confidence is handled, above).
 
@@ -378,8 +379,8 @@ Written first, against a local server speaking the provider's wire format
   - a run with hints asks the helper once and the model once, and returns the email;
   - a helper that answers 503 on every attempt ends the run with the helper's failure, carrying
     every attempt; the model is never asked; the run is recorded as failed with why; every
-    attempt at the helper is stored; and the same key run again asks the helper again and, when
-    it answers, writes the email;
+    attempt at the helper is stored; and the run resumed under its key (`resumeEmail`) asks the
+    helper again and, when it answers, writes the email;
   - a first draft that breaks a rule and a second that does not: the model is asked twice,
     and only the passing draft is returned;
   - when every draft breaks a rule, the model is asked exactly three times, the run fails,
@@ -428,7 +429,7 @@ The items marked *(proposed)* await sign-off.
   was kept because it holds what no case yet exercises, the American and British words for a
   company's own market, at about 540 fewer input tokens a request than the full text. Without
   the knowledge a request is about 960 tokens smaller still, and scored the same.
-- 2026-12-23: OPEN-49: a helper answer that cannot be read as an object of hints ends the run
+- 2026-12-23: OPEN-52: a helper answer that cannot be read as an object of hints ends the run
   with no email, as built. The command's first line for it says the helper's answer could not
   be read.
 - 2026-12-23: When the helper is unavailable after the requester's retries, no email is
@@ -441,6 +442,17 @@ The items marked *(proposed)* await sign-off.
   British forms. It comes from research, with its sources in `docs/betting-knowledge-sources.md`,
   and not from a model's memory. It is general knowledge of the industry and is never stated as
   known about the recipient's company.
+- 2026-12-23: The run's row keeps the `graph` column for now; nothing is changed. Which graph made
+  a run is a fact about the run, said once, and the viewer stays out of LangGraph's own tables
+  (OPEN-48).
+- 2026-12-23: The system leans on LangGraph only lightly today; as it grows, the intent is to
+  move fully onto LangGraph's own facilities. That move is not being acted on now and is left
+  open (OPEN-49, `plans/17-moving-further-onto-langgraph.md`).
+- 2026-12-23: The model a run first used is saved in the graph's state as the run starts, and
+  every call the run makes, and every resume, asks the request handler for that model, whatever
+  it would choose now (`plans/11-checkpointer.md`, OPEN-28).
+- 2026-12-23: The hello graph and the email graph are resumed by the same function, a thin
+  layer over LangGraph's checkpointer (`plans/11-checkpointer.md`).
 - 2026-12-23: The closing paragraph asks whether the offer as a whole is worth the reader's
   time, and repeats none of the email's details; it does not say where Raphie would be put
   to work. Each tone says how its closing differs: the direct tone makes the request small
@@ -490,6 +502,14 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
+  commit that adds this entry. The email graph keeps both: the hints step lets
+  `HelperUnavailableError` end the run, and the write step asks the handler kept to the model
+  the run first used; `writeEmail` only starts new runs and `resumeEmail` continues one through
+  `resumeRun`. The test that ran the same key again after the helper failed now resumes it with
+  `resumeEmail` (`tests/agent/email-graph.test.ts`), since a key already used is refused. This
+  line's OPEN-48 and OPEN-49 are renumbered OPEN-51 and OPEN-52, the release having used both
+  numbers for other questions.
 - 2026-12-23: The industry knowledge in `src/agent/prompts/background.md` condensed, in the
   commit that adds this entry *(wording proposed)*, from 1,605 words to 1,130. The list of
   terms no longer defines words a model already holds; it keeps only where they are easy to
@@ -520,6 +540,9 @@ The items marked *(proposed)* await sign-off.
   test in `tests/agent/prompt/segments.test.ts` holds the industry part under its own heading;
   the three email recordings of the end-to-end tests were made again
   (`plans/16-end-to-end-tests.md`). In the commit that adds this entry.
+- 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry,
+  bringing the greeting that passes over a title. Nothing of the email graph or the hello graph
+  changed in the joining.
 - 2026-12-23: The greeting no longer takes a title for the first name, in the commit that adds
   this entry (`src/agent/salutation.ts`, `tests/agent/salutation.test.ts`). Before it,
   "Dr. Sarah Chen" was greeted "Hi Dr.," and "Ms. Lee" "Hi Ms.,". Now a title typed first is
@@ -530,6 +553,26 @@ The items marked *(proposed)* await sign-off.
   stays proposed: it has not been ruled on. The smoke suite's check C6
   (`src/evals/checks.ts`) still looks for the first typed word in the greeting, so it would
   fail a case whose recipient has a title and two more words; no case has one today.
+- 2026-12-23: The email line joined again at `bfb6041`, in 8d772bb, bringing the reworded closing
+  paragraph and the helper mock's company analysis; `write-email` still has no resume option.
+  This line's OPEN-42 and OPEN-43 are renumbered OPEN-48 and OPEN-49.
+- 2026-12-23: The rulings on where a run records its graph and on moving further onto LangGraph
+  recorded, with the stub plate `plans/17-moving-further-onto-langgraph.md`, in the commit that
+  adds this entry. Nothing built.
+- 2026-12-23: In 71f167f, `inputsSavedUnder` is removed from `src/agent/email-graph.ts`: no
+  command reads a run's inputs to resume it, as `resume` continues the run from its checkpoint.
+- 2026-12-23: The line that built the alignment step and the salutation condition
+  (`build/email`, 62f4625) joined this one, in the merge commit that adds this entry: the email
+  graph keeps the model the run first used and only starts new runs, as built here, and gains
+  the `alignment` step and `EMAIL_CONDITIONS`; the email a run saved is read from the passed
+  draft, where that line moved it.
+- 2026-12-23: Built, in 4b71b8e: both graphs keep `model`, the provider and model the run
+  first used, in their state (`src/agent/hello.ts`, `src/agent/email-graph.ts`), and their
+  model steps ask the handler kept to it (`src/agent/email-steps.ts`). `writeEmail` and
+  `runHello` only start new runs; a run is continued by `resumeEmail` and `resumeHello`, which
+  call `resumeRun` (`src/agent/resume.ts`). The email graph gains readers that run no step:
+  `emailHistory`, `emailOf` and `emailStoppedAt`, used by `src/agent/saved-runs.ts`. Each graph
+  names itself in the run's row (`hello`, `email`).
 - 2026-12-23: The closing paragraph reworded after a prompt review, in the commit that adds
   this entry: `src/agent/prompts/email-form.md`, `src/agent/prompts/tone-direct.md` and
   `src/agent/prompts/tone-warm.md`. The review found that the voice section's two calls for

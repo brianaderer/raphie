@@ -45,7 +45,9 @@ when there is one, such as the reason OpenAI gave for ending an answer early.
 - [Model requests](model.md): the handler reports each attempt.
 - [The helper client](helper.md): reports each attempt on the helper, as `helper`, against `HELPER_SLOW_ALERT_MS`.
 - [Model requests](model.md): `src/model/handler-from-settings.ts` is handed the alerter.
-- [The command line](cli.md): `test-model` and `write-email` create it with the terminal channel.
+- [The command line](cli.md): `test-model` and `resume` (through `src/cli/run-output.ts`),
+  `write-email` and an email run's resume (through `src/cli/email-run.ts`) create it with the
+  terminal channel.
 - [The helper stand-in](helper-stand-in.md) creates one with the terminal channel, for the
   helper mock's model calls.
 - [The smoke suite](evals.md) creates one with the terminal channel.

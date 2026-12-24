@@ -26,7 +26,7 @@ The module has three paths, named by the owner:
   the recordings, replacing the cold path's files for the cases it ran.
 
 **A first version.** This module is the framework and the basic cases, and is expected to be
-improved on. A fuller version adds a case that resumes a run, once the `resume` command exists;
+improved on. It now holds the cases of the one resume (The cases, below). A fuller version adds
 a check against a helper at an address of a person's own, which no path calls today; a case whose recording holds a
 rejected draft and its rewrite; and more cases than the basics.
 
@@ -165,11 +165,29 @@ first, before the email command was in this branch, `test-model says hello`
 (`tests/e2e/test-model.e2e.test.ts`), the `test-model` command asked to say hello to Jane in one
 sentence, which proves the machinery whole with one model call.
 
-Waiting for the `resume` command, which another branch is building as one command over one
-function, with no other command keeping a resume option: a case that resumes a finished run and
-checks it calls nothing, and `rewrite-after-rejection`, which would stop a run part-way with a
-rejected draft (a local server sends a draft breaking two rules, then fails) and resume it, so
-the call that reaches the model is the rewrite. No case resumes a run until then.
+**The resume cases**, in `tests/e2e/resume.e2e.test.ts`, drive the one command that continues a
+run, `resume <run key> [--from <checkpoint id>]` (`plans/11-checkpointer.md`). A case may run
+several commands one after another, each its own process against the same database and the
+same model provider, each made from what the ones before it printed, as a person reads a run's
+key and a checkpoint's id off the screen (`followedBy`); and it may say what each command was
+to send the provider (`checkRequests`), which is checked where a server on this machine sees
+the requests, on the cold and record paths. The recording then holds every command's exchanges
+in order, and its outcome holds what the last command printed, with each command before it
+under `commandsBefore`. Built *(proposed)*:
+
+| Case | Commands | What it proves |
+|---|---|---|
+| `resume a finished test-model run from its last checkpoint` | `test-model`, then `resume <key>` | the resume sends nothing and prints the saved answer |
+| `resume a test-model run from its first checkpoint` | `test-model`, `list-checkpoints <key>`, `resume <key> --from <the input checkpoint>` | the request sent again is identical to the first, field for field |
+| `resume a write-email run from its last checkpoint and from earlier ones` | `write-email` (the brief's first example, the stand-in at high confidence), `resume <key>`, `list-checkpoints <key>`, `resume <key> --from <the hints checkpoint>`, `resume <key> --from <the passed draft's write checkpoint>` | the plain resume sends nothing and prints the saved email; from the hints, the first draft's request is built again identically; from the passed draft, the score's request is identical and the same email is printed |
+| `resume a test-model run from a checkpoint it does not have` | `test-model`, then `resume <key> --from <a new id>` | exit 2, naming the id, nothing sent, no second run |
+| a run key no run has | `resume <a new key>` | exit 2, naming the key, nothing sent, no run created; it needs no recording, since no model is asked on any path |
+
+A resume that asks the model again gets the model's own new words on the record path, so the
+case from the first checkpoint and the one from the hints check that the request is identical,
+not the answer; the cold path then pins what was printed to the recording.
+`rewrite-after-rejection`, which would stop a run part-way with a rejected draft and resume it,
+is not built.
 
 ## Edge contracts
 
@@ -371,8 +389,8 @@ forwarding; the miss is held instead by the test that a miss is answered 404 and
    changed in a scratch copy. Needs `write-email` built through its alignment line
    (`plans/02-command-line.md`, rollout steps 3 to 6).
 4. `apexpay-warm` and `helper-down`, the same way.
-5. The resume cases (the finished run resumed, and `rewrite-after-rejection`), once the `resume`
-   command is built on its own branch and joined here. They wait for it.
+5. The resume cases, once the `resume` command is built and joined here. Built: the five above;
+   `rewrite-after-rejection` is not.
 6. CI: the step in `.github/workflows/checks.yml` and the command in `npm run check`. Check: the
    run on GitHub after the owner's next push shows the step, green, with no secret configured.
 7. A hot run by hand of every case; its output and request log read, and what it showed reported.
@@ -390,6 +408,8 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 - 2026-12-23: When the helper is unavailable after the requester's retries, no email is
   written; the command reports the failure and exits non-zero. This replaces the decision that
   the email is written without hints.
+- 2026-12-23: The end-to-end suite holds cases for the one resume, recorded with live model
+  calls, and they run on the cold path in CI with the other cases.
 - 2026-12-23: This module is a first version: the framework and the basic cases. It is expected
   to be improved on.
 - 2026-12-23: On every path the program's own helper stand-in gives a fixed answer per case, and
@@ -406,6 +426,16 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
+  commit that adds this entry. The cold path failed two cases: `write-email riverline direct
+  helper unavailable`, whose printed resume line is now `resume <key>`, and `resume a
+  write-email run from its last checkpoint and from earlier ones`, whose write request carries
+  this line's background section, which the release's recording did not hold. Both were recorded
+  again with `npm run test:e2e:record -- -t "<case>"`: the first with no model request, the
+  second with 5, and both read before they were kept. The other seven passed cold unchanged.
+- 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry. The
+  nine cases passed cold after the joining, so nothing was recorded again and no live request
+  was made.
 - 2026-12-23: The three email cases recorded again (`bfb6041`), because the closing paragraph's
   wording in the prompt had changed (`01f0a77`) and the old recordings no longer matched what the
   program sends. The cases themselves are unchanged.
@@ -421,6 +451,19 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   three stale. Six real model requests, a writing request and an embeddings request each; every
   first draft passed. `test-model says hello` was not stale and was left as it was. In the
   commit that adds this entry.
+- 2026-12-23: After the email line joined again at `bfb6041` (8d772bb), the cold run failed one
+  case, the write-email resume, whose write step sent the reworded closing instructions no
+  recording held. It was recorded again in 3bc135b with 5 live requests and read whole; the email
+  line's three write-email recordings pass cold unchanged. OPEN-44 is renumbered OPEN-50.
+- 2026-12-23: Built, in ca80fc3: the resume cases (The cases, above), recorded with 11 live
+  model requests in all, one case read whole before the rest. `tests/e2e/support/end-to-end-case.ts`
+  gains `followedBy` and `checkRequests`; `tests/e2e/support/replay-server.ts` keeps the
+  requests it received; `tests/e2e/support/outcome.ts` puts a checkpoint's time (`<time>`) and a
+  duration with a fraction as placeholders; the email cases' shared parts move to
+  `tests/e2e/support/email-case.ts`. The existing recordings were not made again: the merge of
+  this branch left them passing cold once `tests/e2e/support/stored-run.ts` stopped reading the
+  `sender_name` column, which this branch drops (da09224). Seen in the resumed email's stored
+  run: the score's embeddings request is not stored under the run (OPEN-50).
 - 2026-12-23: Built, in the commit that adds this entry: the three email cases, recorded with six
   real model requests (a writing request and an embeddings request each, every first draft
   passing), and the stored run in the cold path's comparison. The first recordings had lost the

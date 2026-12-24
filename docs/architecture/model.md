@@ -12,13 +12,14 @@ make the request, and keeps figures on how each model does.
 
 | Name | File | What it does |
 |---|---|---|
-| `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, listeners?)` answers with the text, the provider, the model, the request's id and the attempts. `listeners.onEvent` is told of each event; `listeners.onCallFinished` is handed the `FinishedModelCall` once the request has ended, answered or not, before `complete` answers or fails. `embed(texts, listeners?)` answers with `ModelEmbeddings`. `figures()` gives the tally's figures for every model that writes. |
+| `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, listeners?)` answers with the text, the provider, the model, the request's id and the attempts. `listeners.onEvent` is told of each event; `listeners.onCallFinished` is handed the `FinishedModelCall` once the request has ended, answered or not, before `complete` answers or fails. `embed(texts, listeners?)` answers with `ModelEmbeddings`. `figures()` gives the tally's figures for every model that writes. `callFor(request)` says what `complete` would send now, without sending it: the provider and model it would choose, and the body. `chosenModel()` names the provider and model a completion would go to now. `keptTo(choice)` answers with a copy of the handler whose completions and `callFor` all go to the model named, whatever the chooser would choose; its embeddings are chosen as before. |
 | `ModelEmbeddings`, `EmbeddingListeners`, `ModelEmbeddingsMissingError` | `src/model/embeddings.ts` | One vector per text, in the order of the texts, with the provider, the model, the request's id, the duration and the attempts; the one listener an embedding request takes (`onEvent`); and the failure for an answer that does not hold one vector per text, which carries the attempts. |
 | `FinishedModelCall` | `src/model/handler.ts` | The provider, the model, the request, exactly what was sent (`sent`, as the provider describes it) and every attempt. |
-| `ModelRequest`, `ModelProvider` | `src/model/provider.ts` | What is asked (`kind`, `instructions` and `input`), and what a provider must supply: its name, models that write, limits, the operation for one call, and how to read the text out of an answer; and its embedding models, the operation for one embeddings request, and how to read the vectors out of its answer. |
+| `ModelRequest`, `ModelProvider` | `src/model/provider.ts` | What is asked (`kind`, `instructions` and `input`), and what a provider must supply: its name, models that write, limits, the body a call sends (`bodyFor`), the operation for one call, and how to read the text out of an answer; and its embedding models, the operation for one embeddings request, and how to read the vectors out of its answer. |
 | `OpenAiProvider`, `OPENAI_LIMIT_SETTINGS` | `src/model/providers/openai.ts` | The one provider, made with its key, limits, address and caching switch; and the variables that set its limits. |
 | `OPENAI_EMBEDDING_MODEL_SETTING` | `src/model/providers/openai.ts` | The variable that sets the embedding model, and its default. |
 | `ModelChooser`, `FirstCandidateChooser` | `src/model/chooser.ts` | How a model is chosen. The installed chooser takes the first candidate. |
+| `ModelChoice`, `NamedModelChooser`, `ModelNotOfferedError` | `src/model/chooser.ts` | A model by its provider's name and its own; the chooser a kept handler uses, which takes the candidate so named; and its refusal, naming the model, when no provider offers it any more, raised before anything is sent. |
 | `ModelCallTally` | `src/model/tally.ts` | `record(call)` and `figuresFor(provider, model)`. |
 | `ModelAnswerEmptyError`, `NoModelAvailableError` | `handler.ts`, `chooser.ts` | The model answered with no text; there was no model to choose. |
 
@@ -27,7 +28,10 @@ make the request, and keeps figures on how each model does.
 ## How it works
 
 **The handler** is made from its parts: the providers, the chooser, the tally, the alerter and the
-requester. For each request it asks the chooser for a provider and model, and hands the
+requester. A run keeps the model it first used (`plans/11-checkpointer.md`): it asks
+`chosenModel()` as it starts, saves the answer in its state, and asks every later call of
+`keptTo(that model)`, so a resume and a rebuilt call go to the same model however the chooser
+chooses by then. For each request it asks the chooser for a provider and model, and hands the
 requester that provider's operation and limits. Every event is passed on to the caller first. If it
 is a finished attempt, it is then reported to the alerter and added to the tally, in that order, so
 nothing that goes wrong in the tool's own records can cost the caller an event. This is done even when
@@ -137,12 +141,15 @@ proves that rule bites.
 
 ## Used by
 
-- [The command line](cli.md) and [the helper stand-in](helper-stand-in.md):
-  `modelHandlerFor` in `src/model/handler-from-settings.ts` puts the handler together, for
-  `test-model`, `write-email` and the helper mock, and they hand it to [the agent](agent.md): to the
-  hello graph and the email graph, whose chat model calls it and stores each finished call in
-  [the database](database.md), and to the company analysis, whose calls are in the request log
-  and the tally, and not in the database. `src/cli/email-outcome.ts` names `ModelAnswerEmptyError`.
+- [The command line](cli.md) and [the helper stand-in](helper-stand-in.md): `modelHandlerFor`
+  in `src/model/handler-from-settings.ts` puts the handler together, for
+  `test-model` and a hello run's resume (through `src/cli/run-output.ts`), `write-email` and an
+  email run's resume (through `src/cli/email-run.ts`) and the helper mock. `src/cli/hello-run.ts`
+  and `src/cli/email-run.ts` hand it to [the agent](agent.md): the hello graph and the email
+  graph ask it `chosenModel()` as a run starts, call it through `keptTo`, and store each finished
+  call in [the database](database.md); `rebuiltHelloCall` asks the kept handler `callFor`. The
+  company analysis's calls are in the request log and the tally, and not in the database.
+  `src/cli/email-outcome.ts` names `ModelAnswerEmptyError`.
 - [The guards](guards.md): the alignment score (`src/guards/alignment.ts`) asks `embed(texts)`
   for its vectors, through a small interface of its own; the email graph calls it.
 - [The smoke suite](evals.md) makes a provider and a handler of its own, for writing and embedding.

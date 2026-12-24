@@ -26,13 +26,14 @@ Nothing in the project and no package.
 
 ## Used by
 
-- [The agent](agent.md): `src/agent/checkpointed-run.ts`, when a run has failed and is being marked
-  as failed in the database.
+- [The agent](agent.md): `src/agent/checkpointed-run.ts`, when a run, new or resumed
+  (`src/agent/resume.ts` ends through the same function), has failed and is being marked as
+  failed in the database.
 - [Model requests](model.md): `src/model/handler.ts`, when a request has failed and its attempts are
   being handed to the caller's `onCallFinished` listener.
 
-It has no test file of its own. `tests/agent/hello.test.ts` and `tests/model/handler.test.ts` test it
-through those two callers.
+It has no test file of its own. `tests/agent/hello.test.ts`, `tests/agent/resume.test.ts` and
+`tests/model/handler.test.ts` test it through those two callers, the second for a resumed run.
 
 ## Configuration and data
 

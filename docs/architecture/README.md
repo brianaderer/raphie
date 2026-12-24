@@ -14,7 +14,7 @@ built, and so are the graph that writes an email and `write-email`, the command 
 | `src/cli.ts`, `src/cli/` | [cli.md](cli.md) | The program a person runs, and its commands |
 | `src/config/` | [config.md](config.md) | Reads every setting, gives defaults and refuses bad values |
 | `src/requester/` | [requester.md](requester.md) | Makes one request with time limits, retries and a total budget |
-| `src/agent/` | [agent.md](agent.md) | Runs the model pipeline as LangGraph graphs: the email graph, from four inputs to a checked email, the one-step hello graph that `test-model` runs, and the helper mock's one-step company analysis |
+| `src/agent/` | [agent.md](agent.md) | Runs the model pipeline as LangGraph graphs: the email graph, from four inputs to a checked email, the one-step hello graph that `test-model` runs, and the helper mock's one-step company analysis; and the one resume, `resumeRun` (`src/agent/resume.ts`), a thin layer over LangGraph's checkpointer through which every run of either pipeline graph is continued from a checkpoint |
 | `src/model/` | [model.md](model.md) | Asks a language model for text or for vectors through the requester, and counts how each model does |
 | `src/guards/` | [guards.md](guards.md) | Checks a model's draft against the brief's six rules for the email and reports every issue; a step of the email graph |
 | `src/evals/` | [evals.md](evals.md) | The smoke suite (`npm run smoke`, `npm run smoke:compare`), and the arithmetic of its scores: the shares and spread over repeated runs |
@@ -35,6 +35,8 @@ How a model request passes through them:
 flowchart LR
   C[cli: test-model] --> G[agent: hello graph] --> H[model: handler]
   CW[cli: write-email] --> E[agent: email graph] --> H
+  RS[cli: resume] --> RR[agent: resumeRun] --> G
+  RR --> E
   E --> HC[helper client] --> R
   E --> GU[guards]
   E --> D

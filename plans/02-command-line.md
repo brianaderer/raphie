@@ -25,6 +25,9 @@ it can be piped to a file. After it come the alignment score, the run's key and 
 path. A run that stopped part-way is resumed by its key (`plans/11-checkpointer.md`). The four
 answers can also be given as options, so the command runs without typing.
 
+Three more commands work on recorded runs, and are built: `show-email`, the viewer of
+`plans/13-email-viewer.md`; and `list-checkpoints` and `resume`, of `plans/11-checkpointer.md`.
+
 What the brief fixes for this command is stated as the brief's, with its row in
 `docs/challenge-criteria.md`; the rest is marked *(proposed)*.
 
@@ -58,19 +61,13 @@ named)*. Everything below but the email goes to standard error.
 
 ```mermaid
 flowchart TD
-  A[write-email starts] --> O{"options well formed? (unknown option, empty value, tone not direct or warm, inputs given with --resume)"}
+  A[write-email starts] --> O{"options well formed? (unknown option, empty value, tone not direct or warm)"}
   O -- no --> OX[say what is wrong, call nothing, exit 2]
   O -- yes --> K{OpenAI key set and well formed?}
   K -- no --> KX[name the variable, call nothing, exit 2]
   K -- yes --> D[open the database]
   D -- "cannot be reached or started" --> DX[say what to check, ask nothing, call nothing, exit 1]
-  D --> R{--resume given?}
-  R -- yes --> RS{what is saved under the key?}
-  RS -- "a finished run with an email" --> RE[print the saved email and score; call nothing; exit 0]
-  RS -- "a finished run, every draft rejected" --> RF[print the saved failure; call nothing; exit 1]
-  RS -- "a run that stopped part-way" --> G
-  RS -- "nothing" --> Q
-  R -- no --> Q[ask each question an option did not answer, in the brief's order]
+  D --> Q[ask each question an option did not answer, in the brief's order]
   Q -- "empty, only spaces, or a tone not direct or warm" --> Q
   Q -- "input ends before all four are answered" --> QX[name the first question left unanswered, call nothing, exit 2]
   Q -- all four --> KEY[make the run's key and print it]
@@ -127,7 +124,7 @@ everything else is *(proposed)*.
 ```
 npm run cli                                              # no command: write-email, asking all four
 npm run cli -- write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct|warm]
-npm run cli -- write-email --resume <run key>
+npm run cli -- resume <run key> [--from <checkpoint id>]  # the one resume, for every graph
 npm run cli -- --helper-stub low-confidence write-email  # the stand-in of plan 06, as for the other commands
 npm start -- write-email ...                             # the compiled tool, the same options
 npm run cli -- help                                      # the usage, exit 0
@@ -219,10 +216,10 @@ succeed, 2 written wrong).
 |---|---|---|---|
 | an email, with hints | as above | the email | 0 |
 | an email, no alignment score | as above, with the line saying why there is no score | the email | 0 |
-| the helper fails after the requester's retries (row C15) | `No email: the helper was unavailable, and no email is written without its answer.`, then why and each attempt's outcome, the key, that the run can be resumed with `--resume <key>` (the helper is asked again), the log; no draft is asked for | nothing | 1 |
+| the helper fails after the requester's retries (row C15) | `No email: the helper was unavailable, and no email is written without its answer.`, then why and each attempt's outcome, the key, that the run can be resumed with `resume <key>` (the helper is asked again), the log; no draft is asked for | nothing | 1 |
 | the helper answers with something that is not an object of hints | `No email: the helper's answer could not be read, and no email is written without it.`, then `The helper's answer is not an object of hints.`, the key, how to resume, the log; the helper is asked once and no draft is asked for | nothing | 1 |
-| the model fails after the requester's retries | each attempt's outcome, the key, that the run can be resumed with `--resume <key>`, the log | nothing | 1 |
-| the model answers with no text | a line naming the model and saying it answered with no text, the key, that the run can be resumed with `--resume <key>`, the log; no stack trace | nothing | 1 |
+| the model fails after the requester's retries | each attempt's outcome, the key, that the run can be resumed with `resume <key>`, the log | nothing | 1 |
+| the model answers with no text | a line naming the model and saying it answered with no text, the key, that the run can be resumed with `resume <key>`, the log; no stack trace | nothing | 1 |
 | every draft rejected | a failure: the last draft, labelled as rejected and not an email, with each of its issues, and how many drafts were written; the key, the log | nothing | 1 |
 | a condition raises | the condition's name and its error, the key, that the run can be resumed, the log | nothing | 1 |
 | a checkpoint cannot be saved | that the run stopped because a step with no checkpoint could be repeated on resume (`plans/11-checkpointer.md`), the key, the log *(not built: the saver's own error is not a named error yet, OPEN-26, so it is raised as a program error after the key and the log are printed)* | nothing | 1 |
@@ -231,9 +228,11 @@ succeed, 2 written wrong).
 
 Alerts (`plans/08-alerts.md`) print to standard error as they do for every command.
 
-**Resuming** (`plans/11-checkpointer.md`). `write-email --resume <key>` asks nothing: the inputs
-are in the run's state. Given with any of the four options it is refused with exit 2, since a
-run's inputs cannot change.
+**Resuming** (`plans/11-checkpointer.md`). `write-email` has no resume option of its own. An email
+run is resumed with `resume <key> [--from <checkpoint id>]`, the one command that resumes every
+run, whichever graph it ran. It asks nothing: the inputs are in the run's state, and a run's
+inputs cannot change. *(Superseded: `write-email --resume <key>`, refused with exit 2 when given
+with any of the four options.)*
 
 - A run that stopped part-way (the model failed, a condition raised, a checkpoint could not be
   saved, or the program was stopped) continues from its last checkpoint; no draft already paid
@@ -241,8 +240,8 @@ run's inputs cannot change.
   point.
 - A finished run is not run again: its saved email and score are printed, exit 0, or its saved
   failure when every draft was rejected, exit 1. A new attempt at the same inputs is a new run.
-- A key with nothing saved under it starts a new run under that key and asks the questions, as
-  `plans/11-checkpointer.md` draws it.
+- A key with nothing saved under it is an error that names it, exit 2; no run is started.
+  *(Superseded: it started a new run under that key and asked the questions.)*
 
 **The program to the agent.** The command builds the handler as `test-model` does, hands
 `writeEmail` (`plans/10-agent.md`) the inputs, the run's key and a listener for events, and
@@ -313,14 +312,14 @@ a live model or a helper off this machine.
 - input ending after two answers names the third question, calls nothing, exit 2;
 - `--tone formal` and `--recipient ''` are refused with exit 2 and nothing asked.
 
-`tests/cli/write-email-resume.test.ts`:
-
-- a run whose model failed, resumed under its key once the model answers, asks the helper
-  nothing again, asks the model once, and prints the email, exit 0;
-- a finished run resumed prints the same email and calls nothing;
-- a run that ended with every draft rejected, resumed, prints its failure and calls nothing,
-  exit 1;
-- `--resume` given with an input option is refused, exit 2.
+*(Superseded: `tests/cli/write-email-resume.test.ts`, which held `write-email --resume`: a run
+whose model failed resumed under its key, a finished run resumed, a run with every draft
+rejected resumed, and an unknown key refused. The file is removed with the option; the same
+cases for an email run are held by `tests/cli/resume.test.ts` and the end-to-end cases of
+`plans/16-end-to-end-tests.md`.)* `tests/cli/write-email.test.ts` holds that `write-email --resume
+<key>` is an option the command does not have: exit 2, naming it, no run created, nothing sent;
+and that a run the model failed ends with `To resume it: npm run cli -- resume <key>`.
+`tests/cli/usage.test.ts` holds that `help` lists `resume <run key>` and no `--resume`.
 
 `tests/cli/usage.test.ts` changes: no command now runs `write-email` (shown by its first
 question on standard error), `help` prints the usage and exits 0, and an unknown command still
@@ -340,7 +339,7 @@ exits 2.
    and to tell ended input from an empty answer. Check: the first file of tests above.
 4. The draft statuses and the rejected and raising paths, once the guards step is in the graph
    (`plans/10-agent.md` step 6, `plans/12-guards.md`).
-5. `--resume`, once the checkpointer is attached (`plans/11-checkpointer.md`).
+5. Resuming an email run with `resume <key>`, once the checkpointer is attached (`plans/11-checkpointer.md`).
 6. The alignment line, once the score is built (`plans/12-guards.md`, rollout step 4).
 7. `README.md` changes in the same commit as step 3: "Run it" leads with `npm run cli` writing
    an email, with what the reader should see; the Commands table gains `write-email` and
@@ -360,6 +359,22 @@ its options, the program with no command running it, and its exit codes.
 - 2026-12-23: When the helper is unavailable after the requester's retries, no email is
   written; the command reports the failure and exits non-zero. This replaces the decision that
   the email is written without hints.
+- 2026-12-23: A resume asks the person for nothing, the model included: it asks the model the
+  run first used, which the run's checkpoints hold.
+- 2026-12-23: The one `resume` command resumes a run of the hello graph and of the email graph,
+  through the same function.
+- 2026-12-23: There is one resume. Every run, whichever graph ran it, is resumed by the one
+  command `resume <run key> [--from <checkpoint id>]`, which goes through one function over
+  LangGraph's checkpointer. With no checkpoint named it continues from the run's last
+  checkpoint; an unknown run key or checkpoint id is an error naming it, exit 2, never a new
+  run. No other command has a resume option of its own, so `write-email` has none; a second way
+  to resume would be redundant.
+- 2026-12-23: The command line has an email viewer: the person selects from the recorded
+  prompts and is shown the body (`plans/13-email-viewer.md`). No `.eml` file is written.
+- 2026-12-23: The command line lists a run's checkpoints by its idempotency key and resumes
+  a run from a chosen checkpoint. When a run is done it shows the email, or lists the error,
+  and offers to write the email as a `.eml` file. *(The `.eml` file is superseded: see the
+  entry above.)*
 - 2026-12-23: The command line gets a third command, `test-model [prompt]`, which sends a prompt through the agentic request handler and prints the request's events and the model's text as they arrive.
 - 2026-12-23: A second command, `show-log [file]`, prints a log file in readable form through the log
   module's reader, today's file by default (OPEN-8). This replaces "one command".
@@ -371,6 +386,15 @@ its options, the program with no command running it, and its exit codes.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
+  commit that adds this entry. `write-email` keeps its helper rules (a helper unavailable after
+  its retries, or an answer that cannot be read, ends the run with no email and exit 1) and loses
+  `--resume`, as the ruling on one resume requires; the failure table's helper row now names
+  `resume <key>`. A run that failed because the helper was unavailable is resumed with
+  `resume <key>`, which asks the helper again and writes the email once it answers
+  (`tests/cli/resume.test.ts`). `resume` starts the program's own stand-in helper as
+  `write-email` does (`plans/06-helper-stub.md`). `tests/cli/write-email.test.ts` now expects
+  `To resume it: npm run cli -- resume <key>` in the helper's failure.
 - 2026-12-23: In the commit that adds this entry: `write-email` and `test-endpoint` ask the
   program's own stand-in helper by default, on the scenario the flag names, else the one
   `HELPER_STUB` names, else `modelled` (`plans/06-helper-stub.md`, Decided); and a helper answer
@@ -383,6 +407,15 @@ What changed in this plate or in the build of it, newest first.
   what the person sees, the table of failures and the tests above were changed to match. The
   exit code is 1, the code `src/cli/command.ts` gives to a command that was understood and did
   not succeed, as for a model that fails.
+- 2026-12-23: The goal now names the three commands on recorded runs, `show-email` (ff2fb6e),
+  `list-checkpoints` (ba39dfb) and `resume` (ba39dfb, then 4b71b8e for both graphs), which it had
+  left out. Text only.
+- 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry. The
+  answer with no text keeps its line, and like every other unfinished run it now says
+  `To resume it: npm run cli -- resume <key>`: main's two tests that expected
+  `write-email --resume <key>` in that line were changed to expect `resume <key>` and no
+  `--resume` (`tests/cli/email-outcome.test.ts`, `tests/cli/write-email.test.ts`), and the table
+  of failures names `resume <key>` in both its model rows.
 - 2026-12-23: An answer from the model with no text ends `write-email` with a line for a person,
   in the commit that adds this entry (`src/cli/email-outcome.ts`,
   `tests/cli/write-email.test.ts`, `tests/cli/email-outcome.test.ts`): the model's name and
@@ -395,6 +428,45 @@ What changed in this plate or in the build of it, newest first.
   below that call it planned or not built describe the time before that commit. The goal's
   sentence on it changed to match. Still not built: a named message for a checkpoint that cannot
   be saved (OPEN-26), and a row for the email in `emails` (OPEN-47).
+- 2026-12-23: `resume` driven end to end for both graphs, in ca80fc3
+  (`tests/e2e/resume.e2e.test.ts`, `plans/16-end-to-end-tests.md`), including a run key and a
+  checkpoint id that name nothing: exit 2, nothing sent, no run created.
+- 2026-12-23: Built, in the commit that adds this entry: `write-email --resume` removed, as the
+  Decided entry on the one resume requires. `src/cli/email-inputs.ts` no longer reads the
+  option, so `write-email --resume <key>` is an unknown option, exit 2; `src/cli/write-email.ts`
+  always starts a new run under a new key; `inputsSavedUnder` is gone from
+  `src/agent/email-graph.ts`; a run that stopped prints `To resume it: npm run cli -- resume
+  <key>` (`src/cli/email-outcome.ts`). `tests/cli/write-email-resume.test.ts` is removed.
+- 2026-12-23: The line that built `write-email` (`build/email`, 62f4625) joined this one, in the
+  merge commit that adds this entry. `write-email` and `resume` now show an email run the same
+  way, through `src/cli/email-run.ts`: the email alone on standard output, the run's key, the
+  status lines, the alignment score and the log's path on standard error; the run line is
+  printed once the run is under way, so a mistake the person can put right is said alone. The
+  model request handler is assembled in one place, `src/cli/model-handler.ts`, also for
+  `src/cli/run-output.ts`. `show-email` asks its question on standard error, as `write-email`
+  does. `write-email --resume` is still present in this commit and is removed in the next.
+- 2026-12-23: Built, in 4b71b8e and 99994d4: `resume <run key> [--from <checkpoint id>]`
+  (`src/cli/resume.ts`) continues from the run's last checkpoint when none is named, and opens
+  the run with the graph its row names, so it resumes email-graph runs too, printed by
+  `src/cli/email-run.ts` (the helper's and the guards' lines, never a draft's text, then the
+  email, the drafts, the provider and the model). The printing round every run (the run line,
+  the log path, the tally) moved to `src/cli/run-output.ts`; the run line is now printed only
+  once the run is under way, so an unknown run key or checkpoint id, or a new run under a key
+  already used, is said alone, with exit 2. `list-checkpoints` and `show-email` read email-graph
+  runs with their own graph. Nothing of `write-email` built.
+- 2026-12-23: The two lines of work joined, in the merge commit that adds this entry. The
+  proposed `write-email` loses its own `--resume`: an email run is resumed with `resume <key>`,
+  and a key no run has is an error, exit 2 (Decided, the newest entry). Nothing of `write-email`
+  built.
+- 2026-12-23: Built, in the commit that adds this entry: `list-checkpoints <run key>` and
+  `resume <run key> --from <checkpoint id>` (`plans/11-checkpointer.md`); `test-model` loses
+  `--resume`. A checkpoint id that names nothing ends with exit code 2, like a run key. The
+  printing shared by `test-model` and `resume` is in `src/cli/hello-run.ts`.
+- 2026-12-23: Built, in the commit that adds this entry: `show-email [run key]`, the email viewer of
+  `plans/13-email-viewer.md`, its options read through `parsedArguments`. A run key no run has is a
+  person's mistake and ends with exit code 2, for every command. Tests in `tests/cli/show-email.test.ts`.
+- 2026-12-23: Checkpoint listing, resume from a checkpoint, and the email's showing and
+  saving decided. Not built.
 - 2026-12-23: `write-email` built on branch `build/write-email`, rollout steps 3 to 7 (85f3d77),
   with the graph's alignment score (5b6bf2c) and the guards' salutation condition (e58f8de):
   `src/cli/write-email.ts`, its options in `src/cli/email-inputs.ts`, its questions in

@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { type Checkpointer, checkpointerFor } from "../../src/agent/checkpointer.ts";
 import { HintTreatment } from "../../src/agent/confidence.ts";
 import { EveryDraftRejectedError, ModelFailedError } from "../../src/agent/email-errors.ts";
+import { resumeEmail } from "../../src/agent/email-graph.ts";
 import { Tone } from "../../src/agent/email-state.ts";
 import { toneText } from "../../src/agent/prompt/tone.ts";
 import { Database } from "../../src/database/database.ts";
@@ -168,13 +169,14 @@ describe("a helper that fails after the requester's retries", () => {
     expect(row).toEqual({ status: "failed", failure: expect.stringMatching(/3 attempt/) });
   });
 
-  test("run again under the same key, the helper is asked again and the email is written", async () => {
+  test("resumed under its key, the helper is asked again and the email is written", async () => {
     const stillFailing = [HELPER_UNAVAILABLE, HELPER_UNAVAILABLE, HELPER_UNAVAILABLE];
-    const { write } = runAgainst(
+    const { run, parts, write } = runAgainst(
       await rigWith([modelWriting(PASSING_BODY)], [...stillFailing, HELPER_ANSWERING]),
     );
     await failureOf(write());
-    expect((await write()).email).toBe(PASSING_EMAIL);
+    expect((await resumeEmail({ runKey: run.runKey }, parts)).email).toBe(PASSING_EMAIL);
+    expect(rig.helper.received).toHaveLength(stillFailing.length + 1);
   });
 });
 

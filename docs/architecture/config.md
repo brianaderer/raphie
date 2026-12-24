@@ -66,8 +66,8 @@ a name and password, since that is how a database is reached.
 
 - `src/cli.ts` loads the file, reads the settings, and turns the three errors into exit code 2.
 - `src/cli/test-endpoint.ts` checks a URL it is given with `hasCredentials`.
-- `src/model/handler-from-settings.ts`, for `test-model`, `write-email` and the helper mock, reads the key, the OpenAI
-  address and the provider's limits.
+- `src/model/handler-from-settings.ts`, for `test-model`, `write-email`, `resume` and the helper mock, reads
+  the key, the OpenAI address and the provider's limits.
 - `src/helper-stand-in/helper-stand-in.ts` reads the helper mock's hold range and the key it must hide.
 - [The helper mock](helper-mock.md) imports the `HoldRange` type.
 - `src/database/open-database.ts` takes `DatabaseSettings`.
@@ -85,7 +85,7 @@ variable, and `README.md` explains each.
 
 | Variable | Default |
 |---|---|
-| `OPENAI_API_KEY` | none; needed by `write-email`, `test-model`, the smoke suite, and the stand-in helper's `modelled` scenario |
+| `OPENAI_API_KEY` | none; needed by `write-email`, `test-model`, `resume`, the smoke suite, and the stand-in helper's `modelled` scenario |
 | `HELPER_STUB` | none, which leaves the stand-in helper on `modelled`; read by `readHelperStubScenario` |
 | `HELPER_URL` | none: `Settings` then has no `helperUrl`, and the tool asks its own stand-in helper |
 | `HELPER_ATTEMPT_TIMEOUT_MS` | `20000` |

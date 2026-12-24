@@ -44,7 +44,8 @@ flowchart TD
 ## Data model
 
 **The helper the tool asks** is its own stand-in, by default (decided 2026-12-23, below). A
-command that asks the helper (`write-email`, `test-endpoint`) starts the stand-in for the run
+command that asks the helper (`write-email`, `test-endpoint`, and `resume`, which can resume an email
+run whose helper failed) starts the stand-in for the run
 and closes it at the end. The program holds no address of its own for any other helper.
 
 **The scenario** is, in this order: the one the flag names; else the one the environment
@@ -176,6 +177,13 @@ Nothing logged. The flag's spelling is *(proposed)*.
   line. `src/cli/stub-flag.ts` keeps the reading of the flag and the check of a typed name,
   which `src/cli.ts` now calls before it starts the stand-in. Documented in
   `docs/architecture/helper-stand-in.md`.
+- 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
+  commit that adds this entry, bringing the one `resume` command. `resume` is marked as asking
+  the helper (`src/cli/resume.ts`), so it gets the stand-in on the same scenario rules as
+  `write-email`: an email run that failed because the helper was unavailable asks the helper
+  again when resumed, and with no `HELPER_URL` set there is still no outside address to ask.
+  `src/cli/email-run.ts` takes the helper's address through `helperUrlOf`. Held by two tests in
+  `tests/cli/resume.test.ts`, the second seen to fail before `resume` was marked.
 - 2026-12-23: The stand-in made the default helper, in the commit that adds this entry.
   `src/cli.ts` starts it for `write-email` and `test-endpoint` on the scenario the flag names,
   else the one `HELPER_STUB` names (`readHelperStubScenario` in `src/config/config.ts`), else

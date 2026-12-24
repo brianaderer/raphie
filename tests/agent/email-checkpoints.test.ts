@@ -9,6 +9,7 @@ import {
   type EmailParts,
   EmailStep,
   emailHistory,
+  resumeEmail,
   writeEmail,
 } from "../../src/agent/email-graph.ts";
 import { Database } from "../../src/database/database.ts";
@@ -81,7 +82,7 @@ describe("a rejected draft", () => {
     const lookFirst: Reply = (response) => {
       if (parts === undefined)
         throw new Error("the model was asked before the run's parts were made");
-      emailHistory(run.runKey, parts).then((history) => {
+      emailHistory(run.runKey, { checkpointer }).then((history) => {
         savedWhenAsked = history.at(-1)?.values.drafts;
         modelWriting(PASSING_BODY)(response);
       });
@@ -110,7 +111,7 @@ describe("a run stopped after a rejection", () => {
       ModelFailedError,
     );
     const resumed = await rigWith([modelWriting(PASSING_BODY)]);
-    const written = await writeEmail(run, partsAgainst(resumed).parts);
+    const written = await resumeEmail(run, partsAgainst(resumed).parts);
 
     expect(written.drafts).toBe(2);
     expect(resumed.model.received).toHaveLength(1);
@@ -128,21 +129,21 @@ describe("a run stopped after a rejection", () => {
     await failureOf(writeEmail(run, partsAgainst(stopped).parts));
     const resumed = await rigWith(twoDrafts);
     const movedLines = { ...SETTINGS, helperConfidenceLines: { high: 0.3, low: 0.2 } };
-    const written = await writeEmail(run, partsAgainst(resumed, { settings: movedLines }).parts);
+    const written = await resumeEmail(run, partsAgainst(resumed, { settings: movedLines }).parts);
 
     expect(written.helper).toMatchObject({ treatment: HintTreatment.LikelyKind });
     expect(resumed.model.received[1]?.body).toBe(uninterrupted.model.received[1]?.body);
   });
 });
 
-describe("a finished run, run again under its key", () => {
+describe("a finished run, resumed", () => {
   test("returns its saved email and score, and calls neither the helper, the model nor the embeddings", async () => {
     const first = await rigWith([modelWriting(PASSING_BODY)]);
     const run = newRun();
     const written = await writeEmail(run, partsAgainst(first).parts);
     const again = await rigWith([modelWriting(PASSING_BODY)]);
     expect(written.alignment).toMatchObject({ kind: "scored" });
-    expect(await writeEmail(run, partsAgainst(again).parts)).toEqual(written);
+    expect(await resumeEmail(run, partsAgainst(again).parts)).toEqual(written);
     expect(again.model.received).toHaveLength(0);
     expect(again.helper.received).toHaveLength(0);
     expect(again.embeddings.received).toHaveLength(0);
@@ -153,7 +154,7 @@ describe("a finished run, run again under its key", () => {
     const run = newRun();
     const failure = await failureOf(writeEmail(run, partsAgainst(first).parts));
     const again = await rigWith([modelWriting(PASSING_BODY)]);
-    const failureAgain = await failureOf(writeEmail(run, partsAgainst(again).parts));
+    const failureAgain = await failureOf(resumeEmail(run, partsAgainst(again).parts));
     expect(failureAgain).toBeInstanceOf(EveryDraftRejectedError);
     expect(failureAgain).toEqual(failure);
     expect(again.model.received).toHaveLength(0);
@@ -167,7 +168,7 @@ describe("the run's checkpoints", () => {
     const run = newRun();
     const { parts } = partsAgainst(rig);
     await writeEmail(run, parts);
-    const steps = (await emailHistory(run.runKey, parts))
+    const steps = (await emailHistory(run.runKey, { checkpointer }))
       .map((checkpoint) => checkpoint.after)
       .slice(2);
     expect(steps).toEqual([

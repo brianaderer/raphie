@@ -1,7 +1,7 @@
 {
   "caseName": "write-email riverline direct helper unavailable",
-  "recordedAt": "2026-12-24T00:37:31.818Z",
-  "commit": "7afc030",
+  "recordedAt": "2026-12-24T01:35:05.532Z",
+  "commit": "3a60fef",
   "exchanges": [],
   "outcome": {
     "exitCode": 1,
@@ -18,7 +18,7 @@
       "No usable answer after 2 attempt(s): answered, unavailable.",
       "  attempt 1: answered, unavailable (503), <n> ms  {\"error\":\"Failed to analyze company go-to-market hints\",\"message\":\"API service temporarily unavailable\"}",
       "  attempt 2: answered, unavailable (503), <n> ms  {\"error\":\"Failed to analyze company go-to-market hints\",\"message\":\"API service temporarily unavailable\"}",
-      "To resume it: npm run cli -- write-email --resume <id>",
+      "To resume it: npm run cli -- resume <id>",
       "Run: <id>",
       "Log: <path>"
     ],

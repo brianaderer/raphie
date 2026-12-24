@@ -26,6 +26,11 @@ const momentInUtc = (name: string) => timestamp(name, { withTimezone: true, prec
 /** One row per run of the model pipeline, keyed by the run's idempotency key. */
 export const pipelineRuns = pgTable("pipeline_runs", {
   runKey: text("run_key").primaryKey(),
+  /**
+   * The name of the graph that runs it, so a resume and a reader open the run with its own
+   * graph. Runs recorded before this column are named by their migration, from their input.
+   */
+  graph: text("graph").notNull().default("hello"),
   status: runStatus("status").notNull(),
   input: jsonb("input").notNull(),
   /** When the run started, and when it last ended: UTC, to the millisecond, from the program's clock. */
@@ -58,13 +63,16 @@ export const apiResponses = pgTable(
   (table) => [unique("api_responses_request_key_attempt").on(table.requestKey, table.attempt)],
 );
 
-/** One row per email the tool produced. Never updated: another attempt is another row. */
+/**
+ * One row per email the tool produced: the brief's four answers, the helper's hints and the body.
+ * Every email is from Raphie and the brief's emails are a body only, so there is no sender and no
+ * subject. Never updated: another attempt is another row.
+ */
 export const emails = pgTable("emails", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   runKey: text("run_key")
     .notNull()
     .references(() => pipelineRuns.runKey),
-  senderName: text("sender_name").notNull(),
   recipientName: text("recipient_name").notNull(),
   companyName: text("company_name").notNull(),
   tone: emailTone("tone").notNull(),

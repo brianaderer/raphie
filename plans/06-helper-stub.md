@@ -130,6 +130,9 @@ Nothing logged. The flag's spelling is *(proposed)*.
 
 ## Change log
 
+- 2026-12-23: Clean-code fixes, no change in behaviour (`f11db9b`): the stand-in's statuses are
+  named, and the high- and low-confidence answers are made by one function. The tests in
+  `tests/helper-stub/` pass unchanged.
 - 2026-12-23: The commits of the two entries below: the scenario `modelled` and the server that takes
   any responder were built in `742cfa6`, and the made-up hints and random `confidence` in `42bdcf6`.
   The tests in `tests/helper-stub/` and `tests/cli/` pass.

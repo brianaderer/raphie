@@ -238,6 +238,12 @@ tested against a local server.
 
 ## Change log
 
+- 2026-12-23: Clean-code fixes, no change in behaviour. In `8703185` the run of one request was
+  split: `src/requester/request-record.ts` writes the log and tells the listener, and
+  `src/requester/limits.ts` is the only use of `cockatiel`. In `0eb6592` the two mark headers are
+  named once, in `markHeadersOf`. In `a4f54b1` the failures' base class, `RequestFailure`, is
+  exported, and `attemptsCarriedBy` is the one reader of the attempts a failure carries. The tests
+  in `tests/requester/requester.test.ts` pass unchanged.
 - 2026-12-23: OPEN-12 resolved; the build already matches, so nothing changes in the code.
 What changed in this plate or in the build of it, newest first.
 

@@ -382,6 +382,9 @@ its options, the program with no command running it, and its exit codes.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Clean-code fix, no change in behaviour (`a4f54b1`): `test-endpoint` recognises a
+  failed request as the requester's `RequestFailure` and prints it, and rethrows anything else;
+  `src/cli/attempts.ts` reads the attempts with the requester's `attemptsCarriedBy`.
 - 2026-12-23: The goal now names the three commands on recorded runs, `show-email` (ff2fb6e),
   `list-checkpoints` (ba39dfb) and `resume` (ba39dfb, then 4b71b8e for both graphs), which it had
   left out. Text only.

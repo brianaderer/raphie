@@ -46,7 +46,9 @@ If starting fails because another process started it a moment earlier, that one 
 Everything Postgres prints is appended to `logs/database.log`. A failure to start raises
 `DatabaseStartError` with Postgres's own words, the log's path, and the settings to check. A
 server not ready within 60 seconds is stopped and raises `DatabaseNotReadyError`. A server that
-started but could not be given its database is stopped too, and raises `DatabaseStartError`. The package
+started but could not be given its database is stopped too, and raises `DatabaseStartError`; if
+that stop fails as well, both failures are raised together, the start failure first
+([failures.md](failures.md)). The package
 spawns its process only after steps of its own, which on a busy machine can come after the wait
 has run out; stopping therefore first waits until the process exists or the start has failed,
 and then stops it, so a late start never leaves a server running.
@@ -110,6 +112,12 @@ new connection, which works only if a server is still there. When two runs share
 Postgres and the one that started it ends first, there is none, and the other run's later queries
 fail (OPEN-44 in `plans/90-open-questions.md`).
 
+**Unused connections are kept.** `pg`'s pool would close a connection unused for 10 seconds, and
+a program that forgot to close its database would then end, about 10 seconds late, with nothing
+to show the mistake. The pool is told to keep them (`idleTimeoutMillis: 0`), so such a program
+never ends and the test that runs it reaches its limit. The cost is that a connection opened
+during a busy moment stays open, at most the pool's ten, until `close()`.
+
 **Closing.** `pg`'s pool says it has ended before its connections have closed. `close()` waits
 for each one, because a server stopped straight after would cut off a connection still closing.
 In the same way, the package says its server has stopped when the process exits, which Node can
@@ -130,6 +138,7 @@ or the start has failed.
 - `drizzle-kit`, as a command, to write migrations.
 - [The logger](logger.md)'s hiding of secrets, by field name and by value (`withSecretsHidden` and
   `withSecretValuesRemoved`), and types from [configuration](config.md).
+- [Failures](failures.md): `keepingTheFirstFailure`, in `src/database/embedded-postgres.ts`.
 
 ## Used by
 

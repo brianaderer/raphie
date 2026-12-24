@@ -32,9 +32,12 @@ Nothing in the project and no package.
 - [Model requests](model.md): `src/model/handler.ts`, when a request has failed and its attempts are
   being handed to the caller's `onCallFinished` listener, for a completion and for an embeddings
   request alike.
+- [The database](database.md): `src/database/embedded-postgres.ts`, when the tool's own Postgres
+  could not be given its database and is being stopped.
 
-It has no test file of its own. `tests/agent/hello.test.ts`, `tests/agent/resume.test.ts` and
-`tests/model/handler.test.ts` test it through those two callers, the second for a resumed run.
+It has no test file of its own. `tests/agent/hello.test.ts`, `tests/agent/resume.test.ts`,
+`tests/model/handler.test.ts` and `tests/groundwork/start-database.test.ts` test it through those
+three callers, the second for a resumed run.
 
 ## Configuration and data
 

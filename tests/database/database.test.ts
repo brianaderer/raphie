@@ -1,8 +1,21 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { once } from "node:events";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { Database } from "../../src/database/database.ts";
 import { createTestDatabase, runQuery } from "../support/database.ts";
+import { TSX } from "../support/run-cli.ts";
 
 const CONNECTIONS_AT_ONCE = 4;
+
+const LEAVES_THE_DATABASE_OPEN = fileURLToPath(
+  new URL("leave-the-database-open.ts", import.meta.url),
+);
+// The driver's own default: it closes a connection unused for this long, and a program with
+// none left open ends.
+const DRIVER_DROPS_UNUSED_AFTER_MS = 10_000;
+const WELL_PAST_THE_DRIVERS_DROP_MS = DRIVER_DROPS_UNUSED_AFTER_MS + 2_000;
+const STARTS_A_PROGRAM_AND_OUTWAITS_THE_DRIVER = { timeout: 60_000 };
 
 const END_EVERY_OTHER_CONNECTION =
   "select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()";
@@ -50,3 +63,30 @@ describe("closing the database", () => {
     expect(closed).toBe(held);
   });
 });
+
+describe("a database a program forgot to close", () => {
+  // Were the unused connections dropped after a while, the program would end late and every
+  // test of a command would still pass. Kept open, it outlives any test's limit and fails it.
+  test(
+    "keeps the program from ending, however long its connections go unused",
+    STARTS_A_PROGRAM_AND_OUTWAITS_THE_DRIVER,
+    async () => {
+      const program = spawn(TSX, [LEAVES_THE_DATABASE_OPEN, url]);
+      try {
+        await whenItHasConnected(program);
+        await pause(WELL_PAST_THE_DRIVERS_DROP_MS);
+        expect(program.exitCode).toBeNull();
+      } finally {
+        program.kill();
+      }
+    },
+  );
+});
+
+async function whenItHasConnected(program: ChildProcess): Promise<void> {
+  await once(program.stdout ?? program, "data");
+}
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolveLater) => setTimeout(resolveLater, ms));
+}

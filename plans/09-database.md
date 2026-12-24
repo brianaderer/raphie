@@ -188,6 +188,7 @@ change: the tests start their own from the package, which `npm ci` installs on L
 - OPEN-43: whether the helper mock's model calls are recorded in the database.
 - OPEN-44: two runs share the tool's own Postgres, and the first to finish stops it under the other.
 - OPEN-50 *(gap, not an owner call)*: the alignment score's embeddings request is not stored under the run, so the record of a run lacks one of its calls.
+- OPEN-53 *(gap, not an owner call)*: a killed run leaves the tool's own Postgres running, and it blocks every other clone and worktree on the same port.
 
 The items marked *(proposed)* await sign-off.
 
@@ -228,6 +229,10 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: OPEN-53 logged (`580faef`), after a server left by a killed run in one worktree
+  stopped `write-email` in the main checkout on the shared port. Nothing was built. `README.md`
+  and `docs/architecture/database.md` now say how the server comes to be left, how to find it
+  and the two ways past it.
 - 2026-12-24: Marked as built, in the commit that adds this entry, now that the email graph
   writes the `emails` table, which was what kept the draft mark. Checked: `src/database/` brings
   the tool's Postgres up or reaches the one named, applies the migrations, and records runs,

@@ -61,7 +61,8 @@ paragraphs when it has three, and the `company_info` text the model was given, r
 inputs and the helper's answer by the prompt's own segment. A failed request leaves the email and
 its checks, with no scores and the reason.
 
-**The checks**: C6, the first name in the greeting; C7, the company's name or its first word in
+**The checks**: C6, the name `firstNameOf` (`src/agent/salutation.ts`) gives, the same the
+greeting is written with, in the greeting; C7, the company's name or its first word in
 the body; three paragraphs; C10's structural hint, a closing question; no greeting or sign-off
 from the model; and the record whole, the helper's call and one answered writing call per draft
 stored under the run key. A pass passes when it produced an email and every check passed.
@@ -81,7 +82,8 @@ each written beside its place and moved in.
 
 ## Uses
 
-- [The agent](agent.md): `writeEmail`, `emailHistory`, the `tone` and `company_info` segments.
+- [The agent](agent.md): `writeEmail`, `emailHistory`, the `tone` and `company_info` segments,
+  and `firstNameOf`, the name the greeting uses.
 - [The guards](guards.md): `Guards`, the brief's conditions, and `scoreAlignment`.
 - [The model handler](model.md): `ModelRequestHandler`, `OpenAiProvider`, `OPENAI_WRITING_MODELS`.
 - [The helper](helper.md): `GoToMarketHelper`.

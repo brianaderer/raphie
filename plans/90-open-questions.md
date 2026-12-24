@@ -25,6 +25,7 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 11: requests' keys are not derived from the run's key. Each request keeps a fresh key shared by its retries; a run's calls are already tied to it by being stored under its key, and a resume from an earlier checkpoint is meant to ask the model again. | 2026-12-23 |
 | OPEN-13 | Plates 01 and 07 *(gap)*: the text of a model's answer that broke off part-way was not in the request log. Fixed on the branch `fix/should-fix-secrets-and-config`, in the commit that moves this row: the requester keeps the text it handed on during an attempt and puts it on that attempt's line as `textHandedOn` when the answer breaks off, and each piece's own line now carries only its length. The stored response of such an attempt in Postgres still holds only the error. | 2026-12-23 |
 | — | Plate 05: findings that do not hold a release go on a laundry list in `README.md` under "Known gaps"; after each release subagents clear it in one batch, each on its own branch, and the next release gathers what they finished. | 2026-12-23 |
 | — | Plate 05: the push chain has a fast mode, `/push-chain --fast`, with one review pass in which only a critical finding is fixed before the push. | 2026-12-23 |

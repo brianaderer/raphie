@@ -553,6 +553,11 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Check C6 looks for the name the greeting is written with, in the commit that
+  adds this entry (`src/evals/checks.ts`, `tests/evals/checks.test.ts`). It looked for the
+  first typed word, so it would have failed "Dr. Sarah Chen", whom the program greets
+  "Hi Sarah,". It now asks `firstNameOf` in `src/agent/salutation.ts`, the function the greeting
+  itself uses (`plans/10-agent.md`).
 - 2026-12-23: `performance/` added, in the commit that adds this entry, with the first three
   runs: the prompt before the three-paragraph form, with it, and with the closing paragraph
   refined. Kept by hand; the suite does not write the entry itself.

@@ -50,7 +50,7 @@ company (every field but the confidence, which the mock draws).
 | `toneText(tone)` | `src/agent/prompt/tone.ts` | The `tone` segment's text for the tone named, as a run of that tone is sent it; the alignment score asks for both. |
 | `treatmentOf(confidence, lines)`, `HintTreatment`, `HINTS_GIVEN` | `src/agent/confidence.ts` | Turns the helper's confidence into one of three treatments, and says which hints each gives the model. The reasoning for the lines is at the head of the file. |
 | `AgentTool`, `ToolArgument`, `AVAILABLE_TOOLS`, `toolsSegment(tools)` | `src/agent/tools/tools.ts` | The tool module's stub: a tool's definition, the list of tools (empty), and the `tools` segment built from a list. |
-| `withSalutation(body, inputs)`, `salutationFrame(inputs)`, `SalutationInBodyError`, `SENDER` | `src/agent/salutation.ts` | The email as a person sees it: the greeting, the body and the sign-off. A body that already opens with a greeting or closes with a sign-off is refused, as the last line of defence: the guards reject such a draft first. `salutationFrame` is the greeting and the sign-off alone, as the guards' frame. |
+| `withSalutation(body, inputs)`, `salutationFrame(inputs)`, `firstNameOf(recipientName)`, `SalutationInBodyError`, `SENDER` | `src/agent/salutation.ts` | The email as a person sees it: the greeting, the body and the sign-off. A body that already opens with a greeting or closes with a sign-off is refused, as the last line of defence: the guards reject such a draft first. `salutationFrame` is the greeting and the sign-off alone, as the guards' frame. `firstNameOf` is the name the greeting uses, which the smoke suite's check looks for. |
 | `storeModelCall(recorder, where, call)`, `storeServiceCall(recorder, where, call)` | `src/agent/call-record.ts` | Stores every attempt of a finished call under a run and a step: exactly what was sent, the whole response, and when it was sent and answered. A model call is filed under its provider and model; any other call under the service it names, such as `helper`. |
 | `analyseCompany(company, parts)` | `src/agent/company-analysis.ts` | Runs the company analysis graph once: sends the fixed instructions in `src/agent/prompts/company-analysis.md` and one line each for the company's name and description (whichever the request carried) through `HandlerChatModel`, and answers with the six facts. Fails as the model call fails, or with `CompanyAnswerMisfitError`. `parts` is the handler and an optional event listener. |
 | `COMPANY_ANALYSIS_STEP` | `src/agent/company-analysis.ts` | `analyse`, the step's name in the graph. |
@@ -134,13 +134,20 @@ runs it; the definitions are not tied to one provider. `AVAILABLE_TOOLS` is empt
 segment is empty and left out. Nothing calls a tool's `run`.
 
 **The greeting and the sign-off.** The model writes the body only. `withSalutation` puts "Hi",
-the recipient's first name and a comma on the first line (the first word typed, or the word
-after a title from `KNOWN_PREFIXES` in `src/guards/sentences.ts`; a title with one word after it
-is kept whole, as in "Hi Ms. Lee,"), then a blank line, the
+the recipient's first name and a comma on the first line, then a blank line, the
 body trimmed of the space around it, a blank line, and the sign-off: "Best," for the direct tone
 and "Warm regards," for the warm one, then "Raphie". It refuses a body whose first line, or whose
 last or second-to-last line, ends with a comma, or whose last line is the sender's name: the
 shapes a greeting and a sign-off take.
+
+`firstNameOf` gives the name greeted. It is the first word typed ("Jane Doe" gives "Jane"), after
+any run of titles before it ("Prof. Dr. Hans Müller" gives "Hans"). The titles are those
+`isKnownPrefix` in `src/guards/sentences.ts` knows, in any capitals, with the full stop or
+without ("Dr Sarah Chen" gives "Sarah"); any other first word is a first name, so "Sir Ian
+McKellen" gives "Sir". The whole typed name is greeted, with single spaces between its words,
+when one word or none follows the titles, since that word is a family name ("Ms. Lee", "Prof. Dr.
+Müller"), and when the word after the titles is "and" or "&", since the name is a couple's
+("Mr. and Mrs. Smith").
 
 **The email graph** (`src/agent/email-graph.ts`, its steps in `src/agent/email-steps.ts`).
 `START`, then `hints`, `prompt`, `write`, `guards`; after `guards`, a passed draft goes to
@@ -269,7 +276,7 @@ linter, so the text a model reads changes only when a person changes it.
 - [The helper client](helper.md): `GoToMarketHelper`, `HelperUnavailableError`, `CompanyHints`.
 - [The guards](guards.md): `Guards`, `BRIEF_CONDITIONS`, `noSalutationInBody` and `salutationsIn`,
   `EmailFrame`, `ConditionCouldNotRunError`, and `scoreAlignment` with its `Embedder`; and
-  `KNOWN_PREFIXES` and `wordsOf`, by which the greeting tells a title from a name.
+  `isKnownPrefix` and `wordsOf`, by which the greeting tells a title from a name.
 - [Failures](failures.md): `keepingTheFirstFailure`, in `src/agent/checkpointed-run.ts`.
 - [The requester](requester.md): the three request failures, which the write step names as the
   model's.
@@ -284,7 +291,7 @@ linter, so the text a model reads changes only when a person changes it.
   `src/cli/helper-stand-in.ts` gives `analyseCompany` to the helper mock.
 - [The helper mock](helper-mock.md) names `CompanyAnswerMisfitError`.
 - [The smoke suite](evals.md) runs `writeEmail`, reads `emailHistory`, and uses the `tone` and
-  `company_info` segments.
+  `company_info` segments, and `firstNameOf` for its check of the greeting.
 - `tests/agent/`, with `tests/support/email-graph.ts` for the email graph's tests.
 
 ## Configuration and data

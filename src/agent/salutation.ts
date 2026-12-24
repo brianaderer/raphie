@@ -9,7 +9,8 @@ import { type EmailInputs, Tone } from "./email-state.ts";
  * name and a comma on a line of its own; then the body; then "Best," for the direct tone or
  * "Warm regards," for the warm one, and "Raphie" on the next line. There is no subject line. The
  * first name is the first word of the name the person typed, after any titles; titles with one
- * word after them are greeted whole, since that word is a family name.
+ * word after them are greeted whole, since that word is a family name, and so is a couple typed
+ * as two titles joined by "and" or "&".
  *
  * A body that already holds a salutation is refused rather than wrapped, so a greeting or a
  * sign-off is never doubled. The guards reject such a draft first, with the condition that
@@ -33,6 +34,8 @@ const SIGN_OFFS: Record<Tone, string> = {
   [Tone.Warm]: "Warm regards,",
 };
 const BLANK_LINE = "\n\n";
+// After a title these mean two people, as in "Mr. and Mrs. Smith", so neither is a first name.
+const WORDS_THAT_JOIN_A_COUPLE = new Set(["and", "&"]);
 
 export function withSalutation(body: string, inputs: SalutationInputs): string {
   const trimmedBody = body.trim();
@@ -51,9 +54,15 @@ export function salutationFrame(inputs: SalutationInputs): EmailFrame {
 
 function firstNameOf(recipientName: string): string {
   const words = wordsOf(recipientName);
-  const [firstName, ...familyNames] = words.slice(countOfLeadingTitles(words));
+  const titleCount = countOfLeadingTitles(words);
+  const [firstName, ...familyNames] = words.slice(titleCount);
   if (firstName === undefined || familyNames.length === 0) return words.join(" ");
+  if (titleCount > 0 && joinsACouple(firstName)) return words.join(" ");
   return firstName;
+}
+
+function joinsACouple(word: string): boolean {
+  return WORDS_THAT_JOIN_A_COUPLE.has(word.toLowerCase());
 }
 
 function countOfLeadingTitles(words: readonly string[]): number {

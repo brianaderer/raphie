@@ -65,6 +65,21 @@ describe("the greeting, for a name typed with a title", () => {
     expect(greetingFor("Prof. Dr. Müller")).toBe("Hi Prof. Dr. Müller,");
   });
 
+  test.each(["Mr. and Mrs. Smith", "Mr. & Mrs. Smith", "Dr. AND Mrs. Jo Smith"])(
+    'greets a couple, "%s", by the name as typed',
+    (recipientName) => {
+      expect(greetingFor(recipientName)).toBe(`Hi ${recipientName},`);
+    },
+  );
+
+  test("greets a couple by the typed name with the space around its words tidied", () => {
+    expect(greetingFor("  Mr.  and Mrs. Smith ")).toBe("Hi Mr. and Mrs. Smith,");
+  });
+
+  test('takes "and" for a first name when no title is before it', () => {
+    expect(greetingFor("And Then Some")).toBe("Hi And,");
+  });
+
   test("is the run of titles when nothing follows it", () => {
     expect(greetingFor("Prof. Dr.")).toBe("Hi Prof. Dr.,");
   });

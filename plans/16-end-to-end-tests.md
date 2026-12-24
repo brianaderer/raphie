@@ -398,6 +398,12 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The three email recordings recorded again from the real model, by
+  `npm run test:e2e:record -- -t "<case>"` one case at a time, because the prompt's background
+  section gained the industry knowledge (`plans/10-agent.md`) and the cold path reported all
+  three stale. Six real model requests, a writing request and an embeddings request each; every
+  first draft passed. `test-model says hello` was not stale and was left as it was. In the
+  commit that adds this entry.
 - 2026-12-23: Built, in the commit that adds this entry: the three email cases, recorded with six
   real model requests (a writing request and an embeddings request each, every first draft
   passing), and the stored run in the cold path's comparison. The first recordings had lost the

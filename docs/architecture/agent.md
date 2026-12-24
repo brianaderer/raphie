@@ -62,6 +62,11 @@ the one place the `mustache` package is used, on single braces): `{name}` is a v
 between `{#name}` and `{/name}` is sent once per item of a list, once for a value that is
 present, and not at all otherwise; values are sent unescaped and never read as layout, so a
 draft holding braces reaches the model unchanged; the layout's opening HTML comment is not sent.
+`src/agent/prompts/background.md` holds what is known about Raphie, then working knowledge of
+the sports betting industry and its vocabulary, including the terms the brief's examples use,
+each part under its own heading, then how the model is to use them. The industry part comes from
+research, and its sources and their statuses are in
+[../betting-knowledge-sources.md](../betting-knowledge-sources.md).
 `readPromptText` finds the folder beside its own, so it reads `src/agent/prompts/` from the
 source and `dist/agent/prompts/` from the compiled copy, into which `npm run build` copies every
 file under `src/` that is not TypeScript (`scripts/copy-non-typescript-files.js`).

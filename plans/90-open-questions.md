@@ -24,6 +24,7 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 10: the background segment also holds working knowledge of the sports betting industry and its vocabulary: what players dispute with operators, when betting peaks, how regulation shapes support work, what suppliers do, and the trade's own words with their American and British forms, including the terms the brief's examples use. It comes from research, with its sources in `docs/betting-knowledge-sources.md`, not from a model's memory, and is never stated as known about the recipient's company. | 2026-12-23 |
 | — | Plate 10: the closing paragraph asks whether the offer as a whole is worth the reader's time and repeats none of the email's details; the direct tone gives how long the call takes, the warm tone presents it as informal and names the result for the reader's team; no day or time for the call is named in either tone. | 2026-12-23 |
 | — | Plate 15: smoke suite runs are kept in the repository, in a `performance` folder, each pinned to its commit, its date and its figures. | 2026-12-23 |
 | — | Plate 15: the smoke suite's cases that set the helper's answer, and a limit on a suite run's first pass, are left out for now and noted in `README.md` under "With more time". | 2026-12-23 |

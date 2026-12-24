@@ -404,6 +404,14 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The closing paragraph asks whether the offer as a whole is worth the reader's
+  time, and repeats none of the email's details; it does not say where Raphie would be put
+  to work. Each tone says how its closing differs: the direct tone makes the request small
+  and definite by giving how long the call takes, with the purpose left bare; the warm tone
+  presents the call as informal and puts its purpose as the result the reader's team would
+  feel. The rule against naming a day or time for the call stays, in both tones, because the
+  tool cannot know the sender's calendar. This replaces the closing wording marked
+  *(proposed)* in the change log entry for `02a6bfb`.
 - 2026-12-23: The body has a clear structure of three paragraphs, as the brief's two examples
   have: an introduction with background tailored to the recipient's kind of company; then the
   problems Raphie can solve for this company; then the call to action. The smoke suite checks
@@ -445,6 +453,13 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The closing paragraph reworded after a prompt review, in the commit that adds
+  this entry: `src/agent/prompts/email-form.md`, `src/agent/prompts/tone-direct.md` and
+  `src/agent/prompts/tone-warm.md`. The review found that the voice section's two calls for
+  specifics, and the closing's own "points back to what the email has already said", led the
+  model to restate the middle paragraph in the closing, and that neither tone said how its
+  closing differs. Three wordings were measured, five live passes a case; the one adopted
+  kept the day-or-time rule. Its kept run is in `performance/`.
 - 2026-12-23: The closing paragraph refined after a review of the whole prompt, in the commit
   that adds this entry *(wording proposed)*. `src/agent/prompts/email-form.md` now says the
   closing is one sentence, a question asking whether the reader would be open to a short call,

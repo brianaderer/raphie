@@ -44,6 +44,11 @@ it when that process exits, so it is brought up inside the process that uses it,
 script that exits first. The first start creates the folder (`initdb`) and a database named
 `raphie`. If Postgres's lock file in the folder names a process that is alive, the server is
 already running, and it is used and left running: only the process that started it stops it.
+The `embedded-postgres` package stops the server when the process is interrupted, is asked to
+terminate, or ends normally, and on no other ending: a process killed outright, one whose
+terminal is closed, and one ended by `process.exit` or an uncaught error all leave it running.
+The check for a running server reads only this folder's lock file, so a server left by another
+clone or worktree on the same port is not found, and the start fails on the port (OPEN-53).
 If starting fails because another process started it a moment earlier, that one is used.
 Everything Postgres prints is appended to `logs/database.log`. A failure to start raises
 `DatabaseStartError` with Postgres's own words, the log's path, and the settings to check. A

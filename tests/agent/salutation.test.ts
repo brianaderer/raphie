@@ -29,6 +29,27 @@ describe("the greeting", () => {
   });
 });
 
+describe("the greeting, for a name typed with a title", () => {
+  const greetingFor = (recipientName: string) =>
+    linesOf(withSalutation(BODY, { ...DIRECT, recipientName }))[0];
+
+  test("skips the title when a first name and more follow it", () => {
+    expect(greetingFor("Dr. Sarah Chen")).toBe("Hi Sarah,");
+  });
+
+  test("keeps the title when one word follows it, since that word is not a first name", () => {
+    expect(greetingFor("Ms. Lee")).toBe("Hi Ms. Lee,");
+  });
+
+  test("knows a title whatever its capitals", () => {
+    expect(greetingFor("  dr.  Sarah Chen ")).toBe("Hi Sarah,");
+  });
+
+  test("is the title when nothing follows it", () => {
+    expect(greetingFor("Dr.")).toBe("Hi Dr.,");
+  });
+});
+
 describe("the sign-off", () => {
   test('is "Best," then "Raphie" for the direct tone', () => {
     expect(linesOf(withSalutation(BODY, DIRECT)).slice(-2)).toEqual(["Best,", "Raphie"]);

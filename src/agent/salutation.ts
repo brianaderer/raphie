@@ -1,5 +1,6 @@
 import { salutationsIn } from "../guards/conditions/no-salutation-in-body.ts";
 import type { EmailFrame } from "../guards/guards.ts";
+import { KNOWN_PREFIXES, wordsOf } from "../guards/sentences.ts";
 import { type EmailInputs, Tone } from "./email-state.ts";
 
 /**
@@ -7,7 +8,8 @@ import { type EmailInputs, Tone } from "./email-state.ts";
  * (plans/10-agent.md), exactly as the brief's two examples have them: "Hi", the recipient's first
  * name and a comma on a line of its own; then the body; then "Best," for the direct tone or
  * "Warm regards," for the warm one, and "Raphie" on the next line. There is no subject line. The
- * first name is the first word of the name the person typed.
+ * first name is the first word of the name the person typed, after any title; a title with one
+ * word after it is greeted whole, since that word is a family name.
  *
  * A body that already holds a salutation is refused rather than wrapped, so a greeting or a
  * sign-off is never doubled. The guards reject such a draft first, with the condition that
@@ -31,6 +33,7 @@ const SIGN_OFFS: Record<Tone, string> = {
   [Tone.Warm]: "Warm regards,",
 };
 const BLANK_LINE = "\n\n";
+const TITLES_IN_LOWER_CASE = new Set(KNOWN_PREFIXES.map((title) => title.toLowerCase()));
 
 export function withSalutation(body: string, inputs: SalutationInputs): string {
   const trimmedBody = body.trim();
@@ -48,7 +51,13 @@ export function salutationFrame(inputs: SalutationInputs): EmailFrame {
 }
 
 function firstNameOf(recipientName: string): string {
-  return recipientName.trim().split(/\s+/)[0] ?? "";
+  const [first = "", second, ...more] = wordsOf(recipientName);
+  if (!isATitle(first) || second === undefined) return first;
+  return more.length === 0 ? `${first} ${second}` : second;
+}
+
+function isATitle(word: string): boolean {
+  return TITLES_IN_LOWER_CASE.has(word.toLowerCase());
 }
 
 function refuseASalutationIn(body: string): void {

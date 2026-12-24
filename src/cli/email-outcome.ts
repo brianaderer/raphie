@@ -2,6 +2,7 @@ import { EveryDraftRejectedError, ModelFailedError } from "../agent/email-errors
 import type { WrittenEmail } from "../agent/email-graph.ts";
 import type { AlignmentScore } from "../guards/alignment.ts";
 import { ConditionCouldNotRunError } from "../guards/guards.ts";
+import { ModelAnswerEmptyError } from "../model/handler.ts";
 import { printRequestFailure } from "./attempts.ts";
 
 /**
@@ -30,9 +31,14 @@ export function showFailure(failure: unknown, runKey: string): void {
     return;
   }
   if (failure instanceof ModelFailedError) printRequestFailure(failure);
-  else if (failure instanceof ConditionCouldNotRunError) console.error(failure.message);
+  else if (isSaidInItsMessage(failure)) console.error(failure.message);
   else throw failure;
   console.error(`To resume it: npm run cli -- write-email --resume ${runKey}`);
+}
+
+/** A failure of the run, not of the program, whose message is all there is to tell the person. */
+function isSaidInItsMessage(failure: unknown): failure is Error {
+  return failure instanceof ConditionCouldNotRunError || failure instanceof ModelAnswerEmptyError;
 }
 
 // The last draft is shown so the person can see what was refused, and labelled so it is never

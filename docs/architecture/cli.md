@@ -84,7 +84,8 @@ and hands `writeEmail` a listener: `src/cli/email-status.ts` turns the run's eve
 lines, never printing a token, and starts a timer on each attempt at the helper so a wait past
 `HELPER_SLOW_ALERT_MS` prints `Still waiting on the helper` while it goes on.
 `src/cli/email-outcome.ts` prints the email, or the run's failure: the model's, with each attempt
-and the resume command; a condition that raised, by name, with the resume command; every draft
+and the resume command; a model that answered with no text, or a condition that raised, by its
+message, with the resume command; every draft
 rejected, with the last draft labelled as rejected and not an email, line by line, and its issues.
 Any other error is raised. The key and the log's path are printed last, on every ending. The
 email is not written to the `emails` table: nothing in the program writes there yet (OPEN-47 in

@@ -77,7 +77,8 @@ provider reads `OPENAI_EMBEDDING_MODEL` with `readModelName` and passes it in. T
 
 **An empty answer.** When a completed response holds no text, `complete` raises
 `ModelAnswerEmptyError`. The attempt itself counts as a success in the tally, and this error does
-not carry the attempts (OPEN-16 in `plans/90-open-questions.md`).
+not carry the attempts (OPEN-16 in `plans/90-open-questions.md`). `write-email` shows its message
+and how to resume the run (`src/cli/email-outcome.ts`).
 
 **Caching.** A model request names its `kind`: the caller's name for a sort of request, the same
 on every request built from the same instructions. `instructions` is for what is the same on every

@@ -8,11 +8,11 @@ import {
   type Settings,
 } from "../config/config.ts";
 import type { Logger } from "../logger/logger.ts";
-import { FirstCandidateChooser } from "../model/chooser.ts";
-import { ModelRequestHandler } from "../model/handler.ts";
-import { OPENAI_LIMIT_SETTINGS, OpenAiProvider } from "../model/providers/openai.ts";
-import { ModelCallTally } from "../model/tally.ts";
 import { createRequester } from "../requester/requester.ts";
+import { FirstCandidateChooser } from "./chooser.ts";
+import { ModelRequestHandler } from "./handler.ts";
+import { OPENAI_LIMIT_SETTINGS, OpenAiProvider } from "./providers/openai.ts";
+import { ModelCallTally } from "./tally.ts";
 
 /**
  * What the handler is put together from: the settings, and the environment that holds the key.

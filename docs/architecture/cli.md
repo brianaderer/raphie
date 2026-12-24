@@ -65,14 +65,14 @@ printed as its message alone, with exit code 2. The database's start-up errors a
 message alone, with exit code 1. Any other error is left to stop the program.
 
 **The stand-in** is started by `startHelperStandIn(scenario, settings)` in
-`src/cli/helper-stand-in.ts`, which checks the scenario's name (`src/cli/stub-flag.ts`). For the
+`src/helper-stand-in/helper-stand-in.ts` ([helper-stand-in.md](helper-stand-in.md)), once `src/cli.ts` has checked the scenario's name (`src/cli/stub-flag.ts`). For the
 stub's scenarios it starts the stub. For `modelled` it puts the mock together, in this order: the
 model handler, the company analysis on it ([agent.md](agent.md)), the mock on the analysis with
 the hold range from the settings and the key to hide, and the server on the mock. The mock's
 model calls are written to a log of its own run in the same file as the command's.
 
 **The model handler** is put together by `modelHandlerFor(settings, { logger, alerter })` in
-`src/cli/model-handler.ts`, for `RunOutput` (`test-model`, a hello run's resume), `EmailRunPrinter`
+`src/model/handler-from-settings.ts` ([model.md](model.md)), for `RunOutput` (`test-model`, a hello run's resume), `EmailRunPrinter`
 (`write-email`, an email run's resume) and the mock, each of which makes its own logger and
 terminal alerter: the OpenAI provider with its key,
 limits and address, the first-candidate chooser, the tally, the terminal alerts and the requester.
@@ -120,15 +120,18 @@ standard output; the model's, with each attempt and the same command; a model th
 with no text, or a condition that raised, by its message, with the same; every draft
 rejected, with the last draft labelled as rejected and not an email, line by line, and its issues.
 Any other error is raised. The key and the log's path are printed last, on every ending once the
-run is named. The email is not written to the `emails` table: nothing in the program writes there
-yet (OPEN-47 in `plans/90-open-questions.md`).
+run is named. The email is in the `emails` table by then: the graph's last step stores it before
+the run is marked succeeded ([agent.md](agent.md)).
 
 **`show-email`** (`src/cli/show-email.ts`) reads through the database's two viewer queries
 ([database.md](database.md)) and, for what only a run's checkpoints hold, through `savedRun`
 ([agent.md](agent.md)), which reads the run with the graph its row names (a hello run's answer, an
 email run's email, or the step either stopped at), on a saver opened with `savedCheckpointsIn`,
 which sets up no table, so it writes nothing. `list-checkpoints` reads the history the same way. It makes no model handler and reads no OpenAI key. The body is written
-with `process.stdout.write`, so no line end is added after it.
+with `process.stdout.write`, so no line end is added after it. An email run that stored its
+email is shown from its row, under `To:`, `Tone:` and `Description:` lines; only a run with no
+row (a hello run, or an email run recorded before the graph stored its email) is shown from what
+its graph saved, under a `Prompt:` line.
 
 **A command** is an object with a name, its usage, a summary and a `run` function that answers with
 the exit code (`src/cli/command.ts`). A new command is added to the list in `src/cli.ts`.
@@ -154,22 +157,20 @@ person the path. When the stand-in is answering, `test-endpoint` says so before 
 `resume` say so before the helper is asked (`standInLine` in `src/cli/command.ts`).
 
 `src/cli/attempts.ts` prints a failed request's attempts, for those commands and `write-email`.
-`src/cli/model-handler.ts` puts the model request handler together for every command that calls
+`src/model/handler-from-settings.ts` puts the model request handler together for every command that calls
 a model (through `RunOutput` and `EmailRunPrinter`), reading the OpenAI key first.
 
 ## Uses
 
-- [Configuration](config.md), [the agent](agent.md), [the helper mock](helper-mock.md), [the database](database.md), [the request log](logger.md), [the requester](requester.md),
+- [Configuration](config.md), [the agent](agent.md), [the database](database.md), [the request log](logger.md), [the requester](requester.md),
   [events](events.md), [alerts](alerts.md), [model requests](model.md),
   [the helper's client](helper.md), [the guards](guards.md) (their errors and the alignment score's
-  shape) and [the helper stand-in](helper-stub.md).
+  shape), [the helper stub](helper-stub.md) and [the stand-in's starter and scenario names](helper-stand-in.md).
 - Node's `readline`, for questions, and `parseArgs`, for options.
 
 ## Used by
 
 - `npm run cli`, through `tsx`, and `npm start`, through the copy compiled to `dist/`.
-- [The smoke suite](evals.md), which starts the stand-in for each pass with `startHelperStandIn`
-  and takes the scenario names from `src/cli/stub-flag.ts`.
 - The tests in `tests/cli/`, which run it as a real child process (`tests/support/run-cli.ts`). The
   child runs in an empty folder and is given none of the developer's `HELPER_`, `OPENAI_`, `LOG_` or
   `DATABASE_` settings. The helper's, OpenAI's and the database's addresses point at a local port that nothing answers, unless the

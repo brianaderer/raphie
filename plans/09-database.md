@@ -1,4 +1,4 @@
-# 09 — Database (DRAFT)
+# 09 — Database
 
 [← Index](00-index.md) · [04 Groundwork](04-groundwork.md) · [10 Agent](10-agent.md) · [11 Checkpointer](11-checkpointer.md) · [Open questions](90-open-questions.md)
 
@@ -72,6 +72,19 @@ answer in `hints`; the column still allows null in the database, and no migratio
 there were no hints.)* A run whose helper failed leaves its row in `pipeline_runs` as failed,
 with why, and its attempts in `api_responses` under the step `hints`. An email is
 never updated: a new attempt at the same run is a new row.
+
+As built, the row is written by the email graph's last step, `store` (`plans/10-agent.md`),
+through the one writer, `RunRecorder.storeEmail` in `src/database/recorder.ts`: one row for each
+email that a run's steps produce, written before the run is marked succeeded, so a row that
+cannot be stored fails the run. A run that ends failed writes none. A finished run that is
+resumed answers from what it saved, runs no step and writes none; a run resumed from an earlier
+checkpoint runs the steps after it again and writes another row. `hints` holds the helper's whole
+answer *(proposed)*, whatever part of it the confidence let the model see; `hints_used` is false
+only when the model was given none of it; `hints_confidence` is the answer's confidence.
+`word_count` counts the words of the stored body, the greeting and the sign-off included, a word
+being whatever stands between spaces. `provider` and `model` are those that wrote the draft that
+passed. Every secret value the program holds is removed from the row's text before it is stored
+*(proposed)*, as from every other row, so a body that carried one is stored without it.
 
 **Checkpoint tables**: created and owned by the checkpointer's package, in the same database.
 
@@ -172,7 +185,6 @@ change: the tests start their own from the package, which `npm ci` installs on L
 
 ## Open in this plan
 
-- OPEN-47 *(gap, not an owner call)*: nothing writes a row to the `emails` table, so a run that printed an email has no email row.
 - OPEN-43: whether the helper mock's model calls are recorded in the database.
 - OPEN-44: two runs share the tool's own Postgres, and the first to finish stops it under the other.
 - OPEN-50 *(gap, not an owner call)*: the alignment score's embeddings request is not stored under the run, so the record of a run lacks one of its calls.
@@ -181,6 +193,17 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The email command writes one row to the `emails` table for each email it
+  produces, and the end-to-end tests check the stored run and email from the database itself on
+  every path (OPEN-47).
+- 2026-12-23: One row is written per email actually produced by steps that ran. A finished run
+  that is resumed, which answers from its saved email and calls nothing, adds no row; a resume
+  that writes another email adds another row. The row is written by a step of the graph after
+  the passing draft, so its checkpoint covers it.
+- 2026-12-23: The row is stored before the run is marked succeeded. If storing fails, the run
+  fails with that error.
+- 2026-12-23 *(proposed)*: `hints` holds the helper's whole answer; `hints_used` is false only
+  when the treatment gave the model no hints; `hints_confidence` is the answer's confidence.
 - 2026-12-23: When the helper is unavailable after the requester's retries, no email is
   written; the command reports the failure and exits non-zero. This replaces the decision that
   the email is written without hints.
@@ -205,6 +228,36 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: Marked as built, in the commit that adds this entry, now that the email graph
+  writes the `emails` table, which was what kept the draft mark. Checked: `src/database/` brings
+  the tool's Postgres up or reaches the one named, applies the migrations, and records runs,
+  responses and emails; the checkpointer's tables are in the same database; `tests/database/`,
+  `tests/agent/email-row.test.ts` and the end-to-end cases pass. Three items stay open and are
+  listed above: OPEN-43, OPEN-44 and OPEN-50. Items marked proposed in this plate were built as
+  written and stand as built, except those marked proposed on 2026-12-23 and 2026-12-24, which
+  await sign-off.
+- 2026-12-24: A move with no change in behaviour, in the commit that adds this entry: `wordsOf`,
+  the definition of a word by which a stored email's words are counted, moved from
+  `src/guards/sentences.ts` to `src/text/words.ts`, so `src/database/` imports nothing from
+  `src/guards/`. Documented in `docs/architecture/text.md`.
+- 2026-12-23: Built, in the commit that adds this entry: the email graph's last step, `store`
+  (`src/agent/email-steps.ts`), calls `RunRecorder.storeEmail`, so `write-email` and a resume
+  that produces an email each leave one row in `emails`. `ProducedEmail`, the writer's input,
+  lost its form for a helper that gave no answer, which nothing on this line can produce: it now
+  carries `hints`, `hintsUsed` and `hintsConfidence` directly. Held by
+  `tests/agent/email-row.test.ts` against the real Postgres (one row with the right fields for a
+  confident, a middling and an unsure answer; one row after a rejected draft; no row when the
+  helper fails or every draft is rejected; no second row for a finished run resumed; a run whose
+  row cannot be stored is recorded as failed), each seen to fail with its line undone, and by
+  `tests/database/stored-email.test.ts`. `tests/e2e/support/stored-run.ts` now reads the run's
+  graph and the email's tone. OPEN-47 is resolved.
+- 2026-12-23: Built, in the commit that adds this entry: the one writer of the `emails` table,
+  `RunRecorder.storeEmail` in `src/database/recorder.ts`, storing one produced email as one new
+  row with every secret value removed, the word count counted from the stored body, and
+  `UnknownRunError` for a run never started. Held by `tests/database/stored-email.test.ts`, each
+  test seen to fail with its line undone. Not built yet: no command calls it, so OPEN-47 stays
+  open until `write-email` does. `tests/e2e/support/stored-email.ts` is the end-to-end cases'
+  check of the run row and the email row from the database itself, not yet called by a case.
 - 2026-12-23: The commits of the entries below that name only their own commit: the change to the
   `emails` columns' descriptions is `04c386e`.
 - 2026-12-23: Two known gaps closed, each from a test seen to fail without its code. When the

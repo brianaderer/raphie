@@ -5,7 +5,7 @@ import { createScratchFolder, removeScratchFolder } from "./scratch-folder.ts";
 export const TSX = fileURLToPath(new URL("../../node_modules/.bin/tsx", import.meta.url));
 const ENTRY_FILE = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 
-// A test that forgets to say where the helper or the model is must not reach the real ones,
+// A test that forgets to say where the helper or the model is must not reach one off this machine,
 // least of all with a real key from the developer's environment. Port 9 answers nothing.
 // The same holds for the database: a test that names none must not start the tool's own.
 const NOWHERE_OFF_THIS_MACHINE = {

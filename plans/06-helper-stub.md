@@ -1,22 +1,22 @@
-# 06 — Helper stub (DRAFT)
+# 06 — Helper stub
 
 [← Index](00-index.md) · [01 Requester](01-requester.md) · [02 Command line](02-command-line.md) · [Open questions](90-open-questions.md)
 
 ## Goal
 
 A stand-in for the go-to-market helper endpoint that runs on the developer's machine, so the
-tool can be built, run and tested with no network and while the real endpoint is down. The
-address the tool calls is an environment variable, and a flag on the command starts the
-stand-in and points that run at it.
+tool can be built, run and tested with no network. It is the helper the tool asks by default
+(decided 2026-12-23, below; why is in `docs/helper-endpoint-outage.md`). A flag or an
+environment variable names the scenario it plays, and a person may set an address of their own
+in its place.
 
-The real endpoint answered 503 to every valid request on 2026-12-23
-(`docs/helper-endpoint-outage.md`). The stand-in behaves as the brief says the real one should:
+The stand-in behaves as the brief says the helper should:
 usually fast, occasionally several seconds, a 503 a small share of the time, and a `confidence`
 between 0 and 1.
 
 It is a real HTTP server on a local port, not a function swapped in for the
 network call, so the requester, its limits, its retries and the request log are all exercised
-exactly as they are against the real endpoint.
+exactly as they are against any other address.
 
 ## Flow
 
@@ -36,7 +36,7 @@ flowchart TD
   Q --> M{POST /company-analysis?}
   M -- no --> N[404]
   M -- yes --> B{body is JSON with a non-empty name?}
-  B -- no --> C[400, as the real endpoint]
+  B -- no --> C[400]
   B -- yes --> D[scenario decides: delay, then 503 or 200 with hints]
   D --> X[program ends: the stand-in is closed]
 ```
@@ -65,7 +65,7 @@ With the flag and no scenario, the scenario is `as-specified`. The scenarios:
 | Scenario | What the stand-in does |
 |---|---|
 | `as-specified` | What the brief describes: most answers at once, about one in ten after 3 to 8 seconds, about one in ten a 503, the rest 200 with hints |
-| `always-unavailable` | Every valid request gets the 503 body the real endpoint sent on 2026-12-23 |
+| `always-unavailable` | Every valid request gets a 503, with the body in `docs/helper-endpoint-outage.md` |
 | `high-confidence` | Always 200 at once, `confidence` 0.85 |
 | `low-confidence` | Always 200 at once, `confidence` 0.15 |
 | `modelled` | Not the stub: the helper mock (`plans/14-helper-mock.md`), served by the stub's server, which has a real model make up the hints for any company, for testing, and draws the `confidence` at random. One real model call per helper request; needs `OPENAI_API_KEY`. A body with a `description` and no `name` is accepted. |
@@ -94,8 +94,8 @@ the stand-in's URL as the helper's. The flag given before a command that does no
 still starts the stand-in, as it always did; the variable and the default do not.
 
 **The stand-in** (`src/helper-stub/`): started with a scenario and a source of random numbers;
-gives back its URL and a way to close it. It is the same contract the real endpoint was
-observed to keep: `POST /company-analysis` with `{ "name": "<company>" }`; 400 for a body that
+gives back its URL and a way to close it. It keeps the helper's contract, as measured
+(`docs/helper-endpoint-outage.md`): `POST /company-analysis` with `{ "name": "<company>" }`; 400 for a body that
 is not JSON or has no usable `name`; 404 for any other path or method; `x-request-id` echoed.
 
 **The command line** (`plans/02-command-line.md`): `test-endpoint` offers the helper's URL from
@@ -165,6 +165,20 @@ Nothing logged. The flag's spelling is *(proposed)*.
 
 ## Change log
 
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/helper-stub/` serves the four scenarios on a local port, `src/cli.ts` starts the stand-in by the flag, by `HELPER_STUB` or by default, and `tests/helper-stub/` and `tests/cli/helper-stub-flag.test.ts` pass. Items marked proposed in this plate were built as written and stand as built.
+- 2026-12-24: Wording brought into line with the tool as built, in the commit that adds this entry, with no change in behaviour: the Goal
+  says the stand-in is the helper the tool asks by default, and no longer that a flag starts it
+  while another endpoint is down; the flow, the scenario table and the edge contracts speak of
+  the helper's contract. The outside endpoint is described in `docs/helper-endpoint-outage.md`.
+  The comments in `src/helper-stub/helper-stub.ts`, two test names and
+  `docs/architecture/helper-stub.md` were reworded the same way.
+- 2026-12-24: A move with no change in behaviour, in the commit that adds this entry. The
+  scenario names and their type (`SCENARIOS`, `StandInScenario`, `MODELLED_SCENARIO`) and the
+  function that starts the stand-in moved out of `src/cli/` into `src/helper-stand-in/`
+  (`scenarios.ts`, `helper-stand-in.ts`), so the smoke suite no longer imports the command
+  line. `src/cli/stub-flag.ts` keeps the reading of the flag and the check of a typed name,
+  which `src/cli.ts` now calls before it starts the stand-in. Documented in
+  `docs/architecture/helper-stand-in.md`.
 - 2026-12-23: The commits of the entries below that name only their own commit: the line saying
   the stand-in is answering is `02eb6da`; `resume` given the stand-in is `b86d87c`; the stand-in
   as the default helper is `33600bd`.

@@ -84,9 +84,9 @@ the suite and never sent to the model whole: only the four inputs and the hints 
 pipeline, by the same path a person's answers do.
 
 **The helper's answer in a case** is played through the helper's stand-in
-(`plans/06-helper-stub.md`) with that answer, so the case is the same every run and does not
-depend on the real helper, which answered only errors on 2026-12-23
-(`docs/helper-endpoint-outage.md`). A flag lets a person use the real helper instead.
+(`plans/06-helper-stub.md`) with that answer, so the case is the same every run. *(Superseded
+2026-12-23: "A flag lets a person use the real helper instead." The suite asks only the
+stand-in; see As built, next.)*
 
 *As built (decided 2026-12-23, below; this replaces the build in which each pass asked the
 address in `HELPER_URL`):* every case file names, in `helperScenario`, one of the scenarios of
@@ -106,6 +106,8 @@ A helper that fails after its retries ends the run with no email (`plans/10-agen
 Decided), so a pass of a case whose scenario is `always-unavailable` is a failed pass with the
 helper's failure as its reason, no writing call and no scores.
 
+*(Superseded 2026-12-23 by the paragraph "As built" above: the field is `helperScenario`, every
+case file must name one, and the stand-in is started for each pass, not once for the case.)*
 *As built (2026-12-23), in part:* a case file may name a scenario of the helper's stand-in
 (`src/helper-stub/helper-stub.ts`) in the field `helperStub`. For such a case the suite starts the
 stand-in on this machine before the case's passes, the email graph of those passes asks it in
@@ -460,7 +462,8 @@ npm run smoke -- [--cases <name,...>] [--runs <n>] [--limit-usd <amount>] [--rea
 
 - `--cases`: by name, every case when absent; `--runs`: n, `SMOKE_RUNS_PER_CASE` when absent, 5
   when that is unset;
-- `--real-helper` uses the real endpoint in place of the case's played answer;
+- `--real-helper` *(superseded 2026-12-23: not built, and not to be; the suite asks only the
+  program's own stand-in)*;
 - `--accept-baseline` writes this suite run's aggregate as the baseline of each case it ran, with
   the reason; nothing else writes a baseline;
 - exit code 0 when the suite ran, whatever it found; 1 when a stop in the Flow ended it; 2 for a
@@ -516,7 +519,7 @@ and an aggregate of no runs, are refused rather than given as zero.
 Written first, under `tests/evals/`, offline: no live model, played back from recorded answers
 (`plans/07-agentic-request-handler.md`), against a real Postgres where a store is involved.
 
-- `tests/evals/cosine.test.ts`: two equal vectors give 1; two at right angles give 0; opposite
+- `tests/similarity/cosine.test.ts`: two equal vectors give 1; two at right angles give 0; opposite
   give minus 1; vectors of different lengths are refused, not compared; a zero vector is refused.
 - `tests/evals/scores.test.ts`: tone alignment is the similarity to the chosen tone minus the
   similarity to the other, and is positive for a body nearer the chosen one; the body embedded
@@ -608,6 +611,17 @@ await sign-off.
 
 ## Change log
 
+- 2026-12-24: Checked on the owner's instruction to mark the plates that are built; this one keeps its draft mark, because it is built in part. Not built: six of the eleven cases exist under `evals/cases/` (the three confidence cases, `confidence-missing`, `helper-fails` and `rewrite` do not), and no baseline is kept: there is no `--accept-baseline` and no comparison against one (rollout step 5). The command, the spending limit, the scores, the aggregate and `smoke:compare` are built.
+- 2026-12-24: Wording brought into line with the tool as built, in the commit that adds this entry, with no change in behaviour: the
+  `--real-helper` flag and the sentence promising it are marked superseded (the suite asks only
+  the stand-in), and so is the earlier as-built paragraph about a `helperStub` field. That
+  field's declaration, which nothing wrote or read, is removed from
+  `src/evals/suite-report.ts`.
+- 2026-12-24: Moves with no change in behaviour, in the commit that adds this entry.
+  `cosineSimilarity` and its two errors moved from `src/evals/cosine.ts` to
+  `src/similarity/cosine.ts`, with the test (`tests/similarity/cosine.test.ts`), so the guards
+  no longer import this module. The suite takes `startHelperStandIn` and the scenario names
+  from `src/helper-stand-in/` and no longer imports `src/cli/`.
 - 2026-12-23: Three runs kept in `performance/` (`64a1e0c`), the first with the helper answering:
   five passes each on `brief-operator`, `brief-payments` and `thin-description`, one run for each
   of three versions of the prompt's background section (`performance/index.md`).

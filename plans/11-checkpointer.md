@@ -235,6 +235,7 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: Checked on the owner's instruction to mark the plates that are built; this one keeps its draft mark, because it is built in part. Not built: requests' keys are not derived from the run's key (rollout step 3; the requester makes a random key for each request), there is no `show-run` command (rollout step 4), and a checkpoint that cannot be saved does not stop the run with an error naming the step (OPEN-26). The saver, the saved steps and the one `resume` command are built.
 - 2026-12-23: Requests' keys stay fresh per request: the proposal to derive them from the
   run's key is dropped, in Data model, Edge contracts and Rollout. No code changes.
 - 2026-12-23: The email line joined again at `bfb6041`, in 8d772bb: `resume` and

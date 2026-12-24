@@ -286,6 +286,51 @@ describe("five passes on each of the brief's two examples, and nothing else", ()
   });
 });
 
+describe("a case that names a scenario of the helper's stand-in", () => {
+  const THIN_AND_EXAMPLE = ["--cases", "thin-description,brief-operator", "--passes", "1"];
+
+  test("its passes ask the stand-in playing that scenario, and never the configured helper", async () => {
+    await startStandIns();
+    const result = await smoke(["--cases", "thin-description", "--passes", "1"]);
+    const pass = resultsOf().cases[0]?.passes[0];
+    expect(result.exitCode).toBe(0);
+    expect(helper?.received).toHaveLength(0);
+    expect(pass?.helper).toMatchObject({
+      kind: "answered",
+      treatment: "no_hints",
+      hints: { confidence: 0.15 },
+    });
+  });
+
+  test("a case that names none, run beside it, still asks the configured helper", async () => {
+    await startStandIns();
+    await smoke(THIN_AND_EXAMPLE);
+    const [thin, example] = resultsOf().cases;
+    expect(helper?.received).toHaveLength(1);
+    expect(JSON.parse(helper?.received[0]?.body ?? "{}")).toEqual({ name: "Riverline Sportsbook" });
+    expect(thin?.passes[0]?.helper).toMatchObject({ hints: { confidence: 0.15 } });
+    expect(example?.passes[0]?.helper).toMatchObject({ treatment: "known_facts" });
+  });
+
+  test("the results and the report say, per case, that the helper was the stand-in and which scenario", async () => {
+    await startStandIns();
+    await smoke(THIN_AND_EXAMPLE);
+    const [thin, example] = resultsOf().cases;
+    expect(thin?.helperStub).toBe("low-confidence");
+    expect(example).not.toHaveProperty("helperStub");
+    const thinSection = reportOf().split("## brief-operator")[0] ?? "";
+    expect(thinSection).toMatch(/stand-in.*low-confidence/);
+    expect(reportOf().match(/stand-in.*low-confidence/g)).toHaveLength(1);
+  });
+
+  test("the stand-in is closed after the case, even when its pass failed, so the command ends", async () => {
+    await startStandIns({ writing: [MODEL_UNAVAILABLE] });
+    const result = await smoke(["--cases", "thin-description", "--passes", "1"]);
+    expect(result.exitCode).toBe(0);
+    expect(resultsOf().cases[0]?.passes[0]?.passed).toBe(false);
+  });
+});
+
 describe("a pass that fails is a result, and the suite goes on", () => {
   test("a model that fails leaves the pass failed with its reason, and the next pass runs", async () => {
     await startStandIns({ writing: [MODEL_UNAVAILABLE, modelWriting(PASSING_BODY)] });

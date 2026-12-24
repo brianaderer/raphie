@@ -54,8 +54,17 @@ function emailsOfCase(smokeCase: CaseReport): string[] {
     "",
     `Inputs: ${inputs.recipientName}; ${inputs.companyName}; "${inputs.companyDescription}"; ${inputs.tone}.`,
     "",
+    ...helperOfCase(smokeCase),
     ...(smokeCase.passes.length === 0 ? ["No pass of this case ran.", ""] : []),
     ...smokeCase.passes.flatMap((pass) => passOf(pass, smokeCase)),
+  ];
+}
+
+function helperOfCase(smokeCase: CaseReport): string[] {
+  if (smokeCase.helperStub === undefined) return [];
+  return [
+    `Helper: the helper's stand-in on this machine, playing the scenario ${smokeCase.helperStub}, in place of the helper above.`,
+    "",
   ];
 }
 

@@ -1,5 +1,6 @@
 import type { EmailInputs, HelperAnswer } from "../agent/email-state.ts";
 import type { Verdict } from "../guards/condition.ts";
+import type { StubScenario } from "../helper-stub/helper-stub.ts";
 import type { CaseAggregate } from "./aggregate.ts";
 import type { Sample } from "./cases.ts";
 import type { CheckResult } from "./checks.ts";
@@ -34,6 +35,8 @@ export interface CaseReport {
   why: string;
   inputs: EmailInputs;
   sample?: Sample;
+  /** The scenario of the helper's stand-in the case's passes asked; absent when they asked helperUrl. */
+  helperStub?: StubScenario;
   passes: PassReport[];
   /** Absent when no pass of the case ran. */
   aggregate?: CaseFigures;

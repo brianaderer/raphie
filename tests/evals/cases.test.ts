@@ -1,7 +1,15 @@
-import { readFileSync } from "node:fs";
-import { describe, expect, test } from "vitest";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { Tone } from "../../src/agent/email-state.ts";
-import { chosenCases, readCases, UnknownCaseError } from "../../src/evals/cases.ts";
+import {
+  chosenCases,
+  readCases,
+  UnknownCaseError,
+  UnknownScenarioError,
+} from "../../src/evals/cases.ts";
+import { StubScenario } from "../../src/helper-stub/helper-stub.ts";
+import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
 
 const BRIEF = readFileSync(new URL("../../docs/challenge-brief.md", import.meta.url), "utf8");
 
@@ -53,6 +61,38 @@ describe("the brief's two examples", () => {
     expect(body.split("\n\n")).toHaveLength(3);
     expect(body.startsWith("I'm reaching out from Raphie.")).toBe(true);
     expect(body.endsWith("useful?")).toBe(true);
+  });
+});
+
+describe("a case that names a scenario of the helper's stand-in", () => {
+  let folder: string;
+
+  beforeEach(() => {
+    folder = createScratchFolder("cases");
+  });
+
+  afterEach(() => removeScratchFolder(folder));
+
+  test("carries the scenario it names", () => {
+    expect(caseNamed("thin-description")?.helperStub).toBe(StubScenario.LowConfidence);
+  });
+
+  test("a case that names none carries none", () => {
+    expect(caseNamed("brief-operator")).not.toHaveProperty("helperStub");
+  });
+
+  test("a scenario that does not exist is refused, naming the case and the scenarios there are", () => {
+    const inputs = {
+      recipientName: "A",
+      companyName: "B",
+      companyDescription: "C",
+      tone: "direct",
+    };
+    const file = { why: "w", inputs, helperStub: "half-confidence" };
+    writeFileSync(join(folder, "made-up.json"), JSON.stringify(file));
+    const read = () => readCases(folder);
+    expect(read).toThrow(UnknownScenarioError);
+    expect(read).toThrow(/made-up.*half-confidence.*as-specified.*low-confidence/s);
   });
 });
 

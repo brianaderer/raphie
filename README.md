@@ -208,8 +208,13 @@ prints `No usable answer after 3 attempt(s)` with each attempt, and ends with ex
 ## The smoke suite
 
 The smoke suite runs the real email graph on a set of cases, a chosen number of times each, against
-the live model and the real helper, and grades what comes out (`plans/15-smoke-and-evals.md`). It
-is how a change to a prompt or a model is seen to change the emails, which `npm test` cannot show.
+the live model and the real helper, and grades what comes out (`plans/15-smoke-and-evals.md`). A
+case may instead name a scenario of the helper's local stand-in (`--helper-stub`, above); its
+passes then ask that stand-in, started on this machine for the case and closed after it. One case,
+`thin-description`, does: a betting company described in one short line, with the stand-in
+answering at low confidence (0.15), to show what the writer does when it knows almost nothing
+about the company. It is
+how a change to a prompt or a model is seen to change the emails, which `npm test` cannot show.
 **It makes paid calls**, so `npm test` and `npm run check` never start it; a person does.
 
 Before the first run, set in `.env` the key, a spending limit, and the price of each model it uses,
@@ -226,7 +231,8 @@ a price is not set; it then makes no call.
 
 | What you want | Command |
 |---|---|
-| Every case (five, in `evals/cases/`), five passes each | `npm run smoke` |
+| Every case (six, in `evals/cases/`), five passes each | `npm run smoke` |
+| One pass of the case with a thin description and a helper at low confidence | `npm run smoke -- --cases thin-description --passes 1` |
 | Five passes on each of the brief's two examples, and nothing else | `npm run smoke -- --cases brief-operator,brief-payments --passes 5` |
 | Two suite runs side by side | `npm run smoke:compare -- evals/results/<first> evals/results/<second>` |
 
@@ -259,7 +265,7 @@ the commit it measured and the day it ran, with one row per case in
 model for up to three drafts (`GUARDS_MAX_DRAFTS`), each draft one request of up to
 `OPENAI_MAX_ATTEMPTS` attempts; then it makes one embedding request, or none when every text in it
 was embedded already. One more embedding request, at the start, embeds the two tone texts and the
-two samples. So the full suite (25 passes) makes at most 75 writing requests and 26 embedding
+two samples. So the full suite (30 passes) makes at most 90 writing requests and 31 embedding
 requests, and the two examples at five passes (10 passes) at most 30 and 11. The spending limit
 stops it sooner: before each pass it adds that pass's worst case (three drafts at the largest
 writing call so far, and the largest embedding request so far) to what has been spent, and starts
@@ -578,12 +584,12 @@ Eastern on 2026-12-23.
 
 Left out on purpose, and what each would add:
 
-- **Smoke suite cases that set the helper's answer.** The suite asks the real helper on every
-  pass, so a case cannot choose the helper's confidence or make it fail. With an option that
-  plays a case's helper answer through the local stand-in, the suite could show the low, middle
-  and high confidence treatments side by side, a helper that fails, and a draft that is rejected
-  and rewritten. Today the real helper answers 503 to every request, so the suite shows only
-  the path with no hints.
+- **More smoke suite cases that set the helper's answer.** A case may name a scenario of the
+  local stand-in, and one does (`thin-description`, at low confidence); every other case asks
+  the real helper, which today answers 503 to every request. Cases for the middle and high
+  confidence treatments side by side, for a helper that fails, and for a draft that is rejected
+  and rewritten are not built; the stand-in's scenarios set only the confidence, not the hints,
+  so a case cannot yet choose its own answer.
 - **A limit on the first pass of a smoke suite run.** The spending limit is judged from the
   calls already made, so nothing limits the first pass; the overspend is at most one pass. A
   starting estimate, given as a setting, would close that.

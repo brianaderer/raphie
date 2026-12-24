@@ -52,6 +52,9 @@ Node's `http` only.
 
 - `src/cli.ts`, which starts it for one run and closes it at the end.
 - `src/cli/stub-flag.ts`, which takes the scenarios' names from `StubScenario`.
+- [The smoke suite](evals.md): `src/evals/smoke-parts.ts` starts it for each case that names a
+  scenario and closes it after the case; `src/evals/cases.ts` checks a case's scenario against
+  `StubScenario`.
 
 ## Configuration and data
 

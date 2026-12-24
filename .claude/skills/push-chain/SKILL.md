@@ -1,7 +1,7 @@
 ---
 name: push-chain
 description: Takes finished work from its branches to a confirmed main on GitHub. Typed by the owner, it gathers the branches their agents have marked ready into one release branch, builds and tests it, documents and reviews it once, pushes the release branch and watches its run on GitHub, moves main only on green, and confirms the result from a fresh clone. Started by an agent, it does only the middle part (one documentation commit and one review for the commits about to be pushed, then the record that lets a push through) and never pushes. Takes branch names to gather, or a range (from..to) for the middle part alone.
-argument-hint: "[branch ...] | [from..to]"
+argument-hint: "[--fast] [branch ...] | [from..to]"
 ---
 
 # /push-chain
@@ -26,6 +26,56 @@ If it is not plain which of these holds, it is the second.
 
 Long steps (the build, the documentation, the reviews, the boot test, the watch) run in
 background subagents or background commands, so the conversation with the owner stays free.
+
+## Fast mode: `/push-chain --fast`
+
+For a release that must not wait on small things (ruled 2026-12-23, after three releases in a
+row each took one to two hours of fixing and reviewing again). The owner asks for it with
+`--fast`, or by saying so in the message that carries `/push-chain`. Every stage still runs;
+stage 3 changes:
+
+- **One review pass, never two.** The documentation, the clean-code review and the brief check
+  each run once, together.
+- **Only a critical finding holds the release.** Critical means one of: a secret printed,
+  logged, stored or committed; user data dropped or lost; the product broken for a person
+  using it on an ordinary path; a breach of the rules for text a model reads (`AGENTS.md`,
+  rule 9); a stand-in or a recording answering for the real thing without the person being
+  told; a test that cannot fail guarding one of these. The reviewers are told this list and
+  asked to rank against it. Whoever runs the chain decides whether a finding meets it, and
+  says in the report which findings were weighed and set aside.
+- **A critical finding is fixed in one commit**, test first, and that commit is read once more
+  by the reviewer. A second critical finding in the fix stops the run and goes to the owner.
+- **Everything else goes on the laundry list** and the release moves on: no fix commit, no
+  second pass. See below.
+- **The boot test runs once**, from GitHub after `main` has moved (stage 6), not before the
+  push as well.
+- **Reviewers and boot tests make no copy of the project** and install nothing; they run what
+  they need in the release worktree, one test file at a time. Each copy is about 676 MB, and
+  copies filled the disk on 2026-12-23.
+
+What fast mode never skips: the build and the tests of stage 2, git's own check on the push,
+the run on GitHub before `main` moves, and the check that no branch with a held-back commit
+is gathered.
+
+## The laundry list
+
+Findings that do not hold a release are not lost and do not wait for the owner (ruled
+2026-12-23). They no longer block releases, in either mode.
+
+- **Where it lives.** `README.md`, under "With more time", in the section "Known gaps": one
+  plain sentence per item, saying what happens and what would be done. The chain adds the
+  release's items there in a documentation-only commit before the push.
+- **Who clears it.** After each release, whoever ran the chain hands the list to subagents, in
+  one batch per release. Items are grouped so that no two subagents edit the same files. Each
+  subagent works in a worktree on its own branch, test first with each test seen to fail
+  (`AGENTS.md`, rules 3 and 4), and marks its branch ready when its check passes. It does not
+  push.
+- **How it reaches `main`.** The next release gathers those branches like any other, and
+  removes from "Known gaps" each item a gathered branch closed.
+- **What a subagent leaves alone.** An item that needs the owner to choose between designs is
+  written up as an open question in `plans/90-open-questions.md` and stays on the list. An
+  item whose fix would need a paid model call, such as recording an end-to-end run again,
+  stays on the list with that reason beside it.
 
 ## 1. Gather the finished branches
 
@@ -271,7 +321,9 @@ Tell the owner, in prose and in this order:
   by severity and what was done about each, the boot test's result if it ran;
 - for a run the owner typed: the runs on GitHub with their links and results, the commit now
   on `main`, and what the fresh clone showed;
-- for a run an agent started: whether the push may now go. It waits for the owner's word.
+- for a run an agent started: whether the push may now go. It waits for the owner's word;
+- the laundry list: what this release added to it, what was weighed as critical and set
+  aside, and which subagents were started on which items.
 
 Each statement is marked as verified or inferred (`AGENTS.md`, rule 2). A stage that did not
 run is said not to have run.

@@ -141,6 +141,13 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: Findings that do not hold a release go on a laundry list, in `README.md` under
+  "Known gaps". After each release the list is handed to subagents in one batch, each on its
+  own branch; the next release gathers what they finished. The list never holds a release.
+- 2026-12-23: The push chain has a fast mode, `/push-chain --fast`: one review pass, and only
+  a critical finding is fixed before the push. Three releases in a row had each taken one to
+  two hours of fixing and reviewing again, and releases had become the bottleneck for the
+  sessions building features.
 - 2026-12-23: A branch that holds the project is marked ready only when `npm run check` passes
   on it. `.claude/hooks/mark-ready.sh` runs the check in the worktree that has the branch
   checked out and refuses the mark when it fails or cannot be run. A release run had stopped

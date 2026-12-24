@@ -1,4 +1,4 @@
-import type { HoldRange } from "../config/config.ts";
+import { checkedHoldRange, type HoldRange } from "../config/config.ts";
 import {
   type CompanyInRequest,
   HELPER_FAILURE_ERROR,
@@ -47,6 +47,7 @@ export interface HelperMockParts {
 
 /** The mock, as what answers the helper's server. It accepts a description with no name. */
 export function createHelperMock(parts: HelperMockParts): HelperResponder {
+  checkedHoldRange(parts.holdRange ?? HOLD_RANGE);
   return {
     canAnswer: (company) => company.name !== "" || company.description !== "",
     answer: (company) => new HelperMock(parts).answer(company),

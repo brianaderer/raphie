@@ -228,7 +228,7 @@ export function readProviderLimits(
   return {
     requestPolicy: {
       ...defaults.requestPolicy,
-      ...readLimitsThatAreSet(environment, requestPolicyVariables),
+      ...readWholeNumbersThatAreSet(environment, requestPolicyVariables),
     },
     slowAlertMs: readWholeNumber(environment, slowAlertVariable, defaults.slowAlertMs),
   };
@@ -236,11 +236,23 @@ export function readProviderLimits(
 
 /** The helper mock's hold, each end only when its variable is set; the mock has its own defaults. */
 export function readHelperMockHoldRange(environment: Environment): Partial<HoldRange> {
-  const ends = Object.keys(HOLD_RANGE_VARIABLES) as (keyof HoldRange)[];
-  const set = ends.filter((end) => environment[HOLD_RANGE_VARIABLES[end]] !== undefined);
-  return Object.fromEntries(
-    set.map((end) => [end, readWholeNumber(environment, HOLD_RANGE_VARIABLES[end], 0)]),
-  );
+  return readWholeNumbersThatAreSet(environment, HOLD_RANGE_VARIABLES);
+}
+
+/**
+ * The range as given, once the mock's defaults have filled the ends that were not set. Refused
+ * when the shortest hold is above the longest, which would draw holds from outside the range.
+ */
+export function checkedHoldRange(range: HoldRange): HoldRange {
+  if (range.shortestMs > range.longestMs) {
+    const expected = `no higher than ${HOLD_RANGE_VARIABLES.longestMs}, which is ${range.longestMs}`;
+    throw new InvalidSettingError(
+      HOLD_RANGE_VARIABLES.shortestMs,
+      String(range.shortestMs),
+      expected,
+    );
+  }
+  return range;
 }
 
 /** Where OpenAI's API is, when it is not the package's own address: a proxy, or a test's server. */
@@ -286,20 +298,20 @@ function byItsLength(value: string): string {
 function readRequestPolicy(environment: Environment): RequestPolicy {
   return {
     ...DEFAULT_REQUEST_POLICY,
-    ...readLimitsThatAreSet(environment, REQUEST_POLICY_VARIABLES),
+    ...readWholeNumbersThatAreSet(environment, REQUEST_POLICY_VARIABLES),
   };
 }
 
-/** The limits whose variables are set, and no others. */
-function readLimitsThatAreSet(
+/** The whole numbers whose variables are set, each under its name, and no others. */
+function readWholeNumbersThatAreSet<Name extends string>(
   environment: Environment,
-  variables: Record<keyof RequestPolicy, string>,
-): Partial<RequestPolicy> {
-  const limits = Object.keys(variables) as (keyof RequestPolicy)[];
-  const set = limits.filter((limit) => environment[variables[limit]] !== undefined);
+  variables: Record<Name, string>,
+): Partial<Record<Name, number>> {
+  const names = Object.keys(variables) as Name[];
+  const set = names.filter((name) => environment[variables[name]] !== undefined);
   return Object.fromEntries(
-    set.map((limit) => [limit, readWholeNumber(environment, variables[limit], 0)]),
-  );
+    set.map((name) => [name, readWholeNumber(environment, variables[name], 0)]),
+  ) as Partial<Record<Name, number>>;
 }
 
 function readWholeNumber(environment: Environment, variable: string, fallback: number): number {

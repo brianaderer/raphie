@@ -224,13 +224,16 @@ npm run cli -- show-email
 It needs no key and calls no model. You should see `Recorded prompts, newest first:`, then one
 numbered line per run (when it was asked, in UTC, whether it `succeeded`, `failed` or is
 `unfinished`, and the start of its prompt), then `Which one? (1-2)`. Type a number and press Return.
+With nothing recorded yet, it prints
+`Nothing has been recorded yet: no prompt has been given to the tool.` and exits.
 For a run that wrote an email you see `To:`, `Tone:` and `Description:`, a blank line and the body as
 it was stored. For a run of `test-model` you see `Prompt:`, a blank line and the model's saved
 answer. Name a run instead,
 `npm run cli -- show-email <run key>`, and it is shown with nothing asked. A failed run prints the
 step it failed at and why, and ends with exit code 1; a key no run has ends with exit code 2.
 
-To see a run's checkpoints, and to resume it:
+To see a run's checkpoints, and to resume it (in these commands and the one above, replace
+`<run key>` with a run's key, which `show-email` prints after `Run:`):
 
 ```bash
 npm run cli -- list-checkpoints <run key>
@@ -466,7 +469,7 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | `SMOKE_PASSES_PER_CASE` | `5` | How many passes the smoke suite runs on each case; `--passes` wins |
 | `SMOKE_RESULTS_DIRECTORY` | `evals/results` | Where the smoke suite makes one results folder per suite run |
 | `SMOKE_CASES_DIRECTORY` | `evals/cases` | A folder of case files for the smoke suite to run in place of its own |
-| `HELPER_MOCK_SHORTEST_HOLD_MS`, `HELPER_MOCK_LONGEST_HOLD_MS` | `5700`, `14900` | In the `modelled` scenario, the shortest and longest time a held answer is held, from the request's arrival |
+| `HELPER_MOCK_SHORTEST_HOLD_MS`, `HELPER_MOCK_LONGEST_HOLD_MS` | `5700`, `14900` | In the `modelled` scenario, the shortest and longest time a held answer is held, from the request's arrival. The shortest may not be above the longest; if it is, the command stops with exit code 2. With only one set, the other's default counts. |
 | `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. It may carry a name and password; the address and its password are kept out of the log and out of every stored record of a run. |
 | `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
 | `DATABASE_PORT` | `54329` | The port the tool's own Postgres listens on |
@@ -787,7 +790,6 @@ written down so it isn't lost.
 - Two runs of the tool share one Postgres, and the first to finish stops it under the second.
   The second run no longer crashes, but its later queries fail. I would have each run count
   itself in and out, and stop the server only when the last one leaves.
-- The code that reads whole-number settings exists twice in the config module.
 - Only `test-endpoint` says when the helper's stand-in is answering. `write-email` asks the
   stand-in too and does not say so, or which scenario it plays, and a resumed run
   reuses the stand-in's hints silently. I would make every command say so and store it with
@@ -798,8 +800,7 @@ From the review of the email command:
 - Two titles in a row are still greeted wrongly: `Prof. Dr. Hans Müller` gives `Hi Dr.,`, and
   `Mr. and Mrs. Smith` gives `Hi and,`. I would skip the whole run of leading titles, and greet
   a couple by the name as typed.
-- A model failure whose record also fails ends without the line saying how to resume, and a
-  failed stop of the tool's own Postgres hides the failure that caused it.
+- A model failure whose record also fails ends without the line saying how to resume.
 - The list of titles exists twice, in the greeting and in the sentence guard.
 - A title typed without its full stop is still taken for the first name, so `Dr Sarah Chen` is
   greeted `Hi Dr,`; I would recognise titles with or without the full stop.
@@ -820,8 +821,8 @@ From the review of the email command:
   Getting started describes.
 - Cleanups: the smoke suite repeats the model-handler wiring and a tone helper, the config module has grown to hold the smoke settings, and a
   few comments in the agent module describe an earlier state.
-- Tests: a test no longer catches the tool forgetting to close its database, and one
-  helper-stand-in test still stops its program at 3 seconds, which can fail on a loaded machine.
+- Tests: the test that catches a forgotten database close adds 12 seconds to every run of the
+  suite.
 
 From the review of the email viewer and the one resume:
 
@@ -844,6 +845,15 @@ From the review of the email viewer and the one resume:
 - A resumed call follows today's prompt-caching setting, not the one recorded.
 - `email.txt` from step 3 of Getting started is not ignored by git.
 - `Sir` and `Major` are not known titles, so `Sir Ian McKellen` is greeted `Hi Sir,`.
+
+From the review of the database and settings fixes:
+
+- When the tool's Postgres fails to start and then fails to stop, the two failures are printed
+  with a stack trace, not as one line for the person, and a failing close of the database can
+  still hide the failure that came before it.
+- Cleanups: the refusal of a low limit above a high one is written twice in the config module,
+  the check of the stand-in's hold range returns a value nobody uses, and `.env.example` does
+  not say that the shortest hold may not exceed the longest.
 
 ### Infrastructure
 

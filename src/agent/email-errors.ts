@@ -8,9 +8,10 @@ import type { RejectedDraft } from "./email-state.ts";
 
 /**
  * The ways a run of the email graph ends without an email, each its own error so the command can
- * tell them apart (plans/02-command-line.md, Failures). One more comes from the guards and
- * passes through unchanged: `ConditionCouldNotRunError` (src/guards/guards.ts), when a
- * condition's own code raised. A body that arrives with a greeting or a sign-off in it is not a
+ * tell them apart (plans/02-command-line.md, Failures). Two more pass through unchanged:
+ * `HelperUnavailableError` (src/helper/helper-client.ts), when the helper gave no usable answer
+ * after its retries, and `ConditionCouldNotRunError` (src/guards/guards.ts), when a condition's
+ * own code raised. A body that arrives with a greeting or a sign-off in it is not a
  * failure: it is a rejected draft, and the model is asked again.
  */
 

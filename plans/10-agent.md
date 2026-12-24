@@ -33,9 +33,8 @@ before the email graph is built on it.
 flowchart TD
   S[a run starts with the recipient, the company, the description, the tone, and the run's key] --> H[step hints: ask the helper about the company, through the requester]
   H -- answered --> B[the hints and their confidence go into the state]
-  H -- "fails after the requester's retries" --> B0[the state records that there are no hints, and why; the run goes on]
+  H -- "fails after the requester's retries" --> X0[the run ends failed; the failure says why and carries each attempt; the model is never asked and no email is written]
   B --> P[step prompt: build the prompt from its segments, from the state alone]
-  B0 --> P
   P --> W[step write: the model streams a draft, through the handler]
   W -- "fails after the requester's retries, or the stream breaks off" --> X1[the run ends failed; the failure carries each attempt]
   W --> G["step guards: every condition is run on the draft; one more, proposed, checks the body alone for a greeting or sign-off of its own"]
@@ -58,7 +57,8 @@ would have been, and no draft already paid for is asked for again.
 **The graph's state**: what is carried from step to step, and what the checkpointer saves.
 
 - the inputs: the recipient's name, the company's name, the description, the tone;
-- the hints: the helper's answer and its confidence, or that there are none and why;
+- the hints: the helper's answer and its confidence, with the treatment the confidence earned
+  (a run whose helper failed ends at the hints step, so its state holds none);
 - the drafts, in order: each with its number, its text, and the guards' verdicts and issues;
 - the result: the email that passed, or the failure;
 - the alignment score of the email that passed, or that there is none and why *(proposed)*, so a
@@ -82,7 +82,7 @@ decided; what each holds is proposed.
 | `alert` | What the guards reported on the latest rejected draft, passed back to the model: every issue, each with the rule broken and where. Absent on a first draft. *(Whether the segment keeps this name is OPEN-36.)* | every rewrite |
 | `instruction` | The task: to write the body in the form `email_form` sets out, how much to rest on what is known of the company and how much on the background, and what to do when a draft has been passed back. It also holds the rules a draft must never break, the brief's six, as the guards count them. | never |
 | `company_info` | What the person typed (the recipient's name, the company's name, the description), then what the helper's hints add, with how far they can be trusted; or that nothing else is known. | every run |
-| `background` | What is known about Raphie and the support work it does, from research into the company. The same on every request. | never |
+| `background` | What is known about Raphie and the support work it does, from research into the company; then working knowledge of the sports betting industry and its vocabulary, from research with its sources in `docs/betting-knowledge-sources.md`: what players dispute with operators, when betting peaks, how regulation shapes support work, what suppliers do, and the trade's own words with their American and British forms, including the terms the brief's examples use. The same on every request. | never |
 | `turn_history` | The earlier drafts of this run, each whole, oldest first, and for every draft but the latest the issues found in it. Empty for a first draft. | every draft |
 | `tools` | From the tool module: which tools are available and their definitions. Empty today. | when a tool is added |
 
@@ -107,10 +107,13 @@ before it and the sign-off after it, exactly as the brief's two examples have th
 - there is no subject line.
 
 *(Proposed: the first name is the first word of the name the person typed, so "Alex Gould"
-gives "Alex"; a title typed before the name is passed over, so "Dr. Sarah Chen" gives "Sarah",
-and a title with one word after it is greeted whole, so "Ms. Lee" gives "Ms. Lee"; the guards check the whole email, greeting and sign-off included, so the rule
-against two consecutive sentences starting alike holds across the two joins, and the model
-is told the words the greeting and the sign-off begin with.)* The recipient's name is in
+gives "Alex"; every title typed before the name is passed over, with its full stop or without,
+so "Dr. Sarah Chen" and "Dr Sarah Chen" give "Sarah" and "Prof. Dr. Hans Müller" gives "Hans";
+titles with one word after them are greeted whole, so "Ms. Lee" gives "Ms. Lee"; a couple is
+greeted as typed, so "Mr. and Mrs. Smith" gives "Mr. and Mrs. Smith"; the guards check the
+whole email, greeting and sign-off included, so the rule against two consecutive sentences
+starting alike holds across the two joins, and the model is told the words the greeting and the
+sign-off begin with.)* The recipient's name is in
 every email by construction (`docs/challenge-criteria.md`, row C6).
 
 **How the helper's confidence is handled.** The program turns the helper's confidence into
@@ -126,7 +129,7 @@ specific hint into a general remark.
 |---|---|---|
 | high confidence | every hint, as fact | states what bears on the company's support work plainly, as the brief's first example does |
 | middling confidence | only the industry and the kind of company, as likely | as someone looking from outside, as the brief's second example does; nothing specific beyond the description |
-| low confidence, no answer, or a confidence that is missing or outside 0 to 1 | nothing beyond the description | from the description, with what it leaves out filled from `background`: what Raphie sees across businesses of that kind, never as a claim about this one |
+| low confidence, or a confidence that is missing or outside 0 to 1 | nothing beyond the description | from the description, with what it leaves out filled from `background`: what Raphie sees across businesses of that kind, never as a claim about this one |
 
 *(Proposed: the two lines are 0.7 and 0.4, each an environment variable with that default.
 They are judgement: the brief gives only the two anchors, and the real helper has answered
@@ -142,6 +145,10 @@ to be written at the head of the code that draws the lines (`docs/challenge-crit
   Business: the kinds of request named (withdrawal status, bet settlement, bonus terms) and
   what is escalated to a person.
 - Three other trade-press pages refused to be fetched and were not read.
+- For the industry part, regulators' complaint data and rules, operators' house rules and help
+  pages, trade press and vendor glossaries, each read and listed with what it supports in
+  `docs/betting-knowledge-sources.md`. The prompt states nothing about the industry that is not
+  marked there as supported or partly supported.
 
 The site's published figures and its named customers are left out of the prompt
 (OPEN-34). Raphie's public material speaks to operators; it says nothing of suppliers,
@@ -204,7 +211,8 @@ built it is `writeEmail({ runKey, inputs }, parts)` in `src/agent/email-graph.ts
 settings (`maxDrafts`, the confidence lines), the guards (the brief's six by default) and a
 listener. It answers with the email, greeting and sign-off included, the run's key, how many
 drafts it took, what the helper gave, the provider and the model. It raises one named error for
-each way of failing: `ModelFailedError` (the model, after the requester's retries, with every
+each way of failing: `HelperUnavailableError` (the helper, after the requester's retries, with
+every attempt), `ModelFailedError` (the model, after the requester's retries, with every
 attempt), `EveryDraftRejectedError` (with the last draft and its issues) and
 `ConditionCouldNotRunError` (a condition's code raised). *(Proposed: a body that arrived with a
 greeting or a sign-off in it is no longer a failure, `SalutationInBodyError`, but a rejected
@@ -222,21 +230,29 @@ saved before the next starts; LangGraph's default saves it while the next step r
 found the rejected draft not yet saved when the rewrite was requested.
 
 **The hints step** calls the helper through the requester (`plans/01-requester.md`), with the
-company's name as the brief gives it. A helper that fails after the requester's retries does
-not fail the run: the brief says to use the helper when it responds successfully, so the
-email is written without hints and the state says why.
+company's name as the brief gives it. A helper that fails after the requester's retries fails
+the run (decided 2026-12-23, below): the step raises the client's `HelperUnavailableError`, with
+why and every attempt, the run is recorded as failed, the model is never asked, and no email is
+written. The attempts at the helper are stored under the step `hints` before the failure is
+raised. Nothing of the step is checkpointed, so the run resumed with `resume <key>`
+(`plans/11-checkpointer.md`) asks the helper again.
+A helper that answers with a low confidence is a different case: it answered, and the email is
+written from the description (How the helper's confidence is handled, above).
 
 As built, the client is `src/helper/helper-client.ts`: one `POST` of `{ "name": <company> }` to
 `HELPER_URL`, through the requester, each attempt reported to the alerter as `helper` and
 judged slow past `HELPER_SLOW_ALERT_MS`, 5000 by default *(proposed: no plan set the helper's slow
 limit)*, and the finished call stored under the step `hints`. An answer that is not an object
-counts as the helper failing, and a field of the wrong type is left out *(proposed)*. The step
+cannot be read: it ends the run with no email, asked once and not retried, and is reported as
+an answer that could not be read (decided 2026-12-23, below), and
+a field of the wrong type is left out *(proposed)*. The step
 chooses the confidence's treatment when the helper answers and keeps it with the answer in the
 state, so a resumed run builds the same prompt even if the lines changed meanwhile; the prompt
 reads the treatment from the state, not the lines (this replaces the confidence lines passed
-beside the state, below). The step tells the listener three events of its own *(names
-proposed)*: hints requested, then hints received (the treatment and the confidence) or hints
-unavailable (why), for the command's waiting and hints lines (`plans/02-command-line.md`).
+beside the state, below). The step tells the listener two events of its own *(names
+proposed)*: hints requested, then hints received (the treatment and the confidence), for the
+command's waiting and hints lines (`plans/02-command-line.md`). When the helper fails there is
+no second event: the raised failure says why.
 
 **The model call inside a step** goes through the agentic request handler, as every model
 call does (the invariant of `plans/07-agentic-request-handler.md`). A graph step is given a
@@ -334,9 +350,11 @@ Written first, against a local server speaking the provider's wire format
   - `tone` differs between direct and warm and is one of exactly two texts;
   - `company_info` holds the three things the person typed, each once;
   - `background` is the same text whatever the company, the hints or the confidence;
-  - `company_info` says nothing else is known when the helper failed, and gives every hint,
-    only the two broad ones, or none for a confidence above the upper line, between the
-    lines, and below the lower line; exactly at a line counts as above it;
+  - `background` holds a part on the industry under its own heading, after the part on Raphie,
+    the same on every run;
+  - `company_info` gives every hint, only the two broad ones, or none (saying nothing else is
+    known) for a confidence above the upper line, between the lines, and below the lower line;
+    exactly at a line counts as above it;
   - a confidence that is missing, below 0 or above 1 is treated as the lowest;
   - `turn_history` is empty for a first draft, and after a rejection holds that draft whole;
     after two, it holds both drafts and the first one's issues;
@@ -363,8 +381,10 @@ Written first, against a local server speaking the provider's wire format
   appears in the segment with its name, description and arguments.
 - `tests/agent/email-graph.test.ts`:
   - a run with hints asks the helper once and the model once, and returns the email;
-  - a helper that answers 503 on every attempt still gives an email, and the state says there
-    were no hints;
+  - a helper that answers 503 on every attempt ends the run with the helper's failure, carrying
+    every attempt; the model is never asked; the run is recorded as failed with why; every
+    attempt at the helper is stored; and the run resumed under its key (`resumeEmail`) asks the
+    helper again and, when it answers, writes the email;
   - a first draft that breaks a rule and a second that does not: the model is asked twice,
     and only the passing draft is returned;
   - when every draft breaks a rule, the model is asked exactly three times, the run fails,
@@ -405,6 +425,27 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The industry knowledge in the background section stays, in its condensed form.
+  The choice between no industry knowledge, the knowledge in full and the condensed text was
+  left to the agent on the measured results. Fifteen live passes on each, with the stand-in as
+  the helper, did not separate the three on any figure or on a reading of the emails
+  (`performance/index.md`, the runs for `9fd5708`, `ec410b7` and `5018af3`). The condensed text
+  was kept because it holds what no case yet exercises, the American and British words for a
+  company's own market, at about 540 fewer input tokens a request than the full text. Without
+  the knowledge a request is about 960 tokens smaller still, and scored the same.
+- 2026-12-23: OPEN-52: a helper answer that cannot be read as an object of hints ends the run
+  with no email, as built. The command's first line for it says the helper's answer could not
+  be read.
+- 2026-12-23: When the helper is unavailable after the requester's retries, no email is
+  written; the command reports the failure and exits non-zero. This replaces the decision that
+  the email is written without hints. A helper that answers with a low confidence still gets an
+  email, written from the description.
+- 2026-12-23: The background segment also holds working knowledge of the sports betting industry
+  and its vocabulary: what players dispute with operators, when betting peaks, how regulation
+  shapes support work, what suppliers do, and the trade's own words with their American and
+  British forms. It comes from research, with its sources in `docs/betting-knowledge-sources.md`,
+  and not from a model's memory. It is general knowledge of the industry and is never stated as
+  known about the recipient's company.
 - 2026-12-23: The run's row keeps the `graph` column for now; nothing is changed. Which graph made
   a run is a fact about the run, said once, and the viewer stays out of LangGraph's own tables
   (OPEN-48).
@@ -465,9 +506,74 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The commits of the entries below that name only their own commit: the joining of the
+  release line is `b86d87c`; the industry knowledge is `33f5f21`, its condensing `9a4e4cc`, and
+  the ruling that the condensed text stays (Decided) `357f6ed`; the end of a run whose helper
+  fails is `04c386e`; the error for an answer that cannot be read is `33600bd`.
+- 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
+  commit that adds this entry. The email graph keeps both: the hints step lets
+  `HelperUnavailableError` end the run, and the write step asks the handler kept to the model
+  the run first used; `writeEmail` only starts new runs and `resumeEmail` continues one through
+  `resumeRun`. The test that ran the same key again after the helper failed now resumes it with
+  `resumeEmail` (`tests/agent/email-graph.test.ts`), since a key already used is refused. This
+  line's OPEN-48 and OPEN-49 are renumbered OPEN-51 and OPEN-52, the release having used both
+  numbers for other questions.
+- 2026-12-23: The industry knowledge in `src/agent/prompts/background.md` condensed, in the
+  commit that adds this entry *(wording proposed)*, from 1,605 words to 1,130. The list of
+  terms no longer defines words a model already holds; it keeps only where they are easy to
+  get wrong: the American and British pairs, the terms with a narrower place than they seem
+  to have, and Raphie's own two. The account of how support works keeps what bears on support
+  work and drops the named British race meetings, the detail of state and British complaint
+  deadlines, the approval some states require to void bets, and affiliates.
+- 2026-12-23: An answer that cannot be read has an error and a line of its own, in the commit
+  that adds this entry: `HelperAnswerUnreadableError` in `src/helper/helper-client.ts`, a kind
+  of `HelperUnavailableError`, and in `src/cli/email-outcome.ts` the line `No email: the
+  helper's answer could not be read, and no email is written without it.` The helper the graph
+  asks is, by default, the program's own stand-in (`plans/06-helper-stub.md`). Tests in
+  `tests/helper/helper-client.test.ts` and `tests/cli/write-email.test.ts`.
+- 2026-12-23: A helper that fails after its retries now ends the run, in the commit that adds
+  this entry. The hints step (`src/agent/email-steps.ts`) no longer catches the helper client's
+  `HelperUnavailableError`; `writeEmail` raises it after the run is recorded as failed, and no
+  writing or embeddings request is made. The state's helper answer (`src/agent/email-state.ts`)
+  lost its "failed, and why" form and is now always the hints with their treatment; the event
+  `hints unavailable` is removed from `src/events/events.ts`. The flow, the data model, the
+  table of treatments, the hints step's contract and the tests above were changed to match.
+  `src/agent/prompts/` needed no change: no prompt text spoke of a helper that failed, and the
+  text sent for a low confidence is the same as before. Tests in
+  `tests/agent/email-graph.test.ts`, each seen to fail with the old step restored.
+- 2026-12-23: `src/agent/prompts/background.md` gained the industry knowledge and vocabulary,
+  in three parts under the part about Raphie: how support works in the industry, the words the
+  industry uses, and how to use the section. Its last paragraph was replaced by the third. The
+  research behind it, with its sources and statuses, is `docs/betting-knowledge-sources.md`. A
+  test in `tests/agent/prompt/segments.test.ts` holds the industry part under its own heading;
+  the three email recordings of the end-to-end tests were made again
+  (`plans/16-end-to-end-tests.md`). In the commit that adds this entry.
+- 2026-12-23: The proposed rule for the first name now describes the cases built: a run of titles
+  (`00f301a`), a couple (`358acee`) and a title without its full stop (`98708a8`). They rest on
+  the one function that tells a title (`e19975a`), and the smoke suite's check C6 follows the
+  same rule since `3dae961`. The rule stays proposed. No code changes.
 - 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry,
   bringing the greeting that passes over a title. Nothing of the email graph or the hello graph
   changed in the joining.
+- 2026-12-23: The greeting's handling of titles extended, in five commits; the rule for the
+  first name stays proposed: it has not been ruled on.
+  - `e19975a`: `src/guards/sentences.ts` exports one function that tells a title,
+    `isKnownPrefix`, and both the sentence splitter and `src/agent/salutation.ts` ask it; the
+    set of titles was built twice before.
+  - `00f301a`: a whole run of titles is passed over. "Prof. Dr. Hans Müller" was greeted
+    "Hi Dr.," and is now "Hi Hans,"; "Prof. Dr. Müller" is "Hi Prof. Dr. Müller,".
+  - `358acee`: when the word after the titles is "and" or "&" the whole typed name is greeted.
+    "Mr. and Mrs. Smith" was greeted "Hi and," and is now "Hi Mr. and Mrs. Smith,".
+  - `98708a8`: a title typed without its full stop is known. "Dr Sarah Chen" was greeted
+    "Hi Dr," and is now "Hi Sarah,"; "Ms Lee" is "Hi Ms Lee,". Only the eight listed titles
+    are known, as whole words, so "Sir Ian McKellen" is still greeted "Hi Sir," and "Major Tom"
+    "Hi Major,". Where a sentence ends is unchanged: the splitter asks only about a word that
+    ends in punctuation.
+  - The commit that adds this entry: the smoke suite's check C6 (`src/evals/checks.ts`) looks
+    for the name `firstNameOf` in `src/agent/salutation.ts` gives, the same function the
+    greeting is written with, so it no longer fails a recipient typed with a title.
+  Tests: `tests/agent/salutation.test.ts`, `tests/guards/sentences.test.ts`,
+  `tests/evals/checks.test.ts`. Nothing sent to the model changed.
 - 2026-12-23: The greeting no longer takes a title for the first name, in the commit that adds
   this entry (`src/agent/salutation.ts`, `tests/agent/salutation.test.ts`). Before it,
   "Dr. Sarah Chen" was greeted "Hi Dr.," and "Ms. Lee" "Hi Ms.,". Now a title typed first is

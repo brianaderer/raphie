@@ -24,7 +24,7 @@ company (every field but the confidence, which the mock draws).
 
 | Name | File | What it does |
 |---|---|---|
-| `writeEmail(run, parts)` | `src/agent/email-graph.ts` | Runs the email graph under `run.runKey` on `run.inputs` (the recipient's name, the company's name, its description, the tone). `parts` are the model request handler, the embedder (what makes the alignment score's one embeddings request; the command passes the handler), the helper client, the recorder, the checkpointer, the settings (`maxDrafts`, `helperConfidenceLines`), optionally the guards (by default `EMAIL_CONDITIONS`: the brief's six conditions and `no salutation in the body`) and a listener. It only starts a new run, on the model the handler chooses as it starts, which is saved in the state: a key a run already has raises `RunKeyTakenError` and runs nothing. Answers with the email (greeting, body and sign-off), the run's key, how many drafts it took, what the helper gave (with the treatment its confidence earned, or that it gave nothing and why), the provider, the model, and the alignment score (both numbers and the embedding model, or that there is none and why). Raises `ModelFailedError`, `EveryDraftRejectedError` or `ConditionCouldNotRunError`, after the run has been recorded as failed. A body with its own greeting or sign-off is a rejected draft, not a failure. |
+| `writeEmail(run, parts)` | `src/agent/email-graph.ts` | Runs the email graph under `run.runKey` on `run.inputs` (the recipient's name, the company's name, its description, the tone). `parts` are the model request handler, the embedder (what makes the alignment score's one embeddings request; the command passes the handler), the helper client, the recorder, the checkpointer, the settings (`maxDrafts`, `helperConfidenceLines`), optionally the guards (by default `EMAIL_CONDITIONS`: the brief's six conditions and `no salutation in the body`) and a listener. It only starts a new run, on the model the handler chooses as it starts, which is saved in the state: a key a run already has raises `RunKeyTakenError` and runs nothing. Answers with the email (greeting, body and sign-off), the run's key, how many drafts it took, what the helper gave (with the treatment its confidence earned), the provider, the model, and the alignment score (both numbers and the embedding model, or that there is none and why). Raises `HelperUnavailableError` (the helper gave no usable answer after its retries; no email is written without one, and the model is never asked), `ModelFailedError`, `EveryDraftRejectedError` or `ConditionCouldNotRunError`, after the run has been recorded as failed. A body with its own greeting or sign-off is a rejected draft, not a failure. |
 | `resumeEmail(from, parts)` | `src/agent/email-graph.ts` | An email run continued through `resumeRun`, from the checkpoint `from` names or from the run's last; answers as `writeEmail` does, the alignment score included. A finished run answers with its saved email and score, or raises its saved failure, calling nothing. |
 | `emailHistory(runKey, reading)`, `emailOf(runKey, reading)`, `emailStoppedAt(runKey, reading)` | `src/agent/email-graph.ts` | Read an email run with no model and no helper (`reading` is the saver alone): its checkpoints, oldest first, each with the step whose result it holds; the email a finished run saved (`NoSavedEmailError` when there is none); the step a stopped run was on. |
 | `resumeRun(graph, from, recorder)`, `RunToResume`, `RunWithoutCheckpointsError` | `src/agent/resume.ts` | The one resume. `from` is a run key and, optionally, a checkpoint id; with none, the run's last checkpoint. Confirms both exist, then lets LangGraph continue the graph from that checkpoint, asking for nothing. `RunNotFoundError` for a key no run has, `CheckpointNotFoundError` for an id the run does not have, `RunWithoutCheckpointsError` for a run recorded before LangGraph saved any checkpoint, each before anything runs. |
@@ -44,13 +44,13 @@ company (every field but the confidence, which the mock draws).
 | `helloStoppedAt(runKey, reading)` | `src/agent/hello.ts` | The step a run's last checkpoint had still to run: where a failed run stopped. `NothingLeftToRunError` when nothing was left. |
 | `savedCheckpointsIn(database)` | `src/agent/checkpointer.ts` | The saver on the database's pool, for reading only: it sets up no table, so opening it writes nothing. |
 | `timelineOf(runKey, parts)` | `src/agent/timeline.ts` | A finished run's timeline from its key alone: its start and end, each span between them with its duration (the durations add up to the run's), and each stored call with when it was sent and answered. |
-| `EmailState`, `EmailInputs`, `Tone`, `CompanyHints`, `HelperAnswer`, `RejectedDraft`, `DraftIssue` | `src/agent/email-state.ts` | The email graph's state: what the person typed, the helper's answer or that it failed and why, and the rejected drafts, oldest first, each with its number, its text and its issues. |
+| `EmailState`, `EmailInputs`, `Tone`, `CompanyHints`, `HelperAnswer`, `RejectedDraft`, `DraftIssue` | `src/agent/email-state.ts` | The email graph's state: what the person typed, the helper's hints with the treatment their confidence earned, and the rejected drafts, oldest first, each with its number, its text and its issues. |
 | `buildEmailPrompt(state)` | `src/agent/prompt/email-prompt.ts` | The email prompt for the state, as a `ModelRequest`: the fixed segments as its instructions, the varying ones as its input, in the order set by the caching decisions below. |
 | `identitySegment`, `voiceSegment`, `emailFormSegment`, `backgroundSegment`, `instructionSegment`, `toneSegment`, `companyInfoSegment`, `turnHistorySegment`, `alertSegment` | `src/agent/prompt/<segment>.ts` | One segment each, from the state alone. An empty string means the segment is left out. |
 | `toneText(tone)` | `src/agent/prompt/tone.ts` | The `tone` segment's text for the tone named, as a run of that tone is sent it; the alignment score asks for both. |
 | `treatmentOf(confidence, lines)`, `HintTreatment`, `HINTS_GIVEN` | `src/agent/confidence.ts` | Turns the helper's confidence into one of three treatments, and says which hints each gives the model. The reasoning for the lines is at the head of the file. |
 | `AgentTool`, `ToolArgument`, `AVAILABLE_TOOLS`, `toolsSegment(tools)` | `src/agent/tools/tools.ts` | The tool module's stub: a tool's definition, the list of tools (empty), and the `tools` segment built from a list. |
-| `withSalutation(body, inputs)`, `salutationFrame(inputs)`, `SalutationInBodyError`, `SENDER` | `src/agent/salutation.ts` | The email as a person sees it: the greeting, the body and the sign-off. A body that already opens with a greeting or closes with a sign-off is refused, as the last line of defence: the guards reject such a draft first. `salutationFrame` is the greeting and the sign-off alone, as the guards' frame. |
+| `withSalutation(body, inputs)`, `salutationFrame(inputs)`, `firstNameOf(recipientName)`, `SalutationInBodyError`, `SENDER` | `src/agent/salutation.ts` | The email as a person sees it: the greeting, the body and the sign-off. A body that already opens with a greeting or closes with a sign-off is refused, as the last line of defence: the guards reject such a draft first. `salutationFrame` is the greeting and the sign-off alone, as the guards' frame. `firstNameOf` is the name the greeting uses, which the smoke suite's check looks for. |
 | `storeModelCall(recorder, where, call)`, `storeServiceCall(recorder, where, call)` | `src/agent/call-record.ts` | Stores every attempt of a finished call under a run and a step: exactly what was sent, the whole response, and when it was sent and answered. A model call is filed under its provider and model; any other call under the service it names, such as `helper`. |
 | `analyseCompany(company, parts)` | `src/agent/company-analysis.ts` | Runs the company analysis graph once: sends the fixed instructions in `src/agent/prompts/company-analysis.md` and one line each for the company's name and description (whichever the request carried) through `HandlerChatModel`, and answers with the six facts. Fails as the model call fails, or with `CompanyAnswerMisfitError`. `parts` is the handler and an optional event listener. |
 | `COMPANY_ANALYSIS_STEP` | `src/agent/company-analysis.ts` | `analyse`, the step's name in the graph. |
@@ -81,6 +81,11 @@ the one place the `mustache` package is used, on single braces): `{name}` is a v
 between `{#name}` and `{/name}` is sent once per item of a list, once for a value that is
 present, and not at all otherwise; values are sent unescaped and never read as layout, so a
 draft holding braces reaches the model unchanged; the layout's opening HTML comment is not sent.
+`src/agent/prompts/background.md` holds what is known about Raphie, then working knowledge of
+the sports betting industry and its vocabulary, including the terms the brief's examples use,
+each part under its own heading, then how the model is to use them. The industry part comes from
+research, and its sources and their statuses are in
+[../betting-knowledge-sources.md](../betting-knowledge-sources.md).
 `readPromptText` finds the folder beside its own, so it reads `src/agent/prompts/` from the
 source and `dist/agent/prompts/` from the compiled copy, into which `npm run build` copies every
 folder named `prompts` under `src/` (`scripts/copy-prompts.js`).
@@ -90,8 +95,8 @@ answers, and kept with the answer in the state, so a resumed run builds the same
 the lines have changed since. `companyInfoSegment` sends the block of the layout the stored
 treatment names: every hint as fact at or above the upper line, only the
 industry and the kind of company as likely from the lower line up to the upper, and nothing else
-known below the lower line, for a confidence that is missing, not a number, below 0 or above 1,
-or when the helper failed. Hints are written in plain words (`src/agent/prompt/hint-words.ts`):
+known below the lower line or for a confidence that is missing, not a number, below 0 or above
+1. Hints are written in plain words (`src/agent/prompt/hint-words.ts`):
 underscores become spaces, a few codes have their own spelling, true or false is yes or no, and a
 list is joined by commas. A hint the helper did not return, returned as unknown, or returned as
 an empty list is left out with its label; a treatment left with no hint to give is sent as
@@ -134,13 +139,20 @@ runs it; the definitions are not tied to one provider. `AVAILABLE_TOOLS` is empt
 segment is empty and left out. Nothing calls a tool's `run`.
 
 **The greeting and the sign-off.** The model writes the body only. `withSalutation` puts "Hi",
-the recipient's first name and a comma on the first line (the first word typed, or the word
-after a title from `KNOWN_PREFIXES` in `src/guards/sentences.ts`; a title with one word after it
-is kept whole, as in "Hi Ms. Lee,"), then a blank line, the
+the recipient's first name and a comma on the first line, then a blank line, the
 body trimmed of the space around it, a blank line, and the sign-off: "Best," for the direct tone
 and "Warm regards," for the warm one, then "Raphie". It refuses a body whose first line, or whose
 last or second-to-last line, ends with a comma, or whose last line is the sender's name: the
 shapes a greeting and a sign-off take.
+
+`firstNameOf` gives the name greeted. It is the first word typed ("Jane Doe" gives "Jane"), after
+any run of titles before it ("Prof. Dr. Hans Müller" gives "Hans"). The titles are those
+`isKnownPrefix` in `src/guards/sentences.ts` knows, in any capitals, with the full stop or
+without ("Dr Sarah Chen" gives "Sarah"); any other first word is a first name, so "Sir Ian
+McKellen" gives "Sir". The whole typed name is greeted, with single spaces between its words,
+when one word or none follows the titles, since that word is a family name ("Ms. Lee", "Prof. Dr.
+Müller"), and when the word after the titles is "and" or "&", since the name is a couple's
+("Mr. and Mrs. Smith").
 
 **The email graph** (`src/agent/email-graph.ts`, its steps in `src/agent/email-steps.ts`).
 `START`, then `hints`, `prompt`, `write`, `guards`; after `guards`, a passed draft goes to
@@ -152,9 +164,10 @@ draft's number and email, and the alignment score. Each step is one function fro
 
 - `hints` tells the listener the helper is being asked, asks it through the helper client, and
   stores the call under `hints`. An answer is kept with the treatment `treatmentOf` gives its
-  confidence under the settings of that moment. A `HelperUnavailableError` is kept as the reason
-  there are no hints, and the run goes on; any other error fails the run. Either way the listener
-  is told what the step found.
+  confidence under the settings of that moment, and the listener is told what was received. Any
+  error fails the run, the helper client's `HelperUnavailableError` included: it passes through
+  unchanged, with why and every attempt, nothing of the step is checkpointed, and no later step
+  runs, so no email is written. The run resumed with `resumeEmail` asks the helper again.
 - `prompt` builds the request with `buildEmailPrompt` from the inputs, the helper's answer and the
   rejected drafts, nothing else, so a rewrite comes from the checkpointed state.
 - `write` tells the listener the draft is requested, with its number, then sends that request
@@ -269,7 +282,7 @@ linter, so the text a model reads changes only when a person changes it.
 - [The helper client](helper.md): `GoToMarketHelper`, `HelperUnavailableError`, `CompanyHints`.
 - [The guards](guards.md): `Guards`, `BRIEF_CONDITIONS`, `noSalutationInBody` and `salutationsIn`,
   `EmailFrame`, `ConditionCouldNotRunError`, and `scoreAlignment` with its `Embedder`; and
-  `KNOWN_PREFIXES` and `wordsOf`, by which the greeting tells a title from a name.
+  `isKnownPrefix` and `wordsOf`, by which the greeting tells a title from a name.
 - [Failures](failures.md): `keepingTheFirstFailure`, in `src/agent/checkpointed-run.ts`.
 - [The requester](requester.md): the three request failures, which the write step names as the
   model's.
@@ -284,7 +297,7 @@ linter, so the text a model reads changes only when a person changes it.
   `src/cli/helper-stand-in.ts` gives `analyseCompany` to the helper mock.
 - [The helper mock](helper-mock.md) names `CompanyAnswerMisfitError`.
 - [The smoke suite](evals.md) runs `writeEmail`, reads `emailHistory`, and uses the `tone` and
-  `company_info` segments.
+  `company_info` segments, and `firstNameOf` for its check of the greeting.
 - `tests/agent/`, with `tests/support/email-graph.ts` for the email graph's tests.
 
 ## Configuration and data

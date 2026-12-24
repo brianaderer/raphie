@@ -1,6 +1,8 @@
 import { checkpointerFor } from "../agent/checkpointer.ts";
 import { Alerter } from "../alerts/alerter.ts";
 import { TerminalChannel } from "../alerts/terminal-channel.ts";
+import { startHelperStandIn } from "../cli/helper-stand-in.ts";
+import type { StandInScenario } from "../cli/stub-flag.ts";
 import {
   type Environment,
   readOpenAiBaseUrl,
@@ -17,13 +19,15 @@ import { ModelRequestHandler } from "../model/handler.ts";
 import { OPENAI_LIMIT_SETTINGS, OpenAiProvider } from "../model/providers/openai.ts";
 import { ModelCallTally } from "../model/tally.ts";
 import { createRequester } from "../requester/requester.ts";
-import type { PassParts } from "./pass.ts";
+import type { HelperInPlay, PassParts } from "./pass.ts";
 import { VectorBook } from "./vector-book.ts";
 
 /**
  * The parts of a real run, put together as a person's run puts them together: the one provider
- * behind the request handler, the real helper through the requester, the recorder and the
- * checkpointer on the tool's own database.
+ * behind the request handler, the helper's client through the requester, the recorder and the
+ * checkpointer on the tool's own database. The one difference: the helper asked is always the
+ * tool's own stand-in, started for the pass and playing the scenario the case names
+ * (plans/15-smoke-and-evals.md), whatever address the environment holds.
  */
 
 export interface ModelSettings {
@@ -44,20 +48,19 @@ export function providerFrom(environment: Environment, models: ModelSettings): O
 export interface RunPartsInputs {
   provider: OpenAiProvider;
   settings: Settings;
+  /** Holds the key the modelled stand-in asks its model with. */
+  environment: Environment;
   database: Database;
 }
 
-export async function passPartsFrom({
-  provider,
-  settings,
-  database,
-}: RunPartsInputs): Promise<PassParts> {
+export async function passPartsFrom(inputs: RunPartsInputs): Promise<PassParts> {
+  const { provider, settings, database } = inputs;
   const logger = createLogger(settings.log);
   const alerter = new Alerter([new TerminalChannel()], logger);
   const handler = handlerFrom(provider, settings, { logger, alerter });
   return {
     handler,
-    helper: helperFrom(settings, { logger, alerter }),
+    helperPlaying: (scenario) => standInPlaying(scenario, inputs, { logger, alerter }),
     recorder: new RunRecorder(database, settings.log.secretValues ?? []),
     checkpointer: await checkpointerFor(database),
     settings: {
@@ -87,11 +90,18 @@ function handlerFrom(
   });
 }
 
-function helperFrom(settings: Settings, { logger, alerter }: Reporting): GoToMarketHelper {
-  return new GoToMarketHelper({
+/** Starts the stand-in on the scenario, and the helper's client pointed at it and nowhere else. */
+async function standInPlaying(
+  scenario: StandInScenario,
+  { settings, environment }: RunPartsInputs,
+  { logger, alerter }: Reporting,
+): Promise<HelperInPlay> {
+  const standIn = await startHelperStandIn(scenario, { settings, environment });
+  const helper = new GoToMarketHelper({
     requester: createRequester({ logger, policy: settings.requestPolicy }),
     alerter,
-    url: settings.helperUrl,
+    url: standIn.url,
     slowAlertMs: settings.helperSlowAlertMs,
   });
+  return { helper, close: () => standIn.close() };
 }

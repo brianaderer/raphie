@@ -1,5 +1,6 @@
-import { afterEach, beforeAll, beforeEach, describe, test } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { createTestDatabase } from "../support/database.ts";
+import type { CliResult } from "../support/run-cli.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
 import {
   APEXPAY,
@@ -23,6 +24,15 @@ function writeEmailCase(name: string, scenario: string, inputs: EmailCaseInputs)
     readStoredRun: (result, environment) =>
       storedRunOf(environment.DATABASE_URL ?? "", runKeyPrinted(result)),
   };
+}
+
+/** What holds when the helper gives nothing after its retries: the failure is reported, and no email. */
+function checkNoEmailIsWritten(result: CliResult): void {
+  expect(result.exitCode, result.stderr).toBe(1);
+  expect(result.stdout).toBe("");
+  expect(result.stderr).toMatch(/^No email: the helper was unavailable/m);
+  expect(result.stderr).toMatch(/^ {2}attempt \d: answered, unavailable \(503\)/m);
+  expect(result.stderr).not.toMatch(/^Draft /m);
 }
 
 let databaseUrl: string;
@@ -52,7 +62,8 @@ describe(`the email command, end to end, on the ${path.mode} path`, () => {
   });
 
   test("write-email riverline direct helper unavailable", async ({ task }) => {
-    await runCase(writeEmailCase(task.name, "always-unavailable", RIVERLINE));
+    const emailCase = writeEmailCase(task.name, "always-unavailable", RIVERLINE);
+    await runCase({ ...emailCase, checkLiveRun: checkNoEmailIsWritten });
   });
 });
 

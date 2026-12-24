@@ -12,7 +12,10 @@ has had no answer in 20 seconds.
 
 Its first caller is the go-to-market helper described in `README.md`, which the brief says "can
 occasionally take several seconds" and "may return 503". The caller must always get an answer it
-can act on: the email is still written when the helper fails.
+can act on: the helper's response, or, once the retries are spent, a failure that says why and
+carries every attempt. On that failure no email is written, and the command reports it and
+exits non-zero (decided 2026-12-23, below). *(Superseded: the email is still written when the
+helper fails.)*
 
 The call to OpenAI is made by the `openai` package, as the brief requires, and this module runs that
 call under the same limits, retries and record (`plans/07-agentic-request-handler.md`).
@@ -208,6 +211,9 @@ tested against a local server.
 
 ## Decided
 
+- 2026-12-23: When the helper is unavailable after the requester's retries, no email is
+  written; the command reports the failure and exits non-zero. This replaces the decision that
+  the email is written without hints.
 - 2026-12-23: OPEN-12: one time limit covers a whole attempt, a streamed answer included, and
   its default stays 20 seconds. No separate limits for the first text or for silence between
   pieces.
@@ -238,6 +244,12 @@ tested against a local server.
 
 ## Change log
 
+- 2026-12-23: The commits of the entries below that name only their own commit: the goal's
+  wording on a helper that fails is `04c386e`.
+- 2026-12-23: The goal no longer says the email is still written when the helper fails: the
+  requester's failure, after its retries, now ends the run of the email (`plans/10-agent.md`),
+  in the commit that adds this entry. Nothing in `src/requester/` changed: the budget, the
+  retries and the failure it raises are as before.
 - 2026-12-23: OPEN-12 resolved; the build already matches, so nothing changes in the code.
 What changed in this plate or in the build of it, newest first.
 

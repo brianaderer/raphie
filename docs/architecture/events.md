@@ -77,9 +77,10 @@ as `HintsEvent`:
 |---|---|---|
 | hints requested | the hints step starts | the company's name |
 | hints received | the helper answered | the treatment its confidence earned, and the confidence when it gave one |
-| hints unavailable | the helper failed after the requester's retries, or answered with something that is not hints | why |
 
-The helper's own request events come between hints requested and the one that ends the step.
+The helper's own request events follow hints requested. When the helper fails after the
+requester's retries, or answers with something that is not hints, there is no second event: the
+step raises `HelperUnavailableError` ([helper.md](helper.md)) and the run ends.
 They are told to the caller's listener and not recorded in the request log.
 
 **The draft event.** The email graph's write step tells its listener `draft requested`, with the

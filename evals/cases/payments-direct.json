@@ -1,5 +1,6 @@
 {
   "why": "The second example's input in the other tone (C11).",
+  "helperScenario": "low-confidence",
   "inputs": {
     "recipientName": "Jane Doe",
     "companyName": "ApexPay Gaming",

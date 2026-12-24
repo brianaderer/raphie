@@ -21,7 +21,7 @@ let channel: RememberingChannel;
 
 beforeEach(() => {
   scratch = createScratchFolder("alerts");
-  logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace });
+  logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace, secretValues: [] });
   channel = new RememberingChannel();
 });
 

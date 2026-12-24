@@ -82,7 +82,15 @@ missing key is said first: it makes the logger and puts the model request handle
 prints the log's path and the tally once the work is done, failed or not, unless it failed with an
 error for the person to fix. `RunLine` prints `Run: <key>` once, at the run's first event or as
 it ends, so an error raised before the run is under way is said alone. `RequestStatusPrinter`
-prints a request's status lines and its text as it arrives. `HelloRunPrinter`
+prints a request's status lines and its text as it arrives, through a `SecretValueStream`
+([logger.md](logger.md)) given the settings' secret values, so a key the model repeats is not
+shown even when it arrives split across pieces; what the stream held back is printed before the
+next status line. Every other print of a model's text removes the same values with
+`withSecretValuesRemoved`: a hello run's saved answer (`src/cli/hello-run.ts`), the email and the
+last rejected draft (`src/cli/email-outcome.ts`, whose `showEmail` and `showFailure` take the
+secret values), and everything `show-email` prints. A failed request's message and each
+attempt's line (`printRequestFailure` in `src/cli/attempts.ts`, for `test-model`, `test-endpoint`
+and `write-email`, whose model and helper failures both go through it) are printed the same way, since a service may repeat a key in its error body. `HelloRunPrinter`
 (`src/cli/hello-run.ts`, for `test-model` and a hello run's resume) and `EmailRunPrinter`
 (`src/cli/email-run.ts`, for `write-email` and an email run's resume; it makes its own logger,
 handler and helper client, and prints the run line on standard error) make the recorder and the

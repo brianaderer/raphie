@@ -384,6 +384,9 @@ its options, the program with no command running it, and its exit codes.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry: every print of a model's text removes the
+  program's secret values (`plans/03-request-log.md`, Decided, proposed): `test-model` as the text
+  streams, `resume`, and the email and last rejected draft of `write-email`.
 What changed in this plate or in the build of it, newest first.
 
 - 2026-12-23: Clean-code fix, no change in behaviour (`a4f54b1`): `test-endpoint` recognises a

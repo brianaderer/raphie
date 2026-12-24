@@ -87,9 +87,10 @@ are named: the HTTP exchange sends them, and so does the OpenAI provider.
 marks and its two times, and the
 first line holds what was sent and the limits in force. Successes are `info` or `debug`, a failed
 attempt is `warn`, a failed request is `error`. Each piece of text is logged at `trace`, which the
-default level leaves out. When a streamed answer breaks off, the text that had arrived is
-therefore not in the log (OPEN-13), unless the service itself ended the answer and sent the text back
-in its response, which the attempt's line holds.
+default level leaves out, by its length only: the listener is handed the text, the log is not. A
+completed answer's text is in its attempt's line. When a streamed answer breaks off, the text that
+had arrived is put on the broken attempt's line as `textHandedOn`, so the log holds it whole and
+searches it whole for secrets.
 
 **A listener that throws** does not fail the request; the error is logged.
 

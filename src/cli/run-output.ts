@@ -2,6 +2,7 @@ import { Alerter } from "../alerts/alerter.ts";
 import { TerminalChannel } from "../alerts/terminal-channel.ts";
 import { EventName, type RequestEvent } from "../events/events.ts";
 import { createLogger, type Logger } from "../logger/logger.ts";
+import { SecretValueStream } from "../logger/secrets.ts";
 import type { CandidateFigures, ModelRequestHandler } from "../model/handler.ts";
 import { type CommandContext, isForThePersonToFix } from "./command.ts";
 import { modelHandlerFor } from "./model-handler.ts";
@@ -75,12 +76,21 @@ export class RunLine {
   }
 }
 
-/** Shows a request's events as they happen: a line per status, and the model's text as it comes. */
+/**
+ * Shows a request's events as they happen: a line per status, and the model's text as it comes,
+ * with the program's secret values removed even when one arrives split across pieces.
+ */
 export class RequestStatusPrinter {
   private isMidText = false;
   private textPrinted = false;
+  private readonly text: SecretValueStream;
 
-  constructor(private readonly runLine: RunLine) {}
+  constructor(
+    private readonly runLine: RunLine,
+    secretValues: readonly string[],
+  ) {
+    this.text = new SecretValueStream(secretValues, (text) => process.stdout.write(text));
+  }
 
   get hasPrintedText(): boolean {
     return this.textPrinted;
@@ -89,7 +99,7 @@ export class RequestStatusPrinter {
   readonly print = (event: RequestEvent): void => {
     this.runLine.printOnce();
     if (event.name === EventName.Token) {
-      process.stdout.write(event.text);
+      this.text.write(event.text);
       this.isMidText = true;
       this.textPrinted = true;
       return;
@@ -101,6 +111,7 @@ export class RequestStatusPrinter {
   /** A line of the run's own, after any text still on its line. */
   printLine(line: string): void {
     this.runLine.printOnce();
+    this.text.end();
     if (this.isMidText) process.stdout.write("\n");
     this.isMidText = false;
     console.log(line);

@@ -475,16 +475,24 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | `SMOKE_RESULTS_DIRECTORY` | `evals/results` | Where the smoke suite makes one results folder per suite run |
 | `SMOKE_CASES_DIRECTORY` | `evals/cases` | A folder of case files for the smoke suite to run in place of its own |
 | `HELPER_MOCK_SHORTEST_HOLD_MS`, `HELPER_MOCK_LONGEST_HOLD_MS` | `5700`, `14900` | In the `modelled` scenario, the shortest and longest time a held answer is held, from the request's arrival. The shortest may not be above the longest; if it is, the command stops with exit code 2. With only one set, the other's default counts. |
-| `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. It may carry a name and password; the address and its password are kept out of the log and out of every stored record of a run. |
+| `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. It may carry a name and password; the address and its password are kept out of the log and out of every stored record of a run. A password shorter than 8 characters is accepted, but only the whole address is searched for, not the password alone. |
 | `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
 | `DATABASE_PORT` | `54329` | The port the tool's own Postgres listens on |
 
-The OpenAI key must be on one line with no spaces inside it. `HELPER_URL` and `OPENAI_BASE_URL` must not
+The OpenAI key must be on one line with no spaces inside it, and at least 8 characters long; a
+shorter value could not be told apart from ordinary words, so it could not be kept out of the log
+and the screen. `HELPER_URL` and `OPENAI_BASE_URL` must not
 carry a name and password (`https://name:password@...`). Otherwise a command that uses the setting
 stops with exit code 2 and a message that names the setting and does not repeat its value:
 
 ```
 OPENAI_API_KEY is not in a form that can be used. It must be one line with no spaces, and a URL must not carry a name and password. Its value is not shown here.
+```
+
+or, for a key that is too short:
+
+```
+OPENAI_API_KEY is shorter than 8 characters, too short to be kept out of the log and the screen by its value, so it is refused. Its value is not shown here.
 ```
 
 To correct a key, copy it again from https://platform.openai.com/api-keys and put it after
@@ -493,7 +501,11 @@ To correct a key, copy it again from https://platform.openai.com/api-keys and pu
 The logs are never deleted by the tool. They hold the full text of every request and answer. The
 OpenAI key is replaced by its length wherever it appears in a line; what this does not catch is listed
 in `docs/architecture/logger.md`. The database holds the full text of what `write-email`, `test-model` and the
-smoke suite sent and got back, with the key replaced by its length in the same way.
+smoke suite sent and got back, with the key replaced by its length in the same way. What a model
+wrote is printed the same way, by `test-model` as it streams in, by `write-email`, by `resume` and
+by `show-email`, and so is a service's error printed when a request fails: a key repeated in
+either is shown as `[hidden, <n> characters]`. While the text streams,
+an end that could be the start of the key waits until the next piece shows whether it is.
 
 ## Working on the code
 

@@ -130,6 +130,17 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Decided
 
+- 2026-12-23 *(proposed)*: What a model wrote is printed with the program's secret values removed,
+  in the same way as the log: by `test-model` as it streams, by `resume`, by `write-email` (the
+  email and the last rejected draft) and by `show-email`, through the one search in
+  `src/logger/secrets.ts`. While text streams, an end that could be the start of a secret is held
+  back until the next piece shows whether it is, so the person may see the last few characters of
+  a piece a moment later.
+- 2026-12-23 *(proposed)*: An OpenAI key shorter than 8 characters, the shortest value the log
+  searches for, is refused at start-up with exit code 2 and without being repeated, so no key the
+  program uses is ever silently left unsearched. A database password that short is accepted, since
+  a local Postgres is often reached with one, such as the tool's own `raphie`, which is also its
+  role's and database's name; only the whole address is searched for then.
 - 2026-12-23: OPEN-19: the readable log shows basic metadata for each event. The complete
   record, every call and every response, is kept in Postgres under the run's key
   (`plans/09-database.md`, `plans/11-checkpointer.md`); the log is for a person watching,
@@ -148,6 +159,34 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Change log
 
+- 2026-12-23: `main` at `81dcb43` joined this line, in the merge commit that adds this entry.
+  Main's `write-email` now ends with no email when the helper fails and prints that failure with
+  its attempts; that print removes the secret values too, as the model's failure does (a test in
+  `tests/cli/email-outcome.test.ts`, seen to fail with the values not passed).
+- 2026-12-23: In the commit that adds this entry: a failed request's message and its attempts'
+  lines are printed with the secret values removed; a key a service repeated in its error body
+  was printed on standard error (reproduced with `test-model` and a stand-in answering 401).
+- 2026-12-23: In the commit that adds this entry: `SecretValueStream` added; `test-model`'s live
+  text, `resume`'s print of a saved hello answer, and the email and rejected draft `write-email`
+  and `resume` print now remove the secret values, as `show-email` already did. Tests in
+  `tests/logger/secrets.test.ts`, `tests/cli/test-model.test.ts`, `tests/cli/resume.test.ts` and
+  `tests/cli/email-outcome.test.ts`.
+- 2026-12-23: In the commit that adds this entry: a streamed piece's line holds its length, not its
+  text, in keeping with OPEN-19 (the log holds basic metadata, the full record is in Postgres). The
+  pieces of an answer are therefore no longer a way for a secret to reach the log split across
+  lines (OPEN-21, updated); a secret in another form, such as base64, is still not caught.
+- 2026-12-23: In the commit that adds this entry: a key shorter than 8 characters is refused
+  (`SecretTooShortError`, exit 2); a database password that short is left out of the values
+  searched for, and the whole address stays in. Tests in `tests/config/config.test.ts` and
+  `tests/cli/test-model.test.ts`.
+- 2026-12-23: In the commit that adds this entry: a logger's settings must carry the program's
+  secret values; leaving them out no longer compiles, where before it built a logger that
+  searched for nothing. Every command already passed them; the fallbacks to an empty list are gone.
+- 2026-12-23: In the commit that adds this entry: the search by value finds every place each
+  secret occurs before it replaces any, and covers overlapping places with one mark. Before,
+  it replaced the values one at a time, so a password given before the address that holds it
+  left the address's user name and host in clear, and of two overlapping values the second
+  was left in part. Boundary tests for both guards are in `tests/logger/secrets.test.ts`.
 - 2026-12-23: In the commit that adds this entry: the password in `DATABASE_URL`, and the whole
   address, are among the secret values removed from every line; the same removal now applies to
   the database's stored rows (`plans/09-database.md`).

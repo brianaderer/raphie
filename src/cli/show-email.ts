@@ -43,7 +43,7 @@ export const showEmail: Command = {
     "List the recorded prompts and show the email one produced (for test-model's runs, the answer).",
   async run(commandArguments, context) {
     const runKey = runKeyGiven(commandArguments);
-    const secretValues = context.settings.log.secretValues ?? [];
+    const secretValues = context.settings.log.secretValues;
     return context.withDatabase((database) => {
       const records = { database, secretValues };
       return runKey === undefined ? chooseAndShow(records) : show(runKey, records);

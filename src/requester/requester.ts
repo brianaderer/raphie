@@ -175,7 +175,7 @@ class RequestRun {
   private readonly startedAt = Date.now();
   private readonly deadline: number;
   private readonly record: RequestRecord;
-  private tokensHandedOnThisAttempt = 0;
+  private piecesHandedOnThisAttempt: string[] = [];
 
   constructor(
     private readonly operation: Operation,
@@ -215,7 +215,7 @@ class RequestRun {
   private async attempt(signal: AbortSignal): Promise<AttemptOutcome> {
     const attempt = this.attempts.length + 1;
     const sentAt = new Date();
-    this.tokensHandedOnThisAttempt = 0;
+    this.piecesHandedOnThisAttempt = [];
     this.record.attemptStarted(attempt);
     const handOnToken = (text: string) => this.handOn(text);
     const outcome = this.asItEnded(
@@ -232,7 +232,7 @@ class RequestRun {
   }
 
   private handOn(text: string): void {
-    this.tokensHandedOnThisAttempt += 1;
+    this.piecesHandedOnThisAttempt.push(text);
     this.record.tokenHandedOn(text);
   }
 
@@ -240,8 +240,10 @@ class RequestRun {
   private asItEnded(outcome: AttemptOutcome): AttemptOutcome {
     if (outcome.kind === AttemptOutcomeKind.Answered) return outcome;
     // The caller may already have shown the tokens, so a repeat would show them twice.
-    if (this.tokensHandedOnThisAttempt > 0)
-      return { ...outcome, kind: AttemptOutcomeKind.StreamBroken };
+    if (this.piecesHandedOnThisAttempt.length > 0) {
+      const textHandedOn = this.piecesHandedOnThisAttempt.join("");
+      return { ...outcome, kind: AttemptOutcomeKind.StreamBroken, textHandedOn };
+    }
     const totalLimitPassed = Date.now() >= this.deadline;
     if (outcome.kind !== AttemptOutcomeKind.TimedOut || !totalLimitPassed) return outcome;
     return { ...outcome, kind: AttemptOutcomeKind.CutShortByTotalLimit };

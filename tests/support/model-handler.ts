@@ -42,7 +42,11 @@ export function handlerAgainst(
   logFolder: string,
   offered: ModelsOffered = THE_ONE_MODEL,
 ): HandlerAndItsRecords {
-  const logger = createLogger({ directory: logFolder, leastLevel: LogLevel.Trace });
+  const logger = createLogger({
+    directory: logFolder,
+    leastLevel: LogLevel.Trace,
+    secretValues: [],
+  });
   const tally = new ModelCallTally({ directory: logFolder });
   const alerts = new RememberingChannel();
   const provider = new offered.Provider({

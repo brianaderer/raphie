@@ -79,7 +79,7 @@ async function callAndReport(call: EndpointCall, context: CommandContext): Promi
     return EXIT_OK;
   } catch (error) {
     if (!(error instanceof RequestFailure)) throw error;
-    printRequestFailure(error);
+    printRequestFailure(error, settings.log.secretValues);
     return EXIT_FAILED;
   } finally {
     console.log(`Log: ${logger.filePath}`);

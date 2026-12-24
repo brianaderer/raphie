@@ -52,8 +52,12 @@ export class RequestRecord {
     this.write("debug", { name: EventName.AttemptStarted, attempt });
   }
 
+  // The log gets a piece's length, not its text: a completed answer is logged whole with its
+  // attempt, and the text of one that broke off is kept on the attempt.
   tokenHandedOn(text: string): void {
-    this.write("trace", { name: EventName.Token, text });
+    const { requestId } = this.parts;
+    this.parts.logger.trace(EventName.Token, { requestId, length: text.length });
+    this.tellListener({ name: EventName.Token, text, requestId });
   }
 
   attemptEnded(record: AttemptRecord): void {

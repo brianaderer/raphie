@@ -212,7 +212,7 @@ function currentCommit(): string {
  * setting that holds it, so a refusal to write can say which one it found.
  */
 function namedSecretsOf(environment: Record<string, string>): NamedSecret[] {
-  const values = readSettings(environment).log.secretValues ?? [];
+  const values = readSettings(environment).log.secretValues;
   return values.map((value) => ({ name: settingHolding(environment, value), value }));
 }
 

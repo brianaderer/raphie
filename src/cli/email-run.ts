@@ -50,12 +50,12 @@ export class EmailRunPrinter {
     try {
       const written = await start(await this.partsIn(database, runLine));
       runLine.printOnce();
-      showEmail(written);
+      showEmail(written, this.context.settings.log.secretValues);
       return EXIT_OK;
     } catch (failure) {
       if (isForThePersonToFix(failure)) throw failure;
       runLine.printOnce();
-      showFailure(failure, runKey);
+      showFailure(failure, runKey, this.context.settings.log.secretValues);
       return EXIT_FAILED;
     } finally {
       this.showEnd(runLine, runKey);
@@ -77,7 +77,7 @@ export class EmailRunPrinter {
       handler: this.handler,
       embedder: this.handler,
       helper: this.helper(),
-      recorder: new RunRecorder(database, settings.log.secretValues ?? []),
+      recorder: new RunRecorder(database, settings.log.secretValues),
       checkpointer: await checkpointerFor(database),
       settings: {
         maxDrafts: settings.maxDrafts,

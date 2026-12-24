@@ -203,7 +203,7 @@ policy, so the tests use milliseconds, not seconds.
 ## Open in this plan
 
 - OPEN-12 is resolved: see Decided.
-- OPEN-13: the text of an answer that breaks off part-way is not in the log.
+- OPEN-13 is resolved: the text of an answer that breaks off part-way is on its attempt's line.
 
 The helper fails on every request today (resolved as OPEN-1: the
 build proceeds against the stand-in in `plans/06-helper-stub.md`), so the success path is
@@ -244,6 +244,12 @@ tested against a local server.
 
 ## Change log
 
+- 2026-12-23: The two entries below joined on one branch: the piece-by-length logging now lives in
+  `src/requester/request-record.ts`, the module the clean-code fixes gave the log and the
+  listener.
+- 2026-12-23: In the commit that adds this entry: each piece of a streamed answer is logged by its
+  length, not its text, and the text handed on before an answer broke off is kept on that
+  attempt's line as `textHandedOn` (OPEN-13 resolved). Tests in `tests/requester/requester.test.ts`.
 - 2026-12-23: Clean-code fixes, no change in behaviour. In `8703185` the run of one request was
   split: `src/requester/request-record.ts` writes the log and tells the listener, and
   `src/requester/limits.ts` is the only use of `cockatiel`. In `0eb6592` the two mark headers are

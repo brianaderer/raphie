@@ -25,7 +25,7 @@ environment variable itself. `src/cli.ts` passes the process's environment in.
 | `readSmokeSettings(environment)` | Answers with the smoke suite's `SmokeSettings`: passes per case, the spending limit when set, each model's `ModelPrice`, the results folder, and the folder of case files when `SMOKE_CASES_DIRECTORY` is set. |
 | `readSpendingLimit(value, name?)` | A limit in dollars above zero, or `undefined` when none is given; `name` is the setting or option an error names. |
 | `hasCredentials(url)` | Whether a URL carries a user name or a password. |
-| `InvalidSettingError`, `MissingSettingError`, `MalformedSecretError` | A setting a person must correct. Each message names the variable; the last never repeats the value. |
+| `InvalidSettingError`, `MissingSettingError`, `MalformedSecretError`, `SecretTooShortError` | A setting a person must correct. Each message names the variable; the last two never repeat the value. `SecretTooShortError` is a `MalformedSecretError`. |
 | `RequestPolicy`, `ProviderLimits`, `ProviderLimitSettings`, `ModelNameSetting`, `ConfidenceLines`, `HoldRange`, `SmokeSettings`, `ModelPrice`, `LogSettings`, `DatabaseSettings`, `EmbeddedDatabaseSettings`, `Settings`, `Environment`, `LogLevel` | The types and the enum of levels that other modules share. |
 
 ## How it works
@@ -35,9 +35,14 @@ form, so a command that makes no model request runs without a key, or with a mal
 
 **The log and the database are told what to hide.** `readSettings` puts the value of every variable in
 `SECRET_VARIABLES` that is set into `log.secretValues`, and [the request log](logger.md) removes those
-values from what it writes. A new service's key is added to that list. `DATABASE_URL` is not a secret
+values from what it writes. The list is required on `LogSettings`, so no logger can be made
+without saying what its secrets are; it is empty when none is set. A new service's key is added to
+`SECRET_VARIABLES`. `DATABASE_URL` is not a secret
 as a whole but carries one, so the whole address and its password go in too: the password as the
-address writes it and, when it is percent-encoded, as it reads decoded. `test-model` and `write-email` hand the same values to [the database's
+address writes it and, when it is percent-encoded, as it reads decoded. A password shorter than
+`SHORTEST_SECRET` is not refused, unlike a key: a local Postgres is often reached with one, such as
+the tool's own `raphie`, which is also its role's and database's name and would be cut from every
+line naming them. Such a password is left out of the list, and only the whole address is searched. `test-model` and `write-email` hand the same values to [the database's
 recorder](database.md), which removes them from what it stores.
 
 **A provider's limits are optional.** `ProviderLimits.requestPolicy` holds only the limits that
@@ -53,7 +58,10 @@ written in plain decimals, and the lower line may not be above the upper one. Th
 a password and is shown only by its length.
 
 **What is refused without being shown.** The key must be one line of printable characters with no
-spaces; spaces around it are dropped first. `HELPER_URL` and `OPENAI_BASE_URL` must not carry a name and password
+spaces; spaces around it are dropped first. It must also be at least as long as the shortest value
+the log searches for (`SHORTEST_SECRET`, 8 characters, in `src/logger/secrets.ts`): a shorter key
+raises `SecretTooShortError`, a kind of `MalformedSecretError`, so no key the program uses is ever
+silently left unsearched. `HELPER_URL` and `OPENAI_BASE_URL` must not carry a name and password
 (`https://name:password@...`), which would be logged with the address. These raise
 `MalformedSecretError`. The message for a missing key shows no value either. `DATABASE_URL` may carry
 a name and password, since that is how a database is reached.
@@ -63,6 +71,7 @@ a name and password, since that is how a database is reached.
 ## Uses
 
 - `dotenv`, to read the file. No other module imports it.
+- [The request log](logger.md): `SHORTEST_SECRET`, the shortest value its search by value looks for.
 
 ## Used by
 

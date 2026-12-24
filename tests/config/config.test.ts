@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
+  checkedHoldRange,
   InvalidSettingError,
   loadEnvironmentFile,
   MalformedSecretError,
@@ -202,6 +203,17 @@ describe("the helper mock's hold", () => {
     const read = () => readHelperMockHoldRange({ HELPER_MOCK_LONGEST_HOLD_MS: "soon" });
     expect(read).toThrow(InvalidSettingError);
     expect(read).toThrow(/HELPER_MOCK_LONGEST_HOLD_MS/);
+  });
+
+  test("is refused when its shortest is above its longest, naming both variables", () => {
+    const check = () => checkedHoldRange({ shortestMs: 21, longestMs: 20 });
+    expect(check).toThrow(InvalidSettingError);
+    expect(check).toThrow(/HELPER_MOCK_SHORTEST_HOLD_MS.*21.*HELPER_MOCK_LONGEST_HOLD_MS.*20/);
+  });
+
+  test("is accepted when its shortest and longest are the same", () => {
+    const range = { shortestMs: 20, longestMs: 20 };
+    expect(checkedHoldRange(range)).toEqual(range);
   });
 });
 

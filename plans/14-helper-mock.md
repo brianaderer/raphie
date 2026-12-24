@@ -424,6 +424,20 @@ working mock is enough.
   `HELPER_STUB` names one, in the commit that adds this entry (`src/cli.ts`;
   `plans/06-helper-stub.md`). A smoke case may name `modelled` as its scenario
   (`plans/15-smoke-and-evals.md`). The mock's own code is unchanged.
+- 2026-12-23: `README.md` now says, where it lists the two hold settings, that the shortest may
+  not be above the longest (added in the documentation commit that adds this entry; the refusal
+  itself is `0a2b514`). The comment on the stand-in test's 20-second limit now says what was
+  seen (`0ee924d`).
+- 2026-12-23: A hold range whose shortest end is above its longest, once the mock's defaults
+  have filled the ends not set, is refused: the mock is not made, and the program stops with
+  exit code 2 and a message naming `HELPER_MOCK_SHORTEST_HOLD_MS` and
+  `HELPER_MOCK_LONGEST_HOLD_MS` (`0a2b514`). The check is `checkedHoldRange` in
+  `src/config/config.ts`, called by `createHelperMock` in `src/helper-mock/helper-mock.ts`; tests
+  in `tests/config/config.test.ts`, `tests/helper-mock/helper-mock.test.ts` and
+  `tests/cli/helper-stub-flag.test.ts`. `README.md` does not yet say this of the two settings.
+  The test that the stand-in leaves nothing behind gives its program 20 seconds, not 3
+  (`3b9571e`, `tests/helper-stub/helper-stub.test.ts`).
+
 - 2026-12-23: `main` merged into the email line. The mock's handler is put together by the one
   `modelHandlerFor` in `src/cli/model-handler.ts` that `test-model` and `write-email` use, so it
   now carries the prompt caching switch; `src/cli/helper-stand-in.ts` makes its logger and

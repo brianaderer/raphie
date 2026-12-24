@@ -26,6 +26,7 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 05: when two branches each add a line at the same place in a plate or in the decision log, git keeps both and reports no conflict, by a merge setting in `.gitattributes`; the push chain renumbers any `OPEN` number that two gathered branches gave to different questions. | 2026-12-23 |
 | — | Plate 05: in the push chain's fast mode `main` moves without waiting for the run on GitHub, which is watched afterwards and reported; a red run there is handled outside fast mode. | 2026-12-23 |
 | — | Plate 11: requests' keys are not derived from the run's key. Each request keeps a fresh key shared by its retries; a run's calls are already tied to it by being stored under its key, and a resume from an earlier checkpoint is meant to ask the model again. | 2026-12-23 |
 | — | Plate 05: findings that do not hold a release go on a laundry list in `README.md` under "Known gaps"; after each release subagents clear it in one batch, each on its own branch, and the next release gathers what they finished. | 2026-12-23 |

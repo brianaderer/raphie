@@ -1,0 +1,6 @@
+# Plates and the decision log are lists that every branch adds a line to, at the same place.
+# Git keeps both sides' added lines there and calls it no conflict (ruled 2026-12-23), so a
+# finished branch is not left out of a release over one line. Two branches that gave two
+# different questions the same OPEN number then merge silently: the push chain finds those
+# after gathering and renumbers them.
+plans/*.md merge=union

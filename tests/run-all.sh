@@ -12,6 +12,7 @@ run_suite() {
 }
 
 run_suite tests/hooks/test_push_checks.sh
+run_suite tests/hooks/test_plans_merge.sh
 run_suite python3 tests/hooks/test_reply_check.py
 run_suite python3 tests/skills/test_digest.py
 

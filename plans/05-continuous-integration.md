@@ -141,6 +141,14 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: When two branches each add a line at the same place in a plate or in the
+  decision log, git keeps both lines and reports no conflict, by a merge setting for
+  `plans/*.md` in `.gitattributes`. Every branch adds its row at the top of the same table and
+  its entry at the top of a change log, so any two collided on that line and the second was
+  left out of a release. The cost accepted: two branches that give different questions the
+  same `OPEN` number merge silently. The push chain looks for that after gathering and
+  renumbers it itself: the question of the branch gathered later takes the next free number,
+  wherever that branch refers to it.
 - 2026-12-23: In fast mode `main` moves without waiting for the run on GitHub. The release is
   pushed straight to `main` once git's own check has passed the whole of the project's checks
   on this machine; the run on GitHub still happens, is watched afterwards and is reported. A
@@ -194,6 +202,10 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Built, in the commit that adds this entry: `.gitattributes` gives `plans/*.md`
+  git's union merge; `tests/hooks/test_plans_merge.sh` holds that two rows added to the
+  decision log are both kept and that a source file still conflicts, and `tests/run-all.sh`
+  runs it. The push-chain skill says so under its gather stage.
 - 2026-12-23: Fast mode no longer waits for the run on GitHub before `main` moves, as ruled
   under Decided: written into `.claude/skills/push-chain/SKILL.md` and `AGENTS.md`, rule 12,
   in the commit that adds this entry. An instruction an agent follows: no script changed.

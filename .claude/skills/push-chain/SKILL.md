@@ -122,6 +122,14 @@ git merge --no-edit <branch>
 - **A merge that conflicts is undone** (`git merge --abort`) and the branch is left out, named
   with the files that conflicted. A conflict is never resolved here: the session that owns the
   branch resolves it, on that branch.
+- **Plates and the decision log do not conflict** when two branches each add a line at the
+  same place: `.gitattributes` has git keep both (ruled 2026-12-23). Two branches can
+  therefore each have given a different question the same `OPEN` number. After gathering,
+  look for a number that now names two questions in `plans/90-open-questions.md`; the chain
+  renumbers it itself, and asks nobody: the question of the branch gathered later takes the
+  next free number, in the decision log and everywhere under `plans/`, `docs/` and
+  `README.md` that the later branch refers to it, in a documentation-only commit that says
+  which number became which. The report names each renumbering.
 - A merge that brings in nothing is said so.
 - If every branch was left out, remove the worktree and the release branch, say so and stop.
 

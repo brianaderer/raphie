@@ -1,6 +1,6 @@
 {
-  "id": "06594623-a41c-45cc-9781-a09e0b5b2b6e",
-  "prevId": "176461d3-c137-474a-a1ef-7924fa8dca79",
+  "id": "228e0d06-c49d-4e5b-995f-529afc71db89",
+  "prevId": "eff15110-3164-40e7-bd54-fa4c5bb12776",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -262,13 +262,6 @@
           "type": "text",
           "primaryKey": true,
           "notNull": true
-        },
-        "graph": {
-          "name": "graph",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'hello'"
         },
         "status": {
           "name": "status",

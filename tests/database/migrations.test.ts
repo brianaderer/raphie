@@ -87,6 +87,34 @@ describe("the migrations", () => {
     expect(graph).toEqual({ is_nullable: "NO", column_default: "'hello'::text" });
   });
 
+  test("begin with the three already released, the third dropping the subject alone", () => {
+    expect(journalTagsIn(MIGRATIONS_FOLDER).slice(0, RELEASED_MIGRATIONS.length)).toEqual(
+      RELEASED_MIGRATIONS,
+    );
+    const third = readFileSync(join(MIGRATIONS_FOLDER, `${RELEASED_MIGRATIONS[2]}.sql`), "utf8");
+    expect(third).toBe('ALTER TABLE "emails" DROP COLUMN "subject";');
+  });
+
+  test("bring a database migrated through the released three forward: no sender, and each run named by its graph", async () => {
+    await applyMigrations(database, releasedMigrationsOnly());
+    await recordRunAsReleased("a-hello-run", { instructions: "Answer briefly.", input: "Hi." });
+    await recordRunAsReleased("an-email-run", {
+      tone: "direct",
+      companyName: "Riverline Sportsbook",
+      recipientName: "Jane Doe",
+      companyDescription: "A sportsbook.",
+    });
+    await applyMigrations(database);
+    const emailColumns = await columnNamesOf("emails");
+    expect(emailColumns).not.toContain("sender_name");
+    expect(emailColumns).not.toContain("subject");
+    const runs = await runQuery(url, "select run_key, graph from pipeline_runs order by run_key");
+    expect(runs).toEqual([
+      { run_key: "a-hello-run", graph: "hello" },
+      { run_key: "an-email-run", graph: "email" },
+    ]);
+  });
+
   test("applied twice, change nothing the second time", async () => {
     await applyMigrations(database);
     const appliedOnce = await appliedMigrations();
@@ -126,6 +154,47 @@ describe("the migrations", () => {
     expect(readdirSync(copy)).toEqual(before);
   });
 });
+
+/** The migrations on `main` before this line: kept byte for byte, since databases have run them. */
+const RELEASED_MIGRATIONS = [
+  "0000_runs_responses_and_emails",
+  "0001_run_times_to_the_millisecond",
+  "0002_emails_without_a_subject",
+];
+
+function journalTagsIn(folder: string): string[] {
+  const journal = JSON.parse(readFileSync(join(folder, "meta", "_journal.json"), "utf8"));
+  return journal.entries.map((entry: { tag: string }) => entry.tag);
+}
+
+/** A copy of the project's migrations cut back to the released ones, as a database that ran them saw. */
+function releasedMigrationsOnly(): string {
+  const folder = join(scratch, "released");
+  cpSync(MIGRATIONS_FOLDER, folder, { recursive: true });
+  const journalFile = join(folder, "meta", "_journal.json");
+  const journal = JSON.parse(readFileSync(journalFile, "utf8"));
+  journal.entries = journal.entries.slice(0, RELEASED_MIGRATIONS.length);
+  writeFileSync(journalFile, JSON.stringify(journal));
+  return folder;
+}
+
+/** A run as the released program recorded it, before runs named their graph. */
+async function recordRunAsReleased(runKey: string, input: object): Promise<void> {
+  await runQuery(
+    url,
+    "insert into pipeline_runs (run_key, status, input, started_at) values ($1, 'succeeded', $2, now())",
+    [runKey, JSON.stringify(input)],
+  );
+}
+
+async function columnNamesOf(table: string): Promise<string[]> {
+  const columns = await runQuery(
+    url,
+    "select column_name from information_schema.columns where table_name = $1",
+    [table],
+  );
+  return columns.map((column) => column.column_name);
+}
 
 async function appliedMigrations() {
   return runQuery(url, "select id, hash, created_at from drizzle.__drizzle_migrations order by id");

@@ -1,5 +1,5 @@
 {
-  "id": "176461d3-c137-474a-a1ef-7924fa8dca79",
+  "id": "eff15110-3164-40e7-bd54-fa4c5bb12776",
   "prevId": "88cdef0d-58b3-45c4-8557-39582d5deb81",
   "version": "7",
   "dialect": "postgresql",
@@ -152,6 +152,12 @@
         },
         "run_key": {
           "name": "run_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sender_name": {
+          "name": "sender_name",
           "type": "text",
           "primaryKey": false,
           "notNull": true

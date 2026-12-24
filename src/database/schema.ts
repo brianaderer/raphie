@@ -28,7 +28,7 @@ export const pipelineRuns = pgTable("pipeline_runs", {
   runKey: text("run_key").primaryKey(),
   /**
    * The name of the graph that runs it, so a resume and a reader open the run with its own
-   * graph. Every run recorded before this column was the hello graph's: no command ran another.
+   * graph. Runs recorded before this column are named by their migration, from their input.
    */
   graph: text("graph").notNull().default("hello"),
   status: runStatus("status").notNull(),

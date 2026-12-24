@@ -43,6 +43,7 @@ flowchart TD
 *(Proposed; the tables follow from the three things the database holds.)*
 
 **`pipeline_runs`**: one row per run. `run_key` (primary key, the idempotency key of
+`plans/11-checkpointer.md`), `graph` (the name of the graph that ran it, `hello` or `email`;
 `plans/11-checkpointer.md`), `status` (an enum: started, succeeded, failed), `input` (what the
 run was asked, as JSON), `started_at`, `finished_at`, `failure` (text, when it failed).
 
@@ -186,6 +187,18 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The migrations made to follow the released line, in the commit that adds this
+  entry. `build/email` reaches `main` first, so its
+  `migrations/0002_emails_without_a_subject.sql` and its snapshot are published history and are
+  kept byte for byte; this line's unreleased `0002_emails_without_sender_or_subject.sql` and
+  `0003_runs_name_their_graph.sql` and their snapshots are gone. After the released three,
+  `drizzle-kit` wrote `migrations/0003_emails_without_a_sender.sql` (drops `sender_name`) and
+  `migrations/0004_runs_name_their_graph.sql` (adds `graph`, `hello` by default). To the second
+  one statement is added by hand: the released `write-email` records email runs before the
+  column exists, so a run whose input names a company is set to `email`. Held by
+  `tests/database/migrations.test.ts`: the released three come first and the third drops the
+  subject alone; a database migrated through them, holding a hello run and an email run,
+  migrates forward with no `sender_name` or `subject` and each run named by its graph.
 - 2026-12-23: The two lines of work joined, in the merge commit that adds this entry: one
   `emails` migration remains, `migrations/0002_emails_without_sender_or_subject.sql`, written
   again by `drizzle-kit` from the joined declaration in `src/database/schema.ts`; it drops both

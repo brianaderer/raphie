@@ -107,8 +107,9 @@ ends. Each step stores its own calls, as on a new run. It holds no state of its 
 is LangGraph's.
 
 **Which graph made a run**: the runs table's `graph` column, `hello` or `email`, written when
-the run starts (migration `migrations/0003_runs_name_their_graph.sql`, every earlier run being
-the hello graph's). Where this is recorded is logged as OPEN-42.
+the run starts (migration `migrations/0004_runs_name_their_graph.sql`, which names an earlier
+run `email` when its input names a company, as only the email graph's does, and `hello`
+otherwise). Where this is recorded is logged as OPEN-42.
 
 **The model a run first used**: chosen by the request handler as the run starts and saved in
 the graph's state, so it is in every checkpoint. Every call the run makes, every call rebuilt

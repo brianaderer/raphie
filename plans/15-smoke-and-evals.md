@@ -553,6 +553,10 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The six runs kept in `performance/` removed, in the commit that adds this
+  entry. Every pass of each had found the real helper endpoint unavailable, so the figures
+  measured only emails written without hints. The `smoke-it` skill now refuses to keep a run
+  in which the helper did not answer as the case intends.
 - 2026-12-23: `performance/` added, in the commit that adds this entry, with the first three
   runs: the prompt before the three-paragraph form, with it, and with the closing paragraph
   refined. Kept by hand; the suite does not write the entry itself.

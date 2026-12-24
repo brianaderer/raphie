@@ -931,6 +931,17 @@ From the review of the merge setting for plates and the decision log:
 - A run that is killed leaves the tool's own Postgres holding the shared port, which blocks
   every other clone and worktree (OPEN-53 in `plans/90-open-questions.md`).
 
+From the review of the joined fixes:
+
+- Three recordings of the end-to-end suite had the row for the alignment score's embeddings
+  request added by hand when that request began to be stored. I would record those cases
+  again with a live model.
+- A database failure while the embeddings request is being stored is reported as "no alignment
+  score" and the run goes on without that call recorded. I would let it end the run.
+- A model answer cut off in the middle of a key prints the part of the key that was held back,
+  and a database address split just after its password prints the user and host. I would hold
+  back the whole of a possible secret until it is known not to be one.
+
 ### Infrastructure
 
 This is a dev level stub, built as a modular monolith. In a basic deploy, I would hoist it to

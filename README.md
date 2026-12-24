@@ -415,7 +415,62 @@ Eastern on 2026-12-23.
 
 ## With more time
 
-Nothing recorded yet. Ideas are added here as the work turns them up.
+### The helper endpoint
+
+The helper endpoint is failing. It returns 503 on every valid request, because the model it
+calls was retired on 2026-11-30. I reported it with my logs and root cause analysis
+(`docs/helper-endpoint-outage.md`), and was asked to continue and note it here. So the endpoint
+I built against is a reverse engineered stub. I worked out its behavior from the brief and from
+how the real one responds, and built a local stand-in that does the same: it calls a model for
+the hints, returns a 503 some of the time, and varies its response time. Its hints and its
+confidence are made up for testing. The tool still calls the real endpoint by default, and the
+stand-in answers when it is started with `--helper-stub modelled`. With more time, and a working
+endpoint, I would test against the real thing and tune the confidence handling to what it
+actually returns.
+
+### The prompt
+
+With more time I would do more prompt refinement. I think that where I have gotten to is solid,
+and I have tests to back it up - but I've never written a really good prompt in a few hours, and
+prompts continue to evolve over the lifecycle of a project. So what I have built is a durable
+refinement infrastructure which I have iterated a few times to show what it can do. It's
+designed to create a system to support long term, continual iterative improvement and
+stability.
+
+In a fleshed out environment I would leverage the prompt modularization I have written to A/B
+test bodies and subject lines (the brief's emails have no subject line yet, so I would add
+one), and write modules to track open and engagement rates, allowing us to further leverage the
+existing machinery to dial in our accuracy over time.
+
+### Testing
+
+I would also expand the testing suite. Edge cases, like a rewrite after the guards reject a
+draft, aren't pinned and tested yet. We also don't have any cost benchmarking.
+
+### Infrastructure
+
+This is a dev level stub, built as a modular monolith. In a basic deploy, I would hoist it to
+pods in a Kubernetes cluster as a single container image, using Argo CD to deploy, AWS or
+GitHub secrets management, etc. This sets us up for a high volume distributed deploy if
+necessary, and enables us to step into a cloud infrastructure gently. It also sets us up to
+break the modules into microservices later, but keeps iteration speed early.
+
+### Prompt injection and red team
+
+I didn't do any prompt injection defense or input sanitization. That's a major hole. The
+recipient's name, the company's name and the company description are typed in and go straight
+into the prompt, and so does the helper's answer. Any of them could carry text that tries to
+talk the model out of its instructions. I usually custom train classifier models for prompt
+injection and for subject matter alignment, and that is what I would do here. Until those were
+trained, I would sanitize and bound those inputs, mark them in the prompt as data and not
+instructions, and validate the helper's answer before it is used.
+
+I didn't red team it either. I would start with those same inputs. After that I'd feed it
+inputs built to push it toward the banned forms, and see how often the checks reject a draft.
+Edge cases come next: huge descriptions, odd punctuation in names, other languages, companies
+outside the market, and confidence values right at the lines. Last, I'd search the logs after a
+hostile run for anything that shouldn't be there, like a key. Every finding becomes a failing
+test first, same as any other change here.
 
 ## How agents work here
 

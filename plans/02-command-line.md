@@ -14,8 +14,8 @@ It is stubbed in now, ahead of the email itself, with those commands.
 `test-endpoint` exists to drive the requester and the log by hand against a real service before
 anything is built on them.
 
-A fourth command, `write-email` *(name proposed)*, is the one the brief asks for and is not
-built. It asks the brief's four questions at the terminal (the recipient's name, the company's
+A fourth command, `write-email` *(name proposed)*, is the one the brief asks for, and is built
+(`85f3d77`). It asks the brief's four questions at the terminal (the recipient's name, the company's
 name, a short description of the company, and the tone, "direct" or "warm"), runs the email
 graph of `plans/10-agent.md` on the answers, and prints the finished email. While it runs, the
 person is told when the tool is waiting on the helper and is shown the status of each draft as
@@ -80,6 +80,7 @@ flowchart TD
   HW -- "fails after the requester's retries" --> HX[no email: that the helper was unavailable, why, each attempt's outcome; the key, how to resume, the log; exit 1]
   HY --> DR[per draft: writing, checking, then passed or rejected with each issue's rule and place]
   DR -- "the model fails after the requester's retries" --> MX[each attempt's outcome; the key, how to resume, the log; exit 1]
+  DR -- "the model answers with no text" --> EX[a line naming the model; the key, how to resume, the log; exit 1]
   DR -- "a condition raises" --> CX[the condition's name and error; the key, how to resume, the log; exit 1]
   DR -- "a checkpoint cannot be saved" --> SX[say so; the key, the log; exit 1]
   DR -- "every draft rejected" --> AX[failure: the last draft, labelled rejected, and its issues; no email on standard output; the key, the log; exit 1]
@@ -221,6 +222,7 @@ succeed, 2 written wrong).
 | the helper fails after the requester's retries (row C15) | `No email: the helper was unavailable, and no email is written without its answer.`, then why and each attempt's outcome, the key, that the run can be resumed with `--resume <key>` (the helper is asked again), the log; no draft is asked for | nothing | 1 |
 | the helper answers with something that is not an object of hints | `No email: the helper's answer could not be read, and no email is written without it.`, then `The helper's answer is not an object of hints.`, the key, how to resume, the log; the helper is asked once and no draft is asked for | nothing | 1 |
 | the model fails after the requester's retries | each attempt's outcome, the key, that the run can be resumed with `--resume <key>`, the log | nothing | 1 |
+| the model answers with no text | a line naming the model and saying it answered with no text, the key, that the run can be resumed with `--resume <key>`, the log; no stack trace | nothing | 1 |
 | every draft rejected | a failure: the last draft, labelled as rejected and not an email, with each of its issues, and how many drafts were written; the key, the log | nothing | 1 |
 | a condition raises | the condition's name and its error, the key, that the run can be resumed, the log | nothing | 1 |
 | a checkpoint cannot be saved | that the run stopped because a step with no checkpoint could be repeated on resume (`plans/11-checkpointer.md`), the key, the log *(not built: the saver's own error is not a named error yet, OPEN-26, so it is raised as a program error after the key and the log are printed)* | nothing | 1 |
@@ -286,6 +288,8 @@ a live model or the real helper.
   labelled as rejected with its issues, exit 1;
 - the model failing after its retries: standard output is empty, each attempt is shown, with
   the key and how to resume, exit 1;
+- the model answering with no text: standard output is empty, one line says so, with the key
+  and how to resume, and no stack trace, exit 1 (also in `tests/cli/email-outcome.test.ts`);
 - a condition that raises: its name is shown, exit 1 *(as built, in
   `tests/cli/email-outcome.test.ts`, through the function the command calls on a failed run,
   since nothing outside the process can make a condition's code raise)*;
@@ -379,6 +383,18 @@ What changed in this plate or in the build of it, newest first.
   what the person sees, the table of failures and the tests above were changed to match. The
   exit code is 1, the code `src/cli/command.ts` gives to a command that was understood and did
   not succeed, as for a model that fails.
+- 2026-12-23: An answer from the model with no text ends `write-email` with a line for a person,
+  in the commit that adds this entry (`src/cli/email-outcome.ts`,
+  `tests/cli/write-email.test.ts`, `tests/cli/email-outcome.test.ts`): the model's name and
+  that it answered with no text, how to resume, the key and the log, exit 1. Before it, the
+  error was raised as the program's own and printed with a stack trace and no way to resume.
+  The flow, the table of failures and the list of tests gained the case. The line shows no
+  attempts, because that failure does not carry them (OPEN-16).
+- 2026-12-23: Where this plate stands now that the email line is merged (`e41d42d`): `write-email`
+  is built (`85f3d77`) and is what the program runs when no command is named. The older entries
+  below that call it planned or not built describe the time before that commit. The goal's
+  sentence on it changed to match. Still not built: a named message for a checkpoint that cannot
+  be saved (OPEN-26), and a row for the email in `emails` (OPEN-47).
 - 2026-12-23: `write-email` built on branch `build/write-email`, rollout steps 3 to 7 (85f3d77),
   with the graph's alignment score (5b6bf2c) and the guards' salutation condition (e58f8de):
   `src/cli/write-email.ts`, its options in `src/cli/email-inputs.ts`, its questions in

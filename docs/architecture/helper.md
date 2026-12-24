@@ -40,6 +40,7 @@ request handler (`src/alerts/alerter.ts`).
   the run.
 - [The command line](cli.md): `write-email` builds the client (`src/cli/write-email.ts`) and
   shows `HelperUnavailableError` as the run's failure (`src/cli/email-outcome.ts`).
+- [The smoke suite](evals.md) makes one for each pass, pointed at the stand-in it starts.
 - `tests/helper/helper-client.test.ts`, against the helper's stand-in and local servers.
 
 ## Configuration and data

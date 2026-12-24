@@ -10,6 +10,7 @@ import {
   HELPER_UNAVAILABLE,
   INPUT_OPTIONS,
   INPUTS,
+  MODEL_ANSWERING_NOTHING,
   MODEL_UNAVAILABLE,
   modelWriting,
   PASSING_BODY,
@@ -243,6 +244,17 @@ describe("write-email, when the run cannot finish", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr.match(/^ {2}attempt \d: answered, unavailable \(503\)/gm)?.length).toBe(3);
+    const runKey = runKeyOf(result);
+    expect(result.stderr).toContain(`To resume it: npm run cli -- write-email --resume ${runKey}`);
+    expect(result.stderr).toMatch(/^Log: \S+$/m);
+    expect(result.stderr).not.toMatch(A_STACK_TRACE);
+  });
+
+  test("the model answering with no text: nothing on standard output; says so in a line, with the key and how to resume, and no stack trace; exit 1", async () => {
+    const result = await writeEmail({ model: [MODEL_ANSWERING_NOTHING] });
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatch(/^openai \S+ answered with no text\.$/m);
     const runKey = runKeyOf(result);
     expect(result.stderr).toContain(`To resume it: npm run cli -- write-email --resume ${runKey}`);
     expect(result.stderr).toMatch(/^Log: \S+$/m);

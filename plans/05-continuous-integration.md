@@ -141,6 +141,13 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: Findings that do not hold a release go on a laundry list, in `README.md` under
+  "Known gaps". After each release the list is handed to subagents in one batch, each on its
+  own branch; the next release gathers what they finished. The list never holds a release.
+- 2026-12-23: The push chain has a fast mode, `/push-chain --fast`: one review pass, and only
+  a critical finding is fixed before the push. Three releases in a row had each taken one to
+  two hours of fixing and reviewing again, and releases had become the bottleneck for the
+  sessions building features.
 - 2026-12-23: A branch that holds the project is marked ready only when `npm run check` passes
   on it. `.claude/hooks/mark-ready.sh` runs the check in the worktree that has the branch
   checked out and refuses the mark when it fails or cannot be run. A release run had stopped
@@ -180,6 +187,9 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: The push chain's fast mode and the laundry list, both ruled under Decided, are written
+  into `.claude/skills/push-chain/SKILL.md` and `AGENTS.md`, rule 12 (`d14977e`). They are
+  instructions an agent follows: no script changed, so no test covers them.
 - 2026-12-23: Built (da0a583), as ruled under Decided: `.claude/hooks/mark-ready.sh` runs `npm run check` before it marks a branch that holds a `package.json`, and ends in exit 1 without a mark when the check fails, when the branch's worktree has uncommitted work, when its packages are not installed, or when no worktree has the branch checked out. It now shows git's own message when the mark cannot be written. The lookup of a branch's worktree is one script, `.claude/hooks/worktree-of-branch.sh`, used by it and by `.claude/hooks/finished-branches.sh`. `biome.json` leaves Markdown under `src/` alone. The paragraph on which branches are gathered says the check is run. Each refusal has a test in `tests/hooks/test_push_checks.sh`, and that file passes. Still to come: the proving runs on GitHub.
 - 2026-12-23: Two failures in marking and gathering branches now say what is wrong (aece918). `.claude/hooks/finished-branches.sh` holds a marked branch when git cannot list the worktrees; before, it called the branch ready without checking its worktree. `.claude/hooks/mark-ready.sh` ends in exit 2 with a hint when git cannot write the mark, for instance because an old mark is in the way. Each has a test in `tests/hooks/test_push_checks.sh`, and that file passes. Under Decided, the order of pushing to `main` and then watching is marked superseded by the later ruling. Still to come: the proving runs on GitHub.
 - 2026-12-23: Four rulings after the chain's first full run recorded under Decided, and the flow and the gathering paragraph changed to match. Built (3717af2): `.claude/hooks/mark-ready.sh`; the mark required by `.claude/hooks/finished-branches.sh`; the release branch pushed and watched before `main` in `.claude/skills/push-chain/SKILL.md`; the new refusal text in `.githooks/pre-push`; and the smaller defects the first run's reviews listed (a worktree that lost its `.git` file, a very long list of open chains or of local edits, a tag sharing a branch's name, an untested listing failure). The tests of both scripts in `tests/hooks/test_push_checks.sh` pass. The two entries below that call the workflow on GitHub not built, one of them `npm run check` and its place in the push hook as well, were written on a branch without them; all are built and are in this branch since 3cb9e7c. Still to come: the proving runs on GitHub.

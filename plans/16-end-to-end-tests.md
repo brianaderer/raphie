@@ -406,6 +406,9 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The three email cases recorded again (`bfb6041`), because the closing paragraph's
+  wording in the prompt had changed (`01f0a77`) and the old recordings no longer matched what the
+  program sends. The cases themselves are unchanged.
 - 2026-12-23: `write-email riverline direct helper unavailable` now asserts the reported failure
   and exit code 1, with nothing on standard output, in the commit that adds this entry. Its
   recording was recorded again by `npm run test:e2e:record -- -t "<case>"`; it holds no

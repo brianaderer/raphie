@@ -27,6 +27,8 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 05: findings that do not hold a release go on a laundry list in `README.md` under "Known gaps"; after each release subagents clear it in one batch, each on its own branch, and the next release gathers what they finished. | 2026-12-23 |
+| — | Plate 05: the push chain has a fast mode, `/push-chain --fast`, with one review pass in which only a critical finding is fixed before the push. | 2026-12-23 |
 | — | Plates 06 and 14: the stand-in is the helper the tool uses by default, in the modelled scenario; `HELPER_STUB` chooses another scenario and the flag wins for one run. This replaces the flag being the only switch. The program holds no built-in address for any other helper; one is asked only when a person sets `HELPER_URL` themselves and names no scenario. | 2026-12-23 |
 | OPEN-48 | Plate 15: the smoke suite asks only the program's own stand-in helper; each case plays a named answer through it, a fixed one by default, with the modelled scenario allowed. The brief's operator example plays the fixed high-confidence answer and its payments example the fixed low-confidence one. Runs kept before this ruling were all written with no hints and are not comparable with later runs. | 2026-12-23 |
 | OPEN-49 | Plate 10: a helper answer that cannot be read as an object of hints ends the run with no email, as built. The first line the command prints for it says that the helper's answer could not be read, so it is not mistaken for a helper that was unavailable. | 2026-12-23 |

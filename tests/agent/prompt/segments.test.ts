@@ -216,6 +216,15 @@ describe("background", () => {
     ]);
     expect(texts.size).toBe(1);
   });
+
+  test("holds a part on the industry under its own heading, after the part on Raphie, the same on every run", () => {
+    const text = backgroundSegment(firstDraftState());
+    const subHeadings = text.split("\n").filter((line) => line.startsWith("### "));
+    const partOnRaphie = text.slice(0, text.indexOf("\n### "));
+    expect(subHeadings.some((heading) => /industry/i.test(heading))).toBe(true);
+    expect(partOnRaphie).toContain("Raphie");
+    expect(backgroundSegment(ANOTHER_RUN)).toBe(text);
+  });
 });
 
 describe("turn_history", () => {

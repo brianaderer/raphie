@@ -82,7 +82,7 @@ decided; what each holds is proposed.
 | `alert` | What the guards reported on the latest rejected draft, passed back to the model: every issue, each with the rule broken and where. Absent on a first draft. *(Whether the segment keeps this name is OPEN-36.)* | every rewrite |
 | `instruction` | The task: to write the body in the form `email_form` sets out, how much to rest on what is known of the company and how much on the background, and what to do when a draft has been passed back. It also holds the rules a draft must never break, the brief's six, as the guards count them. | never |
 | `company_info` | What the person typed (the recipient's name, the company's name, the description), then what the helper's hints add, with how far they can be trusted; or that nothing else is known. | every run |
-| `background` | What is known about Raphie and the support work it does, from research into the company. The same on every request. | never |
+| `background` | What is known about Raphie and the support work it does, from research into the company; then working knowledge of the sports betting industry and its vocabulary, from research with its sources in `docs/betting-knowledge-sources.md`: what players dispute with operators, when betting peaks, how regulation shapes support work, what suppliers do, and the trade's own words with their American and British forms, including the terms the brief's examples use. The same on every request. | never |
 | `turn_history` | The earlier drafts of this run, each whole, oldest first, and for every draft but the latest the issues found in it. Empty for a first draft. | every draft |
 | `tools` | From the tool module: which tools are available and their definitions. Empty today. | when a tool is added |
 
@@ -141,6 +141,10 @@ to be written at the head of the code that draws the lines (`docs/challenge-crit
   Business: the kinds of request named (withdrawal status, bet settlement, bonus terms) and
   what is escalated to a person.
 - Three other trade-press pages refused to be fetched and were not read.
+- For the industry part, regulators' complaint data and rules, operators' house rules and help
+  pages, trade press and vendor glossaries, each read and listed with what it supports in
+  `docs/betting-knowledge-sources.md`. The prompt states nothing about the industry that is not
+  marked there as supported or partly supported.
 
 The site's published figures and its named customers are left out of the prompt
 (OPEN-34). Raphie's public material speaks to operators; it says nothing of suppliers,
@@ -333,6 +337,8 @@ Written first, against a local server speaking the provider's wire format
   - `tone` differs between direct and warm and is one of exactly two texts;
   - `company_info` holds the three things the person typed, each once;
   - `background` is the same text whatever the company, the hints or the confidence;
+  - `background` holds a part on the industry under its own heading, after the part on Raphie,
+    the same on every run;
   - `company_info` says nothing else is known when the helper failed, and gives every hint,
     only the two broad ones, or none for a confidence above the upper line, between the
     lines, and below the lower line; exactly at a line counts as above it;
@@ -404,6 +410,12 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The background segment also holds working knowledge of the sports betting industry
+  and its vocabulary: what players dispute with operators, when betting peaks, how regulation
+  shapes support work, what suppliers do, and the trade's own words with their American and
+  British forms. It comes from research, with its sources in `docs/betting-knowledge-sources.md`,
+  and not from a model's memory. It is general knowledge of the industry and is never stated as
+  known about the recipient's company.
 - 2026-12-23: The body has a clear structure of three paragraphs, as the brief's two examples
   have: an introduction with background tailored to the recipient's kind of company; then the
   problems Raphie can solve for this company; then the call to action. The smoke suite checks
@@ -445,6 +457,13 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: `src/agent/prompts/background.md` gained the industry knowledge and vocabulary,
+  in three parts under the part about Raphie: how support works in the industry, the words the
+  industry uses, and how to use the section. Its last paragraph was replaced by the third. The
+  research behind it, with its sources and statuses, is `docs/betting-knowledge-sources.md`. A
+  test in `tests/agent/prompt/segments.test.ts` holds the industry part under its own heading;
+  the three email recordings of the end-to-end tests were made again
+  (`plans/16-end-to-end-tests.md`). In the commit that adds this entry.
 - 2026-12-23: The closing paragraph refined after a review of the whole prompt, in the commit
   that adds this entry *(wording proposed)*. `src/agent/prompts/email-form.md` now says the
   closing is one sentence, a question asking whether the reader would be open to a short call,

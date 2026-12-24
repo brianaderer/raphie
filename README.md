@@ -505,7 +505,9 @@ claims. Telling a company it handles crypto, or works under US rules, when it do
 kind of error that marks a cold email as careless. So they are used only at the top.
 
 **What fills the gap when confidence is low.** The prompt carries a fixed background on Raphie
-and the support work it does, written from Raphie's own published material. With no hints to
+and the support work it does, written from Raphie's own published material, and working
+knowledge of the sports betting industry and its vocabulary, written from research whose sources
+are in `docs/betting-knowledge-sources.md`. With no hints to
 rely on, the email draws on that: the kinds of request a business of this sort usually faces,
 put as what Raphie sees across such businesses.
 

@@ -418,6 +418,10 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: After the email line joined again at `bfb6041` (8d772bb), the cold run failed one
+  case, the write-email resume, whose write step sent the reworded closing instructions no
+  recording held. It was recorded again in 3bc135b with 5 live requests and read whole; the email
+  line's three write-email recordings pass cold unchanged. OPEN-44 is renumbered OPEN-50.
 - 2026-12-23: Built, in ca80fc3: the resume cases (The cases, above), recorded with 11 live
   model requests in all, one case read whole before the rest. `tests/e2e/support/end-to-end-case.ts`
   gains `followedBy` and `checkRequests`; `tests/e2e/support/replay-server.ts` keeps the

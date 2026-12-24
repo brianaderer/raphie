@@ -229,6 +229,10 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The email line joined again at `bfb6041`, in 8d772bb: `resume` and
+  `list-checkpoints` make their `RunRecorder` with the settings' secret values, and the run a
+  resume continues is recorded by the same printers as before. OPEN-42 and OPEN-43 are renumbered
+  OPEN-48 and OPEN-49.
 - 2026-12-23: The rulings on where a run records its graph and on moving further onto LangGraph
   recorded, with the stub plate `plans/17-moving-further-onto-langgraph.md`, in the commit that
   adds this entry. Nothing built.

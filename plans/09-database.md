@@ -197,6 +197,13 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The email line joined again at `bfb6041`, in 8d772bb. Its `migrations/0002_emails_without_a_subject.sql`
+  is unchanged; this line's 0003 and 0004 follow it. Every caller this line added gives
+  `Database.connect` its lost-connection listener, and `src/cli/resume.ts` and
+  `src/cli/list-checkpoints.ts` make their `RunRecorder` with the settings' secret values. One
+  `RunNotFoundError` serves both lines. This line's open questions OPEN-42, OPEN-43 and OPEN-44
+  are renumbered OPEN-48, OPEN-49 and OPEN-50; the email line's OPEN-42 (a subject and a sender's
+  name in the `emails` table) is resolved by the two migrations that drop them.
 - 2026-12-23: The ruling that the `graph` column stays recorded, in the commit that adds this
   entry. Nothing built.
 - 2026-12-23: The migrations made to follow the released line, in the commit that adds this

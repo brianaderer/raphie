@@ -464,6 +464,9 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The email line joined again at `bfb6041`, in 8d772bb, bringing the reworded closing
+  paragraph and the helper mock's company analysis; `write-email` still has no resume option.
+  This line's OPEN-42 and OPEN-43 are renumbered OPEN-48 and OPEN-49.
 - 2026-12-23: The rulings on where a run records its graph and on moving further onto LangGraph
   recorded, with the stub plate `plans/17-moving-further-onto-langgraph.md`, in the commit that
   adds this entry. Nothing built.

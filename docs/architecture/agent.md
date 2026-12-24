@@ -301,7 +301,7 @@ linter, so the text a model reads changes only when a person changes it.
 - [Text](text.md): `wordsOf`, for the words of the recipient's name.
 - [Failures](failures.md): `keepingTheFirstFailure`, in `src/agent/checkpointed-run.ts`.
 - [The requester](requester.md): the three request failures, which the write step names as the
-  model's.
+  model's, and the `AttemptRecord` type.
 
 ## Used by
 

@@ -223,7 +223,9 @@ If it prints `OPENAI_API_KEY is not in a form that can be used`, the key was not
 npm run cli -- show-email
 ```
 
-It needs no key and calls no model. You should see `Recorded prompts, newest first:`, then one
+It needs no key and calls no model. If it stops with `Address already in use` on port `54329`, the
+paragraph on that port under [The database](#the-database) says how to find and stop the server
+holding it. You should see `Recorded prompts, newest first:`, then one
 numbered line per run (when it was asked, in UTC, whether it `succeeded`, `failed` or is
 `unfinished`, and the start of its prompt), then `Which one? (1-2)`. Type a number and press Return.
 With nothing recorded yet, it prints
@@ -529,7 +531,7 @@ npm run check
 
 This runs everything a change must pass: the linter, the type check, the tests with coverage, the
 end-to-end tests from their recordings (below), and the build. It needs no network and no key. You should see a line such as
-`Test Files  74 passed (74)` with none failed, a coverage summary, then `Test Files  3 passed (3)` for the end-to-end tests, and no error after the build. The linter also prints
+`Test Files  81 passed (81)` with none failed, a coverage summary, then `Test Files  3 passed (3)` for the end-to-end tests, and no error after the build. The linter also prints
 `Found 1 info`, which is not a failure. The tests run the same whatever is in your `.env`.
 
 The tests run against a real Postgres. Before they start, one is brought up in a temporary folder
@@ -561,7 +563,8 @@ These run the program as a person runs it, as its own process, through the real 
 database and the real checkpointer. Only the model is either the real one or a recording of it.
 This is a first version: the framework and the basic cases, and it is expected to be improved on.
 The cases are the email command on the brief's two examples (the first direct with the helper's
-stand-in at high confidence, the second warm at low confidence), the first example again with the
+stand-in at high confidence, the second warm at low confidence), the first example again at low
+confidence, so the same company is written with and without the hints, the first example with the
 helper always unavailable, which ends with the failure
 reported, no email and exit code 1, the `test-model`
 command saying hello, and five cases of `resume`: a finished `test-model` run resumed from its
@@ -584,7 +587,7 @@ The key is read from the environment, not from `.env`, so load it first in the s
 example `set -a && . ./.env && set +a && npm run test:e2e:hot`. Hot and record refuse to run when
 `CI` is set or the key is missing.
 
-The cold run should end with `Tests  9 passed (9)`. When the program sends something the recording
+The cold run should end with `Tests  10 passed (10)`. When the program sends something the recording
 does not hold, for example because a prompt's text changed, the case fails with a message that
 names the request, where it first differs from the recording, and the command to record it again:
 
@@ -851,9 +854,7 @@ From the review of the email command:
 - No stored run shows the same input written in both tones side by side.
 - A malformed embedding fails a run whose email had already passed, and a passed email waits
   on its alignment score, up to 60 seconds.
-- The alignment score's embeddings call is not stored in the database, the checkpoint tables
-  skip the removal of secrets, and error bodies from a service are printed to the terminal
-  without it.
+- The checkpoint tables skip the removal of secrets.
 - Cleanups: the smoke suite repeats the model-handler wiring and a tone helper, the config module has grown to hold the smoke settings, and a
   few comments in the agent module describe an earlier state.
 - Tests: the test that catches a forgotten database close adds 12 seconds to every run of the
@@ -861,9 +862,6 @@ From the review of the email command:
 
 From the review of the email viewer and the one resume:
 
-- An answer printed live by `test-model`, or printed by `resume` for a run with nothing left to
-  run, still shows a key the model repeated; only `show-email` removes it. I would remove the
-  secret values wherever saved or streamed text is printed.
 - `show-email` shortens a listed prompt before it removes secret values, so a key that crosses
   the cut would be shown in part, and a key since replaced in `.env` is not recognised in an
   old answer. I would remove first and shorten after.
@@ -908,9 +906,6 @@ From the review of the stand-in as the default and the helper's failure ending t
   I would word it as the company dealing in crypto.
 - `test-endpoint <a URL of your own>` now asks for the OpenAI key and starts a stand-in it does
   not use, and `write-email --help` with no key prints the missing-key line, not the usage.
-- No stored run now shows the same company written with and without hints: the run that had
-  no hints ends without an email. I would record the same description at low and at high
-  confidence.
 - No test runs `write-email` with neither helper setting given, `.env.example` lacks
   `SMOKE_CASES_DIRECTORY`, the settings table's `HELPER_STUB` row leaves out `resume`, and the
   smoke report keeps a field nothing sets.

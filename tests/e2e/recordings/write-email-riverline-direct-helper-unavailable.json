@@ -1,7 +1,7 @@
 {
   "caseName": "write-email riverline direct helper unavailable",
-  "recordedAt": "2026-12-24T02:08:37.914Z",
-  "commit": "5cef8cf",
+  "recordedAt": "2026-12-24T02:19:05.443Z",
+  "commit": "586eb81",
   "exchanges": [],
   "outcome": {
     "exitCode": 1,
@@ -25,6 +25,7 @@
     ],
     "storedRun": {
       "run": {
+        "graph": "email",
         "status": "failed",
         "input": {
           "tone": "direct",

@@ -56,7 +56,7 @@ one, the environment, for settings that only some commands need, the name of the
 played, if any, and `withDatabase(work)`, which opens the database ([database.md](database.md)),
 does the work with it and closes it, stopping the tool's own Postgres if this run started it. Only a
 command that uses the database calls it, so no other waits for Postgres. It closes the stand-in at
-the end. No command runs `write-email`; `help` prints the usage to standard output before any
+the end. A command line that names no command runs `write-email`; `help` prints the usage to standard output before any
 setting is read; an unknown command prints it to standard error, with exit code 2. An error that a person must correct is
 printed as its message alone, with exit code 2. The database's start-up errors are printed as their
 message alone, with exit code 1. Any other error is left to stop the program.
@@ -91,13 +91,15 @@ and hands `writeEmail` a listener: `src/cli/email-status.ts` turns the run's eve
 lines, never printing a token, and starts a timer on each attempt at the helper so a wait past
 `HELPER_SLOW_ALERT_MS` prints `Still waiting on the helper` while it goes on.
 `src/cli/email-outcome.ts` prints the email, or the run's failure: the helper's, as
-`No email: the helper was unavailable, and no email is written without its answer.`, then why,
+`No email: the helper was unavailable, and no email is written without its answer.` (or, for an
+answer that is not an object of hints, that the helper's answer could not be read), then why,
 each attempt and the resume command, with exit code 1 and nothing on standard output; the
-model's, with each attempt and the resume command; a condition that raised, by name, with the resume command; every draft
+model's, with each attempt and the resume command; a model that answered with no text, or a
+condition that raised, by its message, with the resume command; every draft
 rejected, with the last draft labelled as rejected and not an email, line by line, and its issues.
 Any other error is raised. The key and the log's path are printed last, on every ending. The
-email is not written to the `emails` table: its `subject` column needs a value and the email has
-none.
+email is not written to the `emails` table: nothing in the program writes there yet (OPEN-47 in
+`plans/90-open-questions.md`).
 
 **A command** is an object with a name, its usage, a summary and a `run` function that answers with
 the exit code (`src/cli/command.ts`). A new command is added to the list in `src/cli.ts`.

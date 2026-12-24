@@ -98,7 +98,8 @@ each written beside its place and moved in.
   ([helper-stub.md](helper-stub.md), [helper-mock.md](helper-mock.md)).
 - [The database](database.md): `openDatabase`, `RunRecorder`; the checkpointer.
 - [Settings](config.md): `readSettings`, `readSmokeSettings`, `readSpendingLimit`, `readOpenAiKey`.
-- [The logger](logger.md) and [the alerts](alerts.md), as every run uses them.
+- [The logger](logger.md), [the alerts](alerts.md) and [the requester](requester.md), as every run
+  uses them, and [the events](events.md) of a run.
 
 ## Used by
 

@@ -107,7 +107,8 @@ before it and the sign-off after it, exactly as the brief's two examples have th
 - there is no subject line.
 
 *(Proposed: the first name is the first word of the name the person typed, so "Alex Gould"
-gives "Alex"; the guards check the whole email, greeting and sign-off included, so the rule
+gives "Alex"; a title typed before the name is passed over, so "Dr. Sarah Chen" gives "Sarah",
+and a title with one word after it is greeted whole, so "Ms. Lee" gives "Ms. Lee"; the guards check the whole email, greeting and sign-off included, so the rule
 against two consecutive sentences starting alike holds across the two joins, and the model
 is told the words the greeting and the sign-off begin with.)* The recipient's name is in
 every email by construction (`docs/challenge-criteria.md`, row C6).
@@ -505,6 +506,16 @@ The items marked *(proposed)* await sign-off.
   test in `tests/agent/prompt/segments.test.ts` holds the industry part under its own heading;
   the three email recordings of the end-to-end tests were made again
   (`plans/16-end-to-end-tests.md`). In the commit that adds this entry.
+- 2026-12-23: The greeting no longer takes a title for the first name, in the commit that adds
+  this entry (`src/agent/salutation.ts`, `tests/agent/salutation.test.ts`). Before it,
+  "Dr. Sarah Chen" was greeted "Hi Dr.," and "Ms. Lee" "Hi Ms.,". Now a title typed first is
+  passed over when two or more words follow it ("Hi Sarah,") and kept with the word after it
+  when only one does ("Hi Ms. Lee,"). The titles are the guards' list, `KNOWN_PREFIXES` in
+  `src/guards/sentences.ts`, in any capitals and written with their full stop; a title typed
+  without one ("Dr Sarah Chen") is still taken for the first name. The rule for the first name
+  stays proposed: it has not been ruled on. The smoke suite's check C6
+  (`src/evals/checks.ts`) still looks for the first typed word in the greeting, so it would
+  fail a case whose recipient has a title and two more words; no case has one today.
 - 2026-12-23: The closing paragraph reworded after a prompt review, in the commit that adds
   this entry: `src/agent/prompts/email-form.md`, `src/agent/prompts/tone-direct.md` and
   `src/agent/prompts/tone-warm.md`. The review found that the voice section's two calls for

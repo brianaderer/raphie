@@ -356,6 +356,14 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Where this plate stands now that the email line is merged (`e41d42d`): stages 1 to 3
+  are built. The brief's six conditions and the wrapper (`552b37a`, `6c967d1`), the condition
+  against a greeting or sign-off in the body (`e58f8de`), the guards as a step of the email graph
+  with a rejected draft sent back (`2ae906b`), and the alignment score (`22d7435`), called by the
+  graph (`5b6bf2c`) and shown by `write-email` (`85f3d77`). The older entries below that say
+  nothing of this plate is built describe the time before those commits. Still not built: the two
+  alignment events, the embeddings call stored under the run, and the guards' events in the
+  request log.
 - 2026-12-23: Built on branch `build/write-email`, in the commit that adds this entry, as the owner
   ruled that a body with its own greeting or sign-off should be rejected by the guards where
   possible: `src/guards/conditions/no-salutation-in-body.ts`, which reads the draft as the model

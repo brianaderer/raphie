@@ -128,7 +128,7 @@ person the path. When the stand-in is answering, `test-endpoint` says so before 
 
 ## Uses
 
-- [Configuration](config.md), [the agent](agent.md), [the helper mock](helper-mock.md), [the database](database.md), [the request log](logger.md), [the requester](requester.md),
+- [Configuration](config.md), [the agent](agent.md), [the database](database.md), [the request log](logger.md), [the requester](requester.md),
   [events](events.md), [alerts](alerts.md), [model requests](model.md),
   [the helper's client](helper.md), [the guards](guards.md) (their errors and the alignment score's
   shape), [the helper stub](helper-stub.md) and [the stand-in's starter and scenario names](helper-stand-in.md).

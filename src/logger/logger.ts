@@ -5,9 +5,6 @@ import { LogLevel, type LogSettings } from "../config/config.ts";
 import { EventName } from "../events/events.ts";
 import { withSecretsHidden, withSecretValuesRemoved } from "./secrets.ts";
 
-/** The log's event names are the shared ones, so one event has one name everywhere. */
-export { EventName as LogEvent };
-
 export type LogFields = Record<string, unknown>;
 
 type WriteAtLevel = (event: EventName, fields: LogFields) => void;

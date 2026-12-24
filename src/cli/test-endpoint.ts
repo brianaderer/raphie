@@ -1,11 +1,6 @@
 import { hasCredentials } from "../config/config.ts";
 import { createLogger } from "../logger/logger.ts";
-import {
-  createRequester,
-  RequestBudgetSpentError,
-  RequestRejectedError,
-  type RequestResult,
-} from "../requester/requester.ts";
+import { createRequester, RequestFailure, type RequestResult } from "../requester/requester.ts";
 import { Terminal } from "./ask.ts";
 import { printRequestFailure } from "./attempts.ts";
 import {
@@ -84,7 +79,8 @@ async function callAndReport(call: EndpointCall, context: CommandContext): Promi
     printResult(await requester.send({ method: "POST", ...call }));
     return EXIT_OK;
   } catch (error) {
-    printFailure(error);
+    if (!(error instanceof RequestFailure)) throw error;
+    printRequestFailure(error);
     return EXIT_FAILED;
   } finally {
     console.log(`Log: ${logger.filePath}`);
@@ -97,11 +93,4 @@ function printResult(result: RequestResult): void {
   console.log(`Attempts: ${result.attempts.length}`);
   console.log(`Time in attempts: ${totalMs} ms`);
   console.log(JSON.stringify(result.body, null, JSON_INDENT));
-}
-
-function printFailure(error: unknown): void {
-  const isRequestFailure =
-    error instanceof RequestRejectedError || error instanceof RequestBudgetSpentError;
-  if (!isRequestFailure) throw error;
-  printRequestFailure(error);
 }

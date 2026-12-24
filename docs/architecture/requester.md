@@ -29,13 +29,19 @@ Each attempt is kept as an `AttemptRecord`: its outcome, its number, the request
 idempotency key it went out with, `sentAt` and `answeredAt` (when it began and when it was
 answered or given up on, to the millisecond) and `durationMs`, the difference of the two.
 
-A failure is one of three errors. Each carries every attempt, in `attempts`:
+A failure is one of three errors, each a `RequestFailure`. Each carries every attempt, in
+`attempts`:
 
 | Error | Meaning |
 |---|---|
 | `RequestRejectedError` | The service said the request itself is wrong, or ended a model's answer incomplete. It was not repeated. The message gives the status or, when there was none, the service's reason. |
 | `RequestBudgetSpentError` | The attempts or the total time were used up. |
 | `RequestStreamBrokenError` | The answer stopped after part of it had been handed on. It was not repeated. |
+
+`attemptsCarriedBy(failure)` answers with the attempts any error carries, a `RequestFailure` or
+another error that kept them, and with none for an error that came before the first attempt. The
+model handler, the helper's client and the command line's printing of a failure all read them
+through it.
 
 `src/requester/attempt.ts` holds the HTTP exchange (`httpExchange`), the `AttemptRecord` type, and
 three helpers for other operations: `kindOfFailedStatus`, `describeError` and `markHeadersOf`.
@@ -99,7 +105,8 @@ in its response, which the attempt's line holds.
 - [The command line](cli.md): `test-endpoint` calls `send`; `src/cli/model-handler.ts` creates the
   requester for the model request handler, for `test-model`, `write-email`, `resume` and the helper
   mock; `src/cli/email-run.ts` creates the one the helper's client uses; `src/cli/attempts.ts`
-  prints the attempts of a failure.
+  prints the attempts of a failure, read with `attemptsCarriedBy`; `test-endpoint` recognises a
+  failure as a `RequestFailure`.
 - [Model requests](model.md): the handler calls `run`, and the OpenAI provider supplies the
   operation.
 - [The helper client](helper.md): runs `httpExchange` with `run`.

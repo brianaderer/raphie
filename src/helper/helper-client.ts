@@ -8,6 +8,7 @@ import {
 import { httpExchange } from "../requester/attempt.ts";
 import {
   type AttemptRecord,
+  attemptsCarriedBy,
   RequestBudgetSpentError,
   type Requester,
   RequestRejectedError,
@@ -91,7 +92,7 @@ export class GoToMarketHelper {
       await listeners.onCallFinished?.({ sent: exchange.describe(first), attempts });
     };
     const result = await this.run(exchange, listeners).catch(async (failure: unknown) => {
-      await handOn(attemptsOf(failure));
+      await handOn(attemptsCarriedBy(failure));
       throw asHelperFailure(failure);
     });
     await handOn(result.attempts);
@@ -154,10 +155,4 @@ function hintsOf(body: Record<string, unknown>): CompanyHints {
 
 function isListOfText(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
-}
-
-/** The attempts a failed request carries; none when it failed before its first attempt. */
-function attemptsOf(failure: unknown): AttemptRecord[] {
-  const attempts = (failure as { attempts?: unknown } | undefined)?.attempts;
-  return Array.isArray(attempts) ? attempts : [];
 }

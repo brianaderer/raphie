@@ -6,13 +6,14 @@ import {
   type RequestEventListener,
 } from "../events/events.ts";
 import { keepingTheFirstFailure } from "../failures/first-failure.ts";
-import type {
-  AttemptContext,
-  AttemptOutcome,
-  AttemptRecord,
-  Operation,
-  Requester,
-  RequestMarks,
+import {
+  type AttemptContext,
+  type AttemptOutcome,
+  type AttemptRecord,
+  attemptsCarriedBy,
+  type Operation,
+  type Requester,
+  type RequestMarks,
 } from "../requester/requester.ts";
 import {
   type ModelCandidate,
@@ -133,7 +134,7 @@ export class ModelRequestHandler {
     };
     const { requestId, answer, attempts } = await this.run(chosen, operation, listeners).catch(
       async (failure: unknown) => {
-        await keepingTheFirstFailure(failure, () => finished(attemptsOf(failure)));
+        await keepingTheFirstFailure(failure, () => finished(attemptsCarriedBy(failure)));
         throw failure;
       },
     );
@@ -271,12 +272,6 @@ function cachedTokensFigure(
   if (!provider.promptCaching) return {};
   const cachedInputTokens = provider.cachedInputTokensOf(outcome?.body);
   return cachedInputTokens === undefined ? {} : { cachedInputTokens };
-}
-
-/** The attempts a failed request carries; none when it failed before its first attempt. */
-function attemptsOf(failure: unknown): AttemptRecord[] {
-  const attempts = (failure as { attempts?: unknown } | undefined)?.attempts;
-  return Array.isArray(attempts) ? attempts : [];
 }
 
 function nameOf(candidate: ModelCandidate): string {

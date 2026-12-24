@@ -60,7 +60,8 @@ export interface RequesterParts {
   policy: RequestPolicy;
 }
 
-abstract class RequestFailure extends Error {
+/** Every way a request fails once it has been attempted; each carries every attempt it made. */
+export abstract class RequestFailure extends Error {
   constructor(
     message: string,
     readonly attempts: AttemptRecord[],
@@ -102,6 +103,15 @@ export class RequestStreamBrokenError extends RequestFailure {
       attempts,
     );
   }
+}
+
+/**
+ * The attempts a failure carries: a request's failure, or another error that kept them, such as an
+ * answer that held too few vectors. None when it failed before its first attempt.
+ */
+export function attemptsCarriedBy(failure: unknown): AttemptRecord[] {
+  const attempts = (failure as { attempts?: unknown } | undefined)?.attempts;
+  return Array.isArray(attempts) ? attempts : [];
 }
 
 export function createRequester(parts: RequesterParts): Requester {

@@ -801,15 +801,7 @@ written down so it isn't lost.
 
 From the review of the email command:
 
-- Two titles in a row are still greeted wrongly: `Prof. Dr. Hans Müller` gives `Hi Dr.,`, and
-  `Mr. and Mrs. Smith` gives `Hi and,`. I would skip the whole run of leading titles, and greet
-  a couple by the name as typed.
 - A model failure whose record also fails ends without the line saying how to resume.
-- The list of titles exists twice, in the greeting and in the sentence guard.
-- A title typed without its full stop is still taken for the first name, so `Dr Sarah Chen` is
-  greeted `Hi Dr,`; I would recognise titles with or without the full stop.
-- The smoke suite's own greeting check looks for the first word typed, so it would fail a
-  correctly greeted `Dr. Sarah Chen`; I would have it use the same rule as the greeting.
 - The brief says the email must include the company's name, why its space suits automation, a
   value proposition and a suggestion of a call. The prompt asks for all four, but no check on
   the finished draft looks for them, so a draft missing one would still be printed. Every
@@ -849,7 +841,13 @@ From the review of the email viewer and the one resume:
   `show-email` does the same for a failed run with no step left.
 - A resumed call follows today's prompt-caching setting, not the one recorded.
 - `email.txt` from step 3 of Getting started is not ignored by git.
-- `Sir` and `Major` are not known titles, so `Sir Ian McKellen` is greeted `Hi Sir,`.
+- `Sir`, `Major`, `Miss` and `Rev.` are not known titles, so `Sir Ian McKellen` is greeted
+  `Hi Sir,` and `Miss Piggy` is greeted `Hi Miss,`.
+- `Jr` is taken for a leading title now that titles are known without their full stop, so
+  `JR Ewing Smith` is greeted `Hi Ewing,`; it follows names and would be left out of the
+  leading titles.
+- The smoke suite's greeting check now shares the greeting's own rule, so it cannot catch
+  that rule being wrong; only the named cases in the greeting's tests can.
 
 From the review of the database and settings fixes:
 

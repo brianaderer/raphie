@@ -22,7 +22,6 @@ export interface SuiteReport {
   limitUsd: number;
   maxDrafts: number;
   models: { writing: string[]; embedding: string[] };
-  helperUrl: string;
   /** Why the suite stopped before every pass ran; absent when it did not. */
   stop?: string;
   cases: CaseReport[];
@@ -33,6 +32,8 @@ export interface CaseReport {
   name: string;
   why: string;
   inputs: EmailInputs;
+  /** The scenario the helper's stand-in played on every pass of the case. */
+  helperScenario: string;
   sample?: Sample;
   passes: PassReport[];
   /** Absent when no pass of the case ran. */

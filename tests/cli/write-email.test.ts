@@ -14,7 +14,7 @@ import {
   modelWriting,
   PASSING_BODY,
 } from "../support/email-graph.ts";
-import { LocalServer, type Reply, replyAfter } from "../support/local-server.ts";
+import { LocalServer, type Reply, replyAfter, replyWith } from "../support/local-server.ts";
 import { OpenAiStandIn } from "../support/openai-stand-in.ts";
 import { type CliResult, runCli } from "../support/run-cli.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
@@ -159,6 +159,34 @@ describe("write-email, when the helper fails or is slow", () => {
     expect(result.stderr).not.toContain("description alone");
     expect(openAi?.responsesReceived()).toHaveLength(0);
     expect(openAi?.embeddingsReceived()).toHaveLength(0);
+  });
+
+  test("a helper whose answer is not hints: says the answer could not be read, asks once, writes nothing; exit 1", async () => {
+    const result = await writeEmail({
+      model: [modelWriting(PASSING_BODY)],
+      helper: [replyWith(200, ["not", "hints"])],
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatch(
+      /^No email: the helper's answer could not be read, and no email is written without it\.\nThe helper's answer is not an object of hints\.$/m,
+    );
+    expect(result.stderr).not.toContain("the helper was unavailable");
+    expect(result.stderr).not.toMatch(/^Draft /m);
+    expect(helper?.received).toHaveLength(1);
+    expect(openAi?.responsesReceived()).toHaveLength(0);
+  });
+
+  test("with HELPER_STUB naming a scenario and no flag: the stand-in answers, and HELPER_URL is never asked", async () => {
+    const result = await writeEmail({
+      model: [modelWriting(PASSING_BODY)],
+      helper: [HELPER_UNAVAILABLE],
+      environment: { HELPER_STUB: "low-confidence" },
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe(PASSING_EMAIL);
+    expect(result.stderr).toMatch(/^Hints: confidence 0\.15, /m);
+    expect(helper?.received).toHaveLength(0);
   });
 
   test("a helper slower than its slow limit: a still-waiting line comes before the hints line", async () => {

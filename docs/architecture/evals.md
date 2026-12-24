@@ -6,7 +6,8 @@
 
 `src/evals/` holds the smoke suite of `plans/15-smoke-and-evals.md` and the arithmetic of its
 scores. The suite runs the real email graph a chosen number of passes over a chosen set of cases,
-against the live model and the real helper, runs the guards and every other known check on each
+against the live model and the program's own stand-in helper playing the scenario each case
+names, runs the guards and every other known check on each
 email, scores each email with embeddings, and writes a report for a person and the same as JSON
 for comparing two suite runs. A person runs it (`npm run smoke`); nothing `npm test`,
 `npm run check` or continuous integration runs starts it. Its own tests drive it end to end
@@ -51,8 +52,13 @@ suite stops before any case runs, since no score could be computed. They are kep
 run only, not between runs.
 
 **A pass** runs `writeEmail` (`src/agent/email-graph.ts`) under a new run key, with the real
-handler, the real helper at `HELPER_URL`, the recorder and the checkpointer, and guards that keep
-their reports. Whatever way the run ends, the pass reads back the helper's answer and treatment
+handler, the recorder and the checkpointer, guards that keep their reports, and a helper of its
+own: `parts.helperPlaying(case.helperScenario)` (`src/evals/smoke-parts.ts`) starts the stand-in
+on the case's scenario through `startHelperStandIn` and gives back the helper's client pointed
+at it, and the pass closes it when the run has ended. The suite reads neither `HELPER_URL` nor
+`HELPER_STUB`. `readCases` refuses a case file whose `helperScenario` is missing or is no
+scenario, and reads another folder when `SMOKE_CASES_DIRECTORY` names one. The report names each
+case's scenario (`CaseReport.helperScenario`; the line `Helper's stand-in plays: <scenario>.`). Whatever way the run ends, the pass reads back the helper's answer and treatment
 from the run's last checkpoint and the stored calls from the database. Every way the graph can end
 without an email is the pass's failure, with its reason; the suite goes on. A helper that fails
 after its retries is one of those ways: the pass has no email, no writing call and no recorded
@@ -87,6 +93,9 @@ each written beside its place and moved in.
 - [The guards](guards.md): `Guards`, the brief's conditions, and `scoreAlignment`.
 - [The model handler](model.md): `ModelRequestHandler`, `OpenAiProvider`, `OPENAI_WRITING_MODELS`.
 - [The helper](helper.md): `GoToMarketHelper`.
+- [The command line](cli.md): `startHelperStandIn` (`src/cli/helper-stand-in.ts`) and the
+  scenario names (`src/cli/stub-flag.ts`), for the stand-in each pass asks
+  ([helper-stub.md](helper-stub.md), [helper-mock.md](helper-mock.md)).
 - [The database](database.md): `openDatabase`, `RunRecorder`; the checkpointer.
 - [Settings](config.md): `readSettings`, `readSmokeSettings`, `readSpendingLimit`, `readOpenAiKey`.
 - [The logger](logger.md) and [the alerts](alerts.md), as every run uses them.

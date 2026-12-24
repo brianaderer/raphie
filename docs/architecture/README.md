@@ -46,7 +46,7 @@ flowchart LR
 ```
 
 `test-endpoint` is shorter: the command calls the requester, which sends the HTTP request itself.
-Under `--helper-stub modelled` the helper it calls is the helper mock, which asks the model through
+In the stand-in's `modelled` scenario, the default, the helper it calls is the helper mock, which asks the model through
 the company analysis graph and the same handler:
 
 ```mermaid

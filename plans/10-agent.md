@@ -238,7 +238,8 @@ As built, the client is `src/helper/helper-client.ts`: one `POST` of `{ "name": 
 `HELPER_URL`, through the requester, each attempt reported to the alerter as `helper` and
 judged slow past `HELPER_SLOW_ALERT_MS`, 5000 by default *(proposed: no plan set the helper's slow
 limit)*, and the finished call stored under the step `hints`. An answer that is not an object
-counts as the helper failing, which since 2026-12-23 ends the run with no email (OPEN-49), and
+cannot be read: it ends the run with no email, asked once and not retried, and is reported as
+an answer that could not be read (decided 2026-12-23, below), and
 a field of the wrong type is left out *(proposed)*. The step
 chooses the confidence's treatment when the helper answers and keeps it with the answer in the
 state, so a resumed run builds the same prompt even if the lines changed meanwhile; the prompt
@@ -414,13 +415,14 @@ Written first, against a local server speaking the provider's wire format
 ## Open in this plan
 
 - OPEN-36: whether the `alert` segment keeps its name.
-- OPEN-49: whether a helper answer that is not an object of hints ends the run, as it does now,
-  or is treated as an answer with no confidence.
 
 The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: OPEN-49: a helper answer that cannot be read as an object of hints ends the run
+  with no email, as built. The command's first line for it says the helper's answer could not
+  be read.
 - 2026-12-23: When the helper is unavailable after the requester's retries, no email is
   written; the command reports the failure and exits non-zero. This replaces the decision that
   the email is written without hints. A helper that answers with a low confidence still gets an
@@ -480,6 +482,12 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: An answer that cannot be read has an error and a line of its own, in the commit
+  that adds this entry: `HelperAnswerUnreadableError` in `src/helper/helper-client.ts`, a kind
+  of `HelperUnavailableError`, and in `src/cli/email-outcome.ts` the line `No email: the
+  helper's answer could not be read, and no email is written without it.` The helper the graph
+  asks is, by default, the program's own stand-in (`plans/06-helper-stub.md`). Tests in
+  `tests/helper/helper-client.test.ts` and `tests/cli/write-email.test.ts`.
 - 2026-12-23: A helper that fails after its retries now ends the run, in the commit that adds
   this entry. The hints step (`src/agent/email-steps.ts`) no longer catches the helper client's
   `HelperUnavailableError`; `writeEmail` raises it after the run is recorded as failed, and no

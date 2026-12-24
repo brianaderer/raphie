@@ -219,6 +219,7 @@ succeed, 2 written wrong).
 | an email, with hints | as above | the email | 0 |
 | an email, no alignment score | as above, with the line saying why there is no score | the email | 0 |
 | the helper fails after the requester's retries (row C15) | `No email: the helper was unavailable, and no email is written without its answer.`, then why and each attempt's outcome, the key, that the run can be resumed with `--resume <key>` (the helper is asked again), the log; no draft is asked for | nothing | 1 |
+| the helper answers with something that is not an object of hints | `No email: the helper's answer could not be read, and no email is written without it.`, then `The helper's answer is not an object of hints.`, the key, how to resume, the log; the helper is asked once and no draft is asked for | nothing | 1 |
 | the model fails after the requester's retries | each attempt's outcome, the key, that the run can be resumed with `--resume <key>`, the log | nothing | 1 |
 | every draft rejected | a failure: the last draft, labelled as rejected and not an email, with each of its issues, and how many drafts were written; the key, the log | nothing | 1 |
 | a condition raises | the condition's name and its error, the key, that the run can be resumed, the log | nothing | 1 |
@@ -366,6 +367,11 @@ its options, the program with no command running it, and its exit codes.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: In the commit that adds this entry: `write-email` and `test-endpoint` ask the
+  program's own stand-in helper by default, on the scenario the flag names, else the one
+  `HELPER_STUB` names, else `modelled` (`plans/06-helper-stub.md`, Decided); and a helper answer
+  that cannot be read prints a first line of its own (the failure table above;
+  `plans/10-agent.md`, Decided).
 - 2026-12-23: `write-email` reports a helper that failed after its retries and exits 1, in the
   commit that adds this entry. `src/cli/email-outcome.ts` shows the failure (that the helper was
   unavailable, why, each attempt, how to resume); `src/cli/email-status.ts` lost the line that

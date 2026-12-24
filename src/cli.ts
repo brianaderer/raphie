@@ -8,7 +8,13 @@ import {
 } from "./cli/command.ts";
 import { startHelperStandIn } from "./cli/helper-stand-in.ts";
 import { showLog } from "./cli/show-log.ts";
-import { type ProgramArguments, SCENARIOS, STUB_FLAG, withoutStubFlag } from "./cli/stub-flag.ts";
+import {
+  MODELLED_SCENARIO,
+  type ProgramArguments,
+  SCENARIOS,
+  STUB_FLAG,
+  withoutStubFlag,
+} from "./cli/stub-flag.ts";
 import { testEndpoint } from "./cli/test-endpoint.ts";
 import { testModel } from "./cli/test-model.ts";
 import { writeEmailCommand } from "./cli/write-email.ts";
@@ -17,6 +23,7 @@ import {
   loadEnvironmentFile,
   MalformedSecretError,
   MissingSettingError,
+  readHelperStubScenario,
   readSettings,
   type Settings,
 } from "./config/config.ts";
@@ -61,13 +68,14 @@ function isTheUsersToFix(error: unknown): error is Error {
   );
 }
 
-async function runCommand({ stubScenario, commandLine }: ProgramArguments): Promise<number> {
-  const [name = DEFAULT_COMMAND.name, ...commandArguments] = commandLine;
+async function runCommand(programArguments: ProgramArguments): Promise<number> {
+  const [name = DEFAULT_COMMAND.name, ...commandArguments] = programArguments.commandLine;
   if (name === HELP.name) return printUsage();
   const command = COMMANDS.find((candidate) => candidate.name === name);
   if (!command) return refuseUnknownCommand(name);
   loadEnvironmentFile();
   const settings = readSettings(process.env);
+  const stubScenario = programArguments.stubScenario ?? scenarioFor(command, settings);
   const stub =
     stubScenario === undefined
       ? undefined
@@ -77,6 +85,18 @@ async function runCommand({ stubScenario, commandLine }: ProgramArguments): Prom
   } finally {
     await stub?.close();
   }
+}
+
+/**
+ * The scenario the stand-in plays for a command that asks the helper, when the flag named none:
+ * the one HELPER_STUB names; otherwise the modelled one, unless a person set an address of
+ * their own in HELPER_URL (plans/06-helper-stub.md).
+ */
+function scenarioFor(command: Command, settings: Settings): string | undefined {
+  if (!command.asksTheHelper) return undefined;
+  const named = readHelperStubScenario(process.env, SCENARIOS);
+  if (named !== undefined) return named;
+  return settings.helperUrl === undefined ? MODELLED_SCENARIO : undefined;
 }
 
 function contextWith(
@@ -90,7 +110,7 @@ function contextWith(
     withDatabase: <Result>(work: (database: Database) => Promise<Result>) =>
       withOpenDatabase(settings, work),
   };
-  // The flag wins over HELPER_URL for this run.
+  // The stand-in wins over HELPER_URL for this run.
   return stub
     ? {
         ...context,
@@ -127,7 +147,7 @@ function usage(): string {
   const commandLines = [...COMMANDS, HELP].map(
     (command) => `  ${command.usage}\n      ${command.summary}`,
   );
-  const flag = `  ${STUB_FLAG} [${SCENARIOS.join("|")}]\n      Answer for the helper endpoint from a stand-in on this machine.`;
+  const flag = `  ${STUB_FLAG} [${SCENARIOS.join("|")}]\n      The scenario the tool's own stand-in helper plays for this run (unset: HELPER_STUB, or ${MODELLED_SCENARIO}).`;
   return [
     `Usage: npm run cli -- [flag] [command] [options]   (no command: ${DEFAULT_COMMAND.name})`,
     ...commandLines,

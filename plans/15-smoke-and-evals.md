@@ -88,17 +88,23 @@ pipeline, by the same path a person's answers do.
 depend on the real helper, which answered only errors on 2026-12-23
 (`docs/helper-endpoint-outage.md`). A flag lets a person use the real helper instead.
 
-*As built (2026-12-23), by the owner's direction for this build:* each pass uses the real helper
-through the graph, as a real run does, at `HELPER_URL` (the real endpoint unless set). A case
-holds no helper answer, and nothing is played; the report gives, per pass, what the helper gave
-and the confidence treatment it earned. Playing a case's answer through the stand-in is not built.
+*As built (decided 2026-12-23, below; this replaces the build in which each pass asked the
+address in `HELPER_URL`):* every case file names, in `helperScenario`, one of the scenarios of
+the program's own stand-in helper (`plans/06-helper-stub.md`): `high-confidence`,
+`low-confidence`, `as-specified`, `always-unavailable`, or `modelled`
+(`plans/14-helper-mock.md`). A case file that names none, or something that is no scenario, is
+refused. Each pass starts the stand-in on the case's scenario, points the helper's client at it
+and nowhere else, runs the graph, and closes it. The suite reads neither `HELPER_URL` nor
+`HELPER_STUB`, so no setting changes which helper a case gets, and no path leads from the suite
+to any other helper. A fixed scenario makes the case the same on every run; `modelled` makes it
+vary, and its model calls are the stand-in's own and are not counted against the spending
+limit *(proposed: left uncounted, since no case uses it yet)*. The report names each case's
+scenario under the case, and gives per pass what the helper answered and the treatment it
+earned. A case cannot yet carry hints of its own or a confidence between the two fixed ones.
 
-*Since 2026-12-23* a helper that fails after its retries ends the run with no email
-(`plans/10-agent.md`, Decided), so such a pass is a failed pass with the helper's failure as
-its reason, no writing call and no scores. The real endpoint answers 503 to every request
-today (`docs/helper-endpoint-outage.md`), so a suite run against it produces no email at all;
-it produces emails only with `HELPER_URL` set to a helper that answers. What the suite should
-do about that is OPEN-48.
+A helper that fails after its retries ends the run with no email (`plans/10-agent.md`,
+Decided), so a pass of a case whose scenario is `always-unavailable` is a failed pass with the
+helper's failure as its reason, no writing call and no scores.
 
 **A suite run**: its own key; when it started; the cases, the runs per case, the spending limit,
 the models (writing and embedding) and the commit of the code; what it spent; how it ended.
@@ -183,12 +189,28 @@ The three confidence cases and the missing one share every input but the confide
 difference between them is the treatment's. `confidence-high` against `confidence-low` is the
 pair C16 asks to be seen to differ.
 
-*As built:* five cases, one file each under `evals/cases/`: `brief-operator`, `brief-payments`,
-`operator-warm`, `payments-direct` and `not-an-operator` (an invented affiliate, Oddsfinder
-Media). The two samples are the brief's output emails word for word, in
-`evals/samples/brief-example-1.txt` and `-2.txt`, a test holding them to the brief. The
-confidence cases, `helper-fails` and `rewrite` are not built: with the real helper there is no
-answer to set per case, and `rewrite` needs a recorded first draft.
+*As built:* six cases, one file each under `evals/cases/`, each with the scenario the stand-in
+plays for it:
+
+| Case | Scenario | What the stand-in answers |
+|---|---|---|
+| `brief-operator` | `high-confidence` | the operator's hints, confidence 0.85: every hint as fact |
+| `operator-warm` | `high-confidence` | the same |
+| `brief-payments` | `low-confidence` | the payments supplier's hints, confidence 0.15: no hint is given |
+| `payments-direct` | `low-confidence` | the same |
+| `not-an-operator` (an invented affiliate, Oddsfinder Media) | `low-confidence` | a company the stand-in does not know, confidence 0.15: no hint is given |
+| `thin-description` (Northgate Play, a one-line description) | `low-confidence` | the same |
+
+The scenarios of `brief-operator` and `brief-payments` are decided; the other four are
+*(proposed)*. `not-an-operator` was meant to show the kind of company steering the email (C19)
+through a hint that says "affiliate"; no fixed scenario answers that for a company the stand-in
+does not know, so as built the case shows only what the description alone gives. The two
+samples are the brief's output emails word for word, in `evals/samples/brief-example-1.txt` and
+`-2.txt`, a test holding them to the brief. The middle and missing confidence cases,
+`helper-fails` and `rewrite` are not built: a case cannot carry hints or a confidence of its
+own, and `rewrite` needs a recorded first draft. `SMOKE_CASES_DIRECTORY` names another folder of
+case files to run in place of `evals/cases/`; the tests use it to run a case whose helper is
+always unavailable.
 
 ## The scores
 
@@ -430,8 +452,8 @@ npm run smoke -- [--cases <name,...>] [--runs <n>] [--limit-usd <amount>] [--rea
 
 *As built:* `npm run smoke -- [--cases <name,...>] [--passes <n>] [--limit-usd <dollars>]`, from
 `src/evals/smoke.ts`, with the exit codes above; a database that cannot start also ends it with 1.
-`--real-helper` is not needed (the real helper is the default) and `--accept-baseline` is not
-built (Rollout stage 5). `npm run smoke:compare -- <first folder> <second folder>`
+`--real-helper` is not built and will not be (decided 2026-12-23, below), and
+`--accept-baseline` is not built (Rollout stage 5). `npm run smoke:compare -- <first folder> <second folder>`
 (`src/evals/compare-results.ts`) prints, per case, the shares and each score's median and spread
 in the two suite runs side by side.
 
@@ -516,13 +538,15 @@ Written first, under `tests/evals/`, offline: no live model, played back from re
 
 ## Open in this plan
 
-- OPEN-48: what the suite asks for hints, now that a run with no helper answer writes no email
-  and the real endpoint answers only 503s.
-
-The items marked *(proposed)* await sign-off.
+Nothing is logged as open (OPEN-48 is resolved: see Decided). The items marked *(proposed)*
+await sign-off.
 
 ## Decided
 
+- 2026-12-23: OPEN-48: the smoke suite asks only the program's own stand-in helper; each case
+  plays a named answer through it. Runs kept before this ruling were all written with no hints
+  and are not comparable with later runs. This replaces each pass asking the helper at the
+  address in the settings.
 - 2026-12-23: Smoke suite runs are kept in the repository, in a `performance` folder, each
   pinned to its commit, its date and its figures, so that the emails' scores can be tracked
   over time.
@@ -563,6 +587,17 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The suite moved onto the stand-in helper, in the commit that adds this entry.
+  `src/evals/cases.ts` reads each case's `helperScenario` and refuses a file without a known
+  one; `src/evals/pass.ts` starts the stand-in for each pass through `helperPlaying` and closes
+  it; `src/evals/smoke-parts.ts` builds that from `startHelperStandIn`
+  (`src/cli/helper-stand-in.ts`); the report (`src/evals/suite-report.ts`,
+  `src/evals/markdown-report.ts`) names each case's scenario and no longer holds a helper
+  address. The five case files gained their scenario, and `evals/cases/thin-description.json`
+  was added. `SMOKE_CASES_DIRECTORY` added to `src/config/config.ts`. Tests in
+  `tests/evals/cases.test.ts` and `tests/evals/smoke-command.test.ts`, seen to fail with the
+  client pointed back at the address in the settings. Nothing under `performance/` was changed
+  and no run was kept for this change.
 - 2026-12-23: A pass whose helper fails is now a failed pass, in the commit that adds this
   entry, because the email graph no longer writes an email without the helper's answer
   (`plans/10-agent.md`). `src/evals/pass.ts` takes the helper's answer of a produced email from

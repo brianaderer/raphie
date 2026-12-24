@@ -11,6 +11,7 @@ import { type HelperAnswer, Tone } from "../agent/email-state.ts";
 import { EmailStep } from "../agent/email-steps.ts";
 import { companyInfoSegment } from "../agent/prompt/company-info.ts";
 import { toneText } from "../agent/prompt/tone.ts";
+import type { StandInScenario } from "../cli/stub-flag.ts";
 import type { RunRecorder, StoredResponse } from "../database/recorder.ts";
 import { AttemptOutcomeKind } from "../events/events.ts";
 import type { GuardsReport } from "../guards/guards.ts";
@@ -27,13 +28,20 @@ import type { VectorBook } from "./vector-book.ts";
 
 /**
  * One pass of the suite: the real email graph runs once on the case, under a run key of its own,
- * through the handler and the real helper; then every check is run on what it produced and the
+ * through the handler and the helper's stand-in playing the case's scenario; then every check is run on what it produced and the
  * email is scored. A pass that produces no email is a result too, with its reason.
  */
 
+/** The helper's stand-in while it plays one scenario, with the client that asks it. */
+export interface HelperInPlay {
+  helper: GoToMarketHelper;
+  close(): Promise<void>;
+}
+
 export interface PassParts {
   handler: ModelRequestHandler;
-  helper: GoToMarketHelper;
+  /** Starts the helper's stand-in on a scenario; the pass closes it when the run has ended. */
+  helperPlaying(scenario: StandInScenario): Promise<HelperInPlay>;
   recorder: RunRecorder;
   checkpointer: Checkpointer;
   settings: EmailSettings;
@@ -80,15 +88,19 @@ interface RunOfTheGraph {
 async function runTheGraph(smokeCase: SmokeCase, parts: PassParts): Promise<RunOfTheGraph> {
   const runKey = randomUUID();
   const guards = new RecordingGuards(EMAIL_CONDITIONS);
-  const emailParts: EmailParts = { ...parts, guards, embedder: parts.handler };
-  const written = await writtenOrWhyNot(runKey, smokeCase, emailParts);
-  return {
-    runKey,
-    written,
-    helper: await helperAnswerOf(runKey, emailParts),
-    drafts: guards.reports.map(draftReportOf),
-    stored: await parts.recorder.responsesOf(runKey),
-  };
+  const playing = await parts.helperPlaying(smokeCase.helperScenario);
+  const emailParts = { ...parts, helper: playing.helper, guards, embedder: parts.handler };
+  try {
+    return {
+      runKey,
+      written: await writtenOrWhyNot(runKey, smokeCase, emailParts),
+      helper: await helperAnswerOf(runKey, emailParts),
+      drafts: guards.reports.map(draftReportOf),
+      stored: await parts.recorder.responsesOf(runKey),
+    };
+  } finally {
+    await playing.close();
+  }
 }
 
 function draftReportOf(report: GuardsReport): DraftReport {

@@ -13,7 +13,9 @@ answer for six of the hints whether or not it knows the company, and the mock dr
 the confidence, at random, so either side of the confidence line can be reached with any name. The
 stub stays, and the tests use the stub.
 
-A person starts it with `--helper-stub modelled` ([cli.md](cli.md)). It makes one real model call
+It is the scenario `modelled` of the stand-in helper, which `write-email` and `test-endpoint`
+ask when neither the flag nor `HELPER_STUB` names another ([cli.md](cli.md)); a smoke case may
+name it too ([evals.md](evals.md)). It makes one real model call
 for each helper request it works on, and needs `OPENAI_API_KEY`.
 
 ## Public interface
@@ -73,8 +75,8 @@ The mock imports nothing from LangChain and no provider. It names `CompanyAnswer
 
 ## Used by
 
-- `src/cli/helper-stand-in.ts` ([cli.md](cli.md)), which puts it together for
-  `--helper-stub modelled`.
+- `src/cli/helper-stand-in.ts` ([cli.md](cli.md)), which puts it together for the scenario
+  `modelled`, for a command and for a pass of the smoke suite.
 - `tests/helper-mock/helper-mock.test.ts`, `tests/helper-stub/helper-stub.test.ts` and
   `tests/support/held-answer-abandoned.ts`.
 

@@ -13,7 +13,7 @@ environment variable itself. `src/cli.ts` passes the process's environment in.
 | Name | What it does |
 |---|---|
 | `loadEnvironmentFile(path?)` | Copies the variables in `.env` into the process's environment. A variable that is already set wins over the file. A missing file is not an error. |
-| `readSettings(environment)` | Answers with `Settings`: the requester's four limits (`requestPolicy`), the log's folder, least level and the secret values it must hide (`log`), the database's settings (`database`: `url` when `DATABASE_URL` is set, and the tool's own Postgres's `embedded` folder and port) the helper's address (`helperUrl`), and the two lines between the helper's three confidence treatments (`helperConfidenceLines`: `high` and `low`, read by [the agent](agent.md)), the slow limit of an attempt on the helper (`helperSlowAlertMs`, for [the helper client](helper.md)), and the most drafts of one email (`maxDrafts`, for the email graph). |
+| `readSettings(environment)` | Answers with `Settings`: the requester's four limits (`requestPolicy`), the log's folder, least level and the secret values it must hide (`log`), the database's settings (`database`: `url` when `DATABASE_URL` is set, and the tool's own Postgres's `embedded` folder and port) the helper's address (`helperUrl`, present only when a person set `HELPER_URL`; the program holds no address of its own), and the two lines between the helper's three confidence treatments (`helperConfidenceLines`: `high` and `low`, read by [the agent](agent.md)), the slow limit of an attempt on the helper (`helperSlowAlertMs`, for [the helper client](helper.md)), and the most drafts of one email (`maxDrafts`, for the email graph). |
 | `readOpenAiKey(environment)` | Answers with the key, or raises `MissingSettingError` or `MalformedSecretError`. |
 | `readOpenAiBaseUrl(environment)` | Answers with the address in `OPENAI_BASE_URL`, or `undefined` when it is not set. |
 | `readOpenAiPromptCaching(environment)` | Answers whether the OpenAI provider's prompt caching is on: true when `OPENAI_PROMPT_CACHING` is unset, empty or `on`, false when it is `off`; anything else raises `InvalidSettingError`. |
@@ -81,8 +81,9 @@ variable, and `README.md` explains each.
 
 | Variable | Default |
 |---|---|
-| `OPENAI_API_KEY` | none; needed only by `test-model` and by `--helper-stub modelled` |
-| `HELPER_URL` | the endpoint in the brief |
+| `OPENAI_API_KEY` | none; needed by `test-model`, by `write-email`, by the smoke suite, and by the stand-in helper's `modelled` scenario |
+| `HELPER_STUB` | none, which leaves the stand-in helper on `modelled`; read by `readHelperStubScenario` |
+| `HELPER_URL` | none: `Settings` then has no `helperUrl`, and the tool asks its own stand-in helper |
 | `HELPER_ATTEMPT_TIMEOUT_MS` | `20000` |
 | `HELPER_MAX_ATTEMPTS` | `3` |
 | `HELPER_TOTAL_BUDGET_MS` | `60000` |

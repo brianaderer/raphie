@@ -23,8 +23,13 @@ command is named; the others exercise the parts it is built on.
 | `show-log [file]` | Prints a log file in readable form; today's, unless a file is named. |
 
 `--helper-stub [scenario]` or `--helper-stub=<scenario>`, before the command, answers for the helper
-from a stand-in during this run ([helper-stub.md](helper-stub.md)). With no scenario it plays
-`as-specified`. It wins over `HELPER_URL`. The scenario `modelled` is the helper mock
+from the stand-in on that scenario during this run ([helper-stub.md](helper-stub.md)). With no
+scenario it plays `as-specified`. Without the flag, a command that asks the helper (`write-email`,
+`test-endpoint`; marked `asksTheHelper` in its `Command`) still gets the stand-in: on the scenario
+`HELPER_STUB` names, else on `modelled`. Only when a person set `HELPER_URL`, and neither the
+flag nor `HELPER_STUB` names a scenario, is that address asked and no stand-in started. A
+`HELPER_STUB` that is no scenario ends the program with exit code 2, naming the variable and the
+scenarios. The scenario `modelled` is the helper mock
 ([helper-mock.md](helper-mock.md)), which makes one real model call per helper request and needs
 `OPENAI_API_KEY`; without it the program stops with exit code 2, naming the variable, before the
 stand-in starts.
@@ -43,7 +48,9 @@ message repeats the value.
 ## How it works
 
 **`src/cli.ts`** takes the flag off the front, through `src/cli/stub-flag.ts`, looks the command up in its list, loads `.env`, reads
-the settings and starts the stand-in when it was asked for. It hands the command a
+the settings, works out the stand-in's scenario (`scenarioFor`: the flag's, else for a command
+that asks the helper the one `readHelperStubScenario` gives, else `modelled` when the settings
+hold no helper address) and starts the stand-in when there is one. It hands the command a
 `CommandContext`: the settings, with the helper's address already the stand-in's when there is
 one, the environment, for settings that only some commands need, the name of the scenario being
 played, if any, and `withDatabase(work)`, which opens the database ([database.md](database.md)),
@@ -128,6 +135,8 @@ person the path. When the stand-in is answering, `test-endpoint` says so before 
 ## Used by
 
 - `npm run cli`, through `tsx`, and `npm start`, through the copy compiled to `dist/`.
+- [The smoke suite](evals.md), which starts the stand-in for each pass with `startHelperStandIn`
+  and takes the scenario names from `src/cli/stub-flag.ts`.
 - The tests in `tests/cli/`, which run it as a real child process (`tests/support/run-cli.ts`). The
   child runs in an empty folder and is given none of the developer's `HELPER_`, `OPENAI_`, `LOG_` or
   `DATABASE_` settings. The helper's, OpenAI's and the database's addresses point at a local port that nothing answers, unless the

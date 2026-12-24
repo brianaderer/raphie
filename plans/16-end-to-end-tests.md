@@ -154,8 +154,7 @@ asked at the terminal, and the helper stand-in's scenario by the program's own f
 | `apexpay-warm` | Jane Doe, ApexPay Gaming, the brief's description, warm | `low-confidence` | the other tone, and the treatment with the fewest hints |
 | `helper-down` | as `riverline-direct` | `always-unavailable`, its retries shortened by the helper's limit settings | no email is written, the failure is reported and the exit code is 1 (row C15; decided 2026-12-23, below). *(Superseded: the email is written from the description alone.)* |
 
-`helper-down` is the case every real user meets today, since the real helper answers 503 to every
-request (`docs/helper-endpoint-outage.md`). It makes no model request on any path, so its
+`helper-down` is the case of a helper that answers 503 to every request. It makes no model request on any path, so its
 recording holds no exchange, only the outcome: the lines printed, the exit code and the stored
 run.
 

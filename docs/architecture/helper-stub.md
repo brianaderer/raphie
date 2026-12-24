@@ -36,7 +36,10 @@ The flag's fifth scenario, `modelled`, is not the stub's: it is [the helper mock
 served by this module's server, whose hints are made up by a model and whose confidence is drawn
 at random.
 
-A person starts it with the `--helper-stub` flag ([cli.md](cli.md)).
+The program starts it for every command that asks the helper: on the scenario the
+`--helper-stub` flag names, else the one `HELPER_STUB` names, else `modelled`
+([cli.md](cli.md)). The smoke suite starts it for each pass, on the scenario the case names
+([evals.md](evals.md)).
 
 ## How it works
 

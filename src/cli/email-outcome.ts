@@ -2,7 +2,7 @@ import { EveryDraftRejectedError, ModelFailedError } from "../agent/email-errors
 import type { WrittenEmail } from "../agent/email-graph.ts";
 import type { AlignmentScore } from "../guards/alignment.ts";
 import { ConditionCouldNotRunError } from "../guards/guards.ts";
-import { HelperUnavailableError } from "../helper/helper-client.ts";
+import { HelperAnswerUnreadableError, HelperUnavailableError } from "../helper/helper-client.ts";
 import { printRequestFailure } from "./attempts.ts";
 
 /**
@@ -39,7 +39,9 @@ export function showFailure(failure: unknown, runKey: string): void {
 
 function showHelperUnavailable(failure: HelperUnavailableError): void {
   console.error(
-    "No email: the helper was unavailable, and no email is written without its answer.",
+    failure instanceof HelperAnswerUnreadableError
+      ? "No email: the helper's answer could not be read, and no email is written without it."
+      : "No email: the helper was unavailable, and no email is written without its answer.",
   );
   printRequestFailure(failure);
 }

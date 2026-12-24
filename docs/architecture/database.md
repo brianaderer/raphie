@@ -47,7 +47,10 @@ and then stops it, so a late start never leaves a server running.
 
 **Migrations.** `drizzle-kit` writes them: after a change to `src/database/schema.ts`,
 `npm run database:migration` compares the declaration with the last migration and writes the
-difference as a new numbered file in `migrations/`. A migration is never edited once applied.
+difference as a new numbered file in `migrations/`. A migration is never edited once applied,
+and the three released on `main` (`0000` to `0002_emails_without_a_subject.sql`) are kept byte
+for byte; `0003_emails_without_a_sender.sql` drops `sender_name`, and `0004` adds `graph`, with
+one statement written by hand after drizzle-kit's to name the runs recorded before it.
 At start-up each migration not yet applied is handed to drizzle on its own, so each runs in a
 transaction of its own and is recorded in drizzle's table, `drizzle.__drizzle_migrations`. One
 that fails is rolled back, those before it stay, nothing after it runs, and the error names it.
@@ -55,7 +58,9 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
 
 **The tables.**
 - `pipeline_runs`: one row per run, keyed by `run_key`, with `graph` (the name of the graph that
-  made it, `hello` or `email`; `hello` for the runs from before the column, migration 0003),
+  made it, `hello` or `email`; for the runs from before the column, migration
+  `migrations/0004_runs_name_their_graph.sql` writes `email` where the run's input names a
+  company, as only the email graph's does, and `hello` otherwise),
   `status` (started, succeeded, failed), `input`, `started_at`, `finished_at` (UTC to the
   millisecond, from the program's clock, like every other time the tool stores), `failure`.
   Starting a run under a key already recorded is refused (`RunKeyTakenError`, from Postgres's

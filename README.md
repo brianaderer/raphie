@@ -400,7 +400,7 @@ npm run check
 
 This runs everything a change must pass: the linter, the type check, the tests with coverage, the
 end-to-end tests from their recordings (below), and the build. It needs no network and no key. You should see a line such as
-`Test Files  67 passed (67)` with none failed, a coverage summary, then `Test Files  2 passed (2)` for the end-to-end tests, and no error after the build. The linter also prints
+`Test Files  72 passed (72)` with none failed, a coverage summary, then `Test Files  3 passed (3)` for the end-to-end tests, and no error after the build. The linter also prints
 `Found 1 info`, which is not a failure. The tests run the same whatever is in your `.env`.
 
 The tests run against a real Postgres. Before they start, one is brought up in a temporary folder
@@ -423,10 +423,16 @@ database and the real checkpointer. Only the model is either the real one or a r
 This is a first version: the framework and the basic cases, and it is expected to be improved on.
 The cases are the email command on the brief's two examples (the first direct with the helper's
 stand-in at high confidence, the second warm at low confidence), the first example again with the
-helper always unavailable, which is what every real user meets today, and the `test-model`
-command saying hello. A fuller version adds a case that resumes a run once the `resume` command
-exists, a check against the real helper, a case whose recording holds a rejected draft and its
-rewrite, and more cases than the basics. The plan is `plans/16-end-to-end-tests.md`.
+helper always unavailable, which is what every real user meets today, the `test-model`
+command saying hello, and five cases of `resume`: a finished `test-model` run resumed from its
+last checkpoint, which sends nothing and prints the saved answer; one resumed from its first
+checkpoint, which sends the model the same request again; a `write-email` run resumed from its
+last checkpoint, from the one holding the helper's hints and from the one holding the passed
+draft, which sends nothing, then the first draft's request again, then the score's request again
+with the same email printed; a checkpoint id the run does not have; and a run key no run has.
+The last two end with exit code 2, send nothing and create no run. A fuller version adds a check
+against the real helper, a case whose recording holds a rejected draft and its rewrite, and more
+cases than the basics. The plan is `plans/16-end-to-end-tests.md`.
 
 | Command | What it needs | What it does |
 |---|---|---|
@@ -438,7 +444,7 @@ The key is read from the environment, not from `.env`, so load it first in the s
 example `set -a && . ./.env && set +a && npm run test:e2e:hot`. Hot and record refuse to run when
 `CI` is set or the key is missing.
 
-The cold run should end with `Tests  4 passed (4)`. When the program sends something the recording
+The cold run should end with `Tests  9 passed (9)`. When the program sends something the recording
 does not hold, for example because a prompt's text changed, the case fails with a message that
 names the request, where it first differs from the recording, and the command to record it again:
 

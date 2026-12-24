@@ -375,6 +375,9 @@ its options, the program with no command running it, and its exit codes.
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: `resume` driven end to end for both graphs, in ca80fc3
+  (`tests/e2e/resume.e2e.test.ts`, `plans/16-end-to-end-tests.md`), including a run key and a
+  checkpoint id that name nothing: exit 2, nothing sent, no run created.
 - 2026-12-23: Built, in the commit that adds this entry: `write-email --resume` removed, as the
   Decided entry on the one resume requires. `src/cli/email-inputs.ts` no longer reads the
   option, so `write-email --resume <key>` is an unknown option, exit 2; `src/cli/write-email.ts`

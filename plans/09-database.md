@@ -164,11 +164,15 @@ change: the tests start their own from the package, which `npm ci` installs on L
 ## Open in this plan
 
 - OPEN-41 *(gap, not an owner call)*: nothing writes a row to the `emails` table, so a run that printed an email has no email row.
+- OPEN-44 *(gap, not an owner call)*: the alignment score's embeddings request is not stored under the run, so the record of a run lacks one of its calls.
 
 The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The runs table keeps its `graph` column for now; nothing is changed (OPEN-42). A
+  later move onto LangGraph's own facilities is left open in
+  `plans/17-moving-further-onto-langgraph.md`.
 - 2026-12-23: The `emails` table has no subject column. The email has no subject line, so the
   column was never used.
 - 2026-12-23: Every call and every response is stored whole under the run's key, each with
@@ -187,6 +191,8 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The ruling that the `graph` column stays recorded, in the commit that adds this
+  entry. Nothing built.
 - 2026-12-23: The migrations made to follow the released line, in the commit that adds this
   entry. `build/email` reaches `main` first, so its
   `migrations/0002_emails_without_a_subject.sql` and its snapshot are published history and are

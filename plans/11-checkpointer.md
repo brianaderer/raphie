@@ -1,6 +1,6 @@
 # 11 — Checkpointer (DRAFT)
 
-[← Index](00-index.md) · [09 Database](09-database.md) · [10 Agent](10-agent.md) · [12 Guards](12-guards.md) · [Open questions](90-open-questions.md)
+[← Index](00-index.md) · [09 Database](09-database.md) · [10 Agent](10-agent.md) · [12 Guards](12-guards.md) · [17 Moving further onto LangGraph](17-moving-further-onto-langgraph.md) · [Open questions](90-open-questions.md)
 
 ## Goal
 
@@ -109,7 +109,8 @@ is LangGraph's.
 **Which graph made a run**: the runs table's `graph` column, `hello` or `email`, written when
 the run starts (migration `migrations/0004_runs_name_their_graph.sql`, which names an earlier
 run `email` when its input names a company, as only the email graph's does, and `hello`
-otherwise). Where this is recorded is logged as OPEN-42.
+otherwise). The column stays for now (OPEN-42); moving it into LangGraph's own checkpoint
+metadata is the first candidate in `plans/17-moving-further-onto-langgraph.md`, left open.
 
 **The model a run first used**: chosen by the request handler as the run starts and saved in
 the graph's state, so it is in every checkpoint. Every call the run makes, every call rebuilt
@@ -179,12 +180,19 @@ Written first, against a real Postgres:
 
 - OPEN-26: a checkpoint that cannot be saved does not stop the run with an error naming the
   step.
-- OPEN-42: where a run records which graph made it (built as a column on the runs table).
+- OPEN-43: how far, and when, to move onto LangGraph's own facilities
+  (`plans/17-moving-further-onto-langgraph.md`); left open and not being worked on.
 
 The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The run's row keeps the `graph` column for now; nothing is changed. Which graph made
+  a run is a fact about the run, said once, and the viewer stays out of LangGraph's own tables
+  (OPEN-42).
+- 2026-12-23: The system leans on LangGraph only lightly today; as it grows, the intent is to
+  move fully onto LangGraph's own facilities. That move is not being acted on now and is left
+  open (OPEN-43, `plans/17-moving-further-onto-langgraph.md`).
 - 2026-12-23: A resume asks for the model the run first used. The model is saved in the run's
   state when the run starts, so every checkpoint holds it, and every call and every resume asks
   the request handler for it (OPEN-28).
@@ -221,6 +229,17 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The rulings on where a run records its graph and on moving further onto LangGraph
+  recorded, with the stub plate `plans/17-moving-further-onto-langgraph.md`, in the commit that
+  adds this entry. Nothing built.
+- 2026-12-23: The resume driven end to end, in ca80fc3: `tests/e2e/resume.e2e.test.ts` runs a
+  finished `test-model` run resumed from its last checkpoint (nothing sent, the saved answer
+  printed), one resumed from its first (the identical request sent again), a `write-email` run
+  resumed from its last checkpoint and from the ones holding the hints and the passed draft, a
+  checkpoint the run does not have and a run key no run has (exit 2, nothing sent, no run
+  created), against recordings (`plans/16-end-to-end-tests.md`). The migration that adds
+  `graph` is now `migrations/0004_runs_name_their_graph.sql` (f1b594b), after the released
+  `0002_emails_without_a_subject.sql`, and names the email runs recorded before it `email`.
 - 2026-12-23: Built, in d7b1b8d, 4b71b8e, 99994d4 and 4ead97b, the one resume and the model a
   run first used. `resumeRun` in `src/agent/resume.ts` is the only code that continues a run;
   `resumeHello` and `resumeEmail` call it, and `resume <run key> [--from <checkpoint id>]`

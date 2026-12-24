@@ -30,6 +30,7 @@ How a model request passes through them:
 ```mermaid
 flowchart LR
   C[cli: test-model] --> G[agent: hello graph] --> H[model: handler]
+  W[cli: write-email] --> E
   RS[cli: resume] --> RR[agent: resumeRun] --> G
   RR --> E
   E[agent: email graph] --> H

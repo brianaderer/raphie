@@ -94,13 +94,15 @@ Its real use begins once a command writes an email.
 
 ## Open in this plan
 
-- OPEN-42: where a run records which graph made it, which the viewer reads to open the run
-  with that graph (built as a column on the runs table).
+Nothing logged. Where a run records its graph, which the viewer reads to open the run with that
+graph, is ruled (OPEN-42): the runs table's `graph` column, for now.
 
 The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The run's row keeps the `graph` column for now, and the viewer reads it there,
+  staying out of LangGraph's own tables (OPEN-42; `plans/17-moving-further-onto-langgraph.md`).
 - 2026-12-23: An unfinished run is resumed with the one `resume` command; the viewer resumes
   nothing and has no resume option of its own (`plans/11-checkpointer.md`).
 - 2026-12-23: The tool has an email viewer at the command line: the person selects from the
@@ -114,6 +116,8 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The ruling on where a run records its graph recorded, in the commit that adds
+  this entry. Nothing built.
 - 2026-12-23: Built, in 4b71b8e: a recorded prompt carries the graph that ran it, read from
   the runs table's `graph` column, and the viewer reads a run with that graph
   (`src/agent/saved-runs.ts`): a hello run's saved answer, or an email run's saved email and

@@ -1,6 +1,6 @@
 # 10 — Agent (DRAFT)
 
-[← Index](00-index.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [11 Checkpointer](11-checkpointer.md) · [12 Guards](12-guards.md) · [02 Command line](02-command-line.md) · [Open questions](90-open-questions.md)
+[← Index](00-index.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [11 Checkpointer](11-checkpointer.md) · [12 Guards](12-guards.md) · [02 Command line](02-command-line.md) · [17 Moving further onto LangGraph](17-moving-further-onto-langgraph.md) · [Open questions](90-open-questions.md)
 
 ## Goal
 
@@ -404,6 +404,12 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The run's row keeps the `graph` column for now; nothing is changed. Which graph made
+  a run is a fact about the run, said once, and the viewer stays out of LangGraph's own tables
+  (OPEN-42).
+- 2026-12-23: The system leans on LangGraph only lightly today; as it grows, the intent is to
+  move fully onto LangGraph's own facilities. That move is not being acted on now and is left
+  open (OPEN-43, `plans/17-moving-further-onto-langgraph.md`).
 - 2026-12-23: The model a run first used is saved in the graph's state as the run starts, and
   every call the run makes, and every resume, asks the request handler for that model, whatever
   it would choose now (`plans/11-checkpointer.md`, OPEN-28).
@@ -450,6 +456,11 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The rulings on where a run records its graph and on moving further onto LangGraph
+  recorded, with the stub plate `plans/17-moving-further-onto-langgraph.md`, in the commit that
+  adds this entry. Nothing built.
+- 2026-12-23: In 71f167f, `inputsSavedUnder` is removed from `src/agent/email-graph.ts`: no
+  command reads a run's inputs to resume it, as `resume` continues the run from its checkpoint.
 - 2026-12-23: The line that built the alignment step and the salutation condition
   (`build/email`, 62f4625) joined this one, in the merge commit that adds this entry: the email
   graph keeps the model the run first used and only starts new runs, as built here, and gains

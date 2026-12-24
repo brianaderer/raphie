@@ -58,7 +58,7 @@ export class HelloRunPrinter {
     } catch (error) {
       if (isForThePersonToFix(error)) throw error;
       runLine.printOnce();
-      printFailure(error);
+      printFailure(error, secretValues);
       return EXIT_FAILED;
     }
   }
@@ -70,7 +70,7 @@ function printAnswer(answer: HelloAnswer): void {
   console.log(`Attempts: ${answer.attempts}`);
 }
 
-function printFailure(error: unknown): void {
+function printFailure(error: unknown, secretValues: readonly string[]): void {
   if (!(error instanceof Error)) throw error;
-  printRequestFailure(error);
+  printRequestFailure(error, secretValues);
 }

@@ -84,7 +84,7 @@ async function callAndReport(call: EndpointCall, context: CommandContext): Promi
     printResult(await requester.send({ method: "POST", ...call }));
     return EXIT_OK;
   } catch (error) {
-    printFailure(error);
+    printFailure(error, settings.log.secretValues);
     return EXIT_FAILED;
   } finally {
     console.log(`Log: ${logger.filePath}`);
@@ -99,9 +99,9 @@ function printResult(result: RequestResult): void {
   console.log(JSON.stringify(result.body, null, JSON_INDENT));
 }
 
-function printFailure(error: unknown): void {
+function printFailure(error: unknown, secretValues: readonly string[]): void {
   const isRequestFailure =
     error instanceof RequestRejectedError || error instanceof RequestBudgetSpentError;
   if (!isRequestFailure) throw error;
-  printRequestFailure(error);
+  printRequestFailure(error, secretValues);
 }

@@ -36,7 +36,7 @@ export function showFailure(
     showEveryDraftRejected(failure, secretValues);
     return;
   }
-  if (failure instanceof ModelFailedError) printRequestFailure(failure);
+  if (failure instanceof ModelFailedError) printRequestFailure(failure, secretValues);
   else if (isSaidInItsMessage(failure)) console.error(failure.message);
   else throw failure;
   console.error(`To resume it: npm run cli -- resume ${runKey}`);

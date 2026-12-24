@@ -159,6 +159,9 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry: a failed request's message and its attempts'
+  lines are printed with the secret values removed; a key a service repeated in its error body
+  was printed on standard error (reproduced with `test-model` and a stand-in answering 401).
 - 2026-12-23: In the commit that adds this entry: `SecretValueStream` added; `test-model`'s live
   text, `resume`'s print of a saved hello answer, and the email and rejected draft `write-email`
   and `resume` print now remove the secret values, as `show-email` already did. Tests in

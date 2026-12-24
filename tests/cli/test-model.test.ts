@@ -188,6 +188,12 @@ describe("test-model, when a service repeats the key back", () => {
     error: { message: `Incorrect API key provided: ${KEY}` },
   });
 
+  test("the key is not printed, though the service's answer that held it is", async () => {
+    const result = await testModel([REPEATS_THE_KEY]);
+    expect(result.stderr).toContain("Incorrect API key provided");
+    expect(everythingPrinted(result)).not.toContain(KEY);
+  });
+
   test("the key is in no log file, though the answer that held it is", async () => {
     await testModel([REPEATS_THE_KEY]);
     const logs = readdirSync(logFolder).map((file) => readFileSync(join(logFolder, file), "utf8"));

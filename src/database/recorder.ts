@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
-import { wordsOf } from "../guards/sentences.ts";
 import { withSecretsHidden, withSecretValuesRemoved } from "../logger/secrets.ts";
+import { wordsOf } from "../text/words.ts";
 import type { Database } from "./database.ts";
 import { apiResponses, emails, pipelineRuns } from "./schema.ts";
 

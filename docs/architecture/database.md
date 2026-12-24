@@ -92,7 +92,7 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
   that answered without a confidence leaves `hints_confidence` null. No email is written without
   the helper's answer, so the writer always fills `hints`. `word_count` is the number of words in the body
   as stored, a word being whatever stands between spaces, as the guards count one (`wordsOf` in
-  `src/guards/sentences.ts`). `created_at` is the database's clock at the insert. The email
+  `src/text/words.ts`). `created_at` is the database's clock at the insert. The email
   graph's last step, `store`, is what calls `storeEmail` ([agent.md](agent.md)): one row for each
   email a run's steps produce, written before the run is marked succeeded, and none for a run
   that fails or for a finished run resumed, which runs no step.
@@ -149,8 +149,8 @@ or the start has failed.
 - `drizzle-kit`, as a command, to write migrations.
 - [The logger](logger.md)'s hiding of secrets, by field name and by value (`withSecretsHidden` and
   `withSecretValuesRemoved`), and types from [configuration](config.md).
-- [The guards](guards.md)' `wordsOf` (`src/guards/sentences.ts`), so an email's word count is
-  counted as the guards count words.
+- [Text](text.md): `wordsOf` (`src/text/words.ts`), so an email's word count is counted as the
+  guards count words.
 - [Failures](failures.md): `keepingTheFirstFailure`, in `src/database/embedded-postgres.ts`.
 
 ## Used by

@@ -1,11 +1,13 @@
+import { wordsOf } from "../text/words.ts";
+
 /**
- * The one definition of a sentence and a word that every condition shares, so no two conditions
+ * The one definition of a sentence that every condition shares, so no two conditions
  * can disagree about where a sentence ends (plans/12-guards.md, Data model).
  *
  * A sentence ends at a full stop, a question mark or an exclamation mark that a space, a new line
  * or the end of the email follows, and at every new line. Closing quotation marks and brackets
- * straight after the punctuation belong to the sentence they close. A word is a string broken by
- * spaces.
+ * straight after the punctuation belong to the sentence they close. A word is as
+ * src/text/words.ts defines it.
  */
 
 /** Titles written before a name: the full stop after one does not end a sentence. */
@@ -23,7 +25,6 @@ export const KNOWN_PREFIXES: readonly string[] = [
 const PREFIXES_IN_LOWER_CASE = new Set(KNOWN_PREFIXES.map((prefix) => prefix.toLowerCase()));
 const PUNCTUATION_THEN_SPACE = /[.?!]["'\u201d\u2019)\]]*(?=\s|$)/g;
 const NEW_LINE = /\r?\n/;
-const SPACES = /\s+/;
 const PUNCTUATION_AROUND_A_WORD = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
 
 export function sentencesOf(email: string): string[] {
@@ -31,10 +32,6 @@ export function sentencesOf(email: string): string[] {
     .split(NEW_LINE)
     .flatMap(sentencesOfLine)
     .filter((sentence) => sentence !== "");
-}
-
-export function wordsOf(sentence: string): string[] {
-  return sentence.split(SPACES).filter((word) => word !== "");
 }
 
 /** The first word as two rules compare it: in lower case, without the punctuation around it. */

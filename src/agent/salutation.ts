@@ -1,6 +1,7 @@
 import { salutationsIn } from "../guards/conditions/no-salutation-in-body.ts";
 import type { EmailFrame } from "../guards/guards.ts";
-import { KNOWN_PREFIXES, wordsOf } from "../guards/sentences.ts";
+import { KNOWN_PREFIXES } from "../guards/sentences.ts";
+import { wordsOf } from "../text/words.ts";
 import { type EmailInputs, Tone } from "./email-state.ts";
 
 /**

@@ -1,4 +1,4 @@
-# 09 — Database (DRAFT)
+# 09 — Database
 
 [← Index](00-index.md) · [04 Groundwork](04-groundwork.md) · [10 Agent](10-agent.md) · [11 Checkpointer](11-checkpointer.md) · [Open questions](90-open-questions.md)
 
@@ -228,6 +228,18 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: Marked as built, in the commit that adds this entry, now that the email graph
+  writes the `emails` table, which was what kept the draft mark. Checked: `src/database/` brings
+  the tool's Postgres up or reaches the one named, applies the migrations, and records runs,
+  responses and emails; the checkpointer's tables are in the same database; `tests/database/`,
+  `tests/agent/email-row.test.ts` and the end-to-end cases pass. Three items stay open and are
+  listed above: OPEN-43, OPEN-44 and OPEN-50. Items marked proposed in this plate were built as
+  written and stand as built, except those marked proposed on 2026-12-23 and 2026-12-24, which
+  await sign-off.
+- 2026-12-24: A move with no change in behaviour, in the commit that adds this entry: `wordsOf`,
+  the definition of a word by which a stored email's words are counted, moved from
+  `src/guards/sentences.ts` to `src/text/words.ts`, so `src/database/` imports nothing from
+  `src/guards/`. Documented in `docs/architecture/text.md`.
 - 2026-12-23: Built, in the commit that adds this entry: the email graph's last step, `store`
   (`src/agent/email-steps.ts`), calls `RunRecorder.storeEmail`, so `write-email` and a resume
   that produces an email each leave one row in `emails`. `ProducedEmail`, the writer's input,

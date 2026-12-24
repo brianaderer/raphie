@@ -1,5 +1,6 @@
+import { wordsOf } from "../../text/words.ts";
 import { issueOf, verdictOf, type WholeEmailCondition } from "../condition.ts";
-import { sentencesOf, wordsOf } from "../sentences.ts";
+import { sentencesOf } from "../sentences.ts";
 
 const MOST_WORDS_IN_A_SENTENCE = 30;
 

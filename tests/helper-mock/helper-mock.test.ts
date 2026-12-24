@@ -184,6 +184,18 @@ describe("a failed analysis", () => {
   });
 });
 
+describe("a mock given a hold whose shortest is above its longest", () => {
+  test("is not made, and the refusal names both settings", () => {
+    const create = () =>
+      createHelperMock({
+        analyse: async () => ({}),
+        holdRange: { shortestMs: LONG_HOLD_MS, longestMs: SHORT_HOLD_MS },
+        secretsToHide: [],
+      });
+    expect(create).toThrow(/HELPER_MOCK_SHORTEST_HOLD_MS.*HELPER_MOCK_LONGEST_HOLD_MS/);
+  });
+});
+
 /** Runs the abandoned-answer program and says how long it took to end. */
 function msToEndAfterAbandoning(modelMs: number): Promise<number> {
   const started = Date.now();

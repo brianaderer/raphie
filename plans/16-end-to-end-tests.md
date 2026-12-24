@@ -470,6 +470,19 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   confidence` and in `write-email apexpay warm low confidence`, and three in the `write-email`
   resume case. Only `outcome.storedRun.attempts` changed; the stored email rows and the
   exchanges are main's, and nothing was recorded again. The nine cases pass cold.
+- 2026-12-24: Built, in the commit that adds this entry: a fourth email case,
+  `write-email riverline direct low confidence` (`tests/e2e/write-email.e2e.test.ts`): the
+  inputs of the Riverline high-confidence case, unchanged, with the stand-in's `low-confidence`
+  scenario, so the suite again holds one company description written with and without the
+  helper's hints (`docs/challenge-criteria.md`, row C18). Since the unavailable helper stopped
+  ending in an email, the two emails written were of different companies. The cold case first
+  failed for want of a recording, naming the record command. The owner made the recording in
+  his own shell, from `621871a`, because the record path takes the key only from the
+  environment: `tests/e2e/recordings/write-email-riverline-direct-low-confidence.json`, two
+  model requests (one for the draft, one for embeddings), the first draft passing. No other
+  recording changed, and the cold path then passed all ten cases. With one word of the status
+  line changed in `src/cli/email-status.ts`, in a scratch change, the new cold case failed on
+  that line.
 - 2026-12-24: A hot run of every case, by hand, after the recordings below were made:
   `npm run test:e2e:hot` at `b6209d9`, with the real model and the stand-in helper. All nine
   cases passed (`Tests  9 passed (9)`, 43 seconds): `test-model says hello`; the three resumes of

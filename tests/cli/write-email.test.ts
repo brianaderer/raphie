@@ -16,7 +16,7 @@ import {
   modelWriting,
   PASSING_BODY,
 } from "../support/email-graph.ts";
-import { LocalServer, type Reply, replyAfter } from "../support/local-server.ts";
+import { LocalServer, type Reply, replyAfter, replyWith } from "../support/local-server.ts";
 import { OpenAiStandIn } from "../support/openai-stand-in.ts";
 import { type CliResult, runCli } from "../support/run-cli.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
@@ -132,19 +132,81 @@ describe("write-email, a run whose first draft passes", () => {
 });
 
 describe("write-email, when the helper fails or is slow", () => {
-  test("a helper that answers 503 on every attempt: the email is still written, and standard error says there were no hints", async () => {
+  test("a helper that answers 503 on every attempt: nothing on standard output; why, each attempt, the key and how to resume; exit 1", async () => {
     const result = await writeEmail({
       model: [modelWriting(PASSING_BODY)],
       helper: [HELPER_UNAVAILABLE],
     });
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    const positions = positionsIn(result.stderr, [
+      /^No email: the helper was unavailable, and no email is written without its answer\.$/m,
+      /^No usable answer after 3 attempt\(s\): answered, unavailable\.$/m,
+      /^ {2}attempt 3: answered, unavailable \(503\)/m,
+      /^To resume it: npm run cli -- resume \S+$/m,
+      /^Log: \S+$/m,
+    ]);
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(result.stderr.match(/^ {2}attempt \d: answered, unavailable \(503\)/gm)).toHaveLength(3);
+    expect(result.stderr).not.toMatch(A_STACK_TRACE);
+  });
+
+  test("a helper that answers 503 on every attempt: no draft is asked for, and the model is never called", async () => {
+    const result = await writeEmail({
+      model: [modelWriting(PASSING_BODY)],
+      helper: [HELPER_UNAVAILABLE],
+    });
+    expect(result.stderr).not.toMatch(/^Draft /m);
+    expect(result.stderr).not.toContain("description alone");
+    expect(openAi?.responsesReceived()).toHaveLength(0);
+    expect(openAi?.embeddingsReceived()).toHaveLength(0);
+  });
+
+  test("a helper whose answer is not hints: says the answer could not be read, asks once, writes nothing; exit 1", async () => {
+    const result = await writeEmail({
+      model: [modelWriting(PASSING_BODY)],
+      helper: [replyWith(200, ["not", "hints"])],
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatch(
+      /^No email: the helper's answer could not be read, and no email is written without it\.\nThe helper's answer is not an object of hints\.$/m,
+    );
+    expect(result.stderr).not.toContain("the helper was unavailable");
+    expect(result.stderr).not.toMatch(/^Draft /m);
+    expect(helper?.received).toHaveLength(1);
+    expect(openAi?.responsesReceived()).toHaveLength(0);
+  });
+
+  test("with HELPER_STUB naming a scenario and no flag: the stand-in answers, and HELPER_URL is never asked", async () => {
+    const result = await writeEmail({
+      model: [modelWriting(PASSING_BODY)],
+      helper: [HELPER_UNAVAILABLE],
+      environment: { HELPER_STUB: "low-confidence" },
+    });
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toBe(PASSING_EMAIL);
-    expect(result.stderr).toMatch(
-      /^No hints: .+\. The email is written from the description alone\.$/m,
-    );
-    expect(
-      result.stderr.match(/^· helper, attempt \d: answered, unavailable \(503\)/gm),
-    ).toHaveLength(3);
+    expect(result.stderr).toMatch(/^Hints: confidence 0\.15, /m);
+    expect(helper?.received).toHaveLength(0);
+  });
+
+  test("asking the stand-in: says so, and the scenario it plays, before the helper is asked", async () => {
+    const { stderr } = await writeEmail({
+      model: [modelWriting(PASSING_BODY)],
+      environment: { HELPER_STUB: "low-confidence" },
+    });
+    const [standIn, asking] = positionsIn(stderr, [
+      /^The helper's stand-in is answering, playing "low-confidence"\.$/m,
+      /^Asking the helper about /m,
+    ]);
+    expect(standIn).toBeGreaterThan(-1);
+    expect(standIn).toBeLessThan(asking ?? -1);
+  });
+
+  test("asking an address of the person's own: does not claim the stand-in is answering", async () => {
+    const { stderr } = await writeEmail({ model: [modelWriting(PASSING_BODY)] });
+    expect(stderr).not.toContain("stand-in");
   });
 
   test("a helper slower than its slow limit: a still-waiting line comes before the hints line", async () => {

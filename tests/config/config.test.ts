@@ -8,6 +8,7 @@ import {
   MalformedSecretError,
   MissingSettingError,
   readHelperMockHoldRange,
+  readHelperStubScenario,
   readOpenAiBaseUrl,
   readOpenAiKey,
   readOpenAiPromptCaching,
@@ -339,6 +340,40 @@ describe("the most drafts of one email", () => {
       expect(read).toThrow(/^GUARDS_MAX_DRAFTS/);
     },
   );
+});
+
+describe("the scenario HELPER_STUB names", () => {
+  const SCENARIOS = ["high-confidence", "modelled"];
+
+  test("is none when the variable is unset or empty", () => {
+    expect(readHelperStubScenario(NOTHING_SET, SCENARIOS)).toBeUndefined();
+    expect(readHelperStubScenario({ HELPER_STUB: "" }, SCENARIOS)).toBeUndefined();
+  });
+
+  test("is the variable's value when that is a scenario", () => {
+    expect(readHelperStubScenario({ HELPER_STUB: "modelled" }, SCENARIOS)).toBe("modelled");
+  });
+
+  test("a value that is no scenario is refused, naming the variable and the scenarios", () => {
+    const read = () => readHelperStubScenario({ HELPER_STUB: "on" }, SCENARIOS);
+    expect(read).toThrow(InvalidSettingError);
+    expect(read).toThrow(
+      'HELPER_STUB is set to "on", but it must be one of: high-confidence, modelled.',
+    );
+  });
+});
+
+describe("the helper's address", () => {
+  test("is none when HELPER_URL is unset or empty: the program has no address of its own to fall back on", () => {
+    expect(readSettings(NOTHING_SET).helperUrl).toBeUndefined();
+    expect(readSettings({ HELPER_URL: "" }).helperUrl).toBeUndefined();
+  });
+
+  test("is HELPER_URL when a person set it", () => {
+    expect(readSettings({ HELPER_URL: "http://127.0.0.1:1/x" }).helperUrl).toBe(
+      "http://127.0.0.1:1/x",
+    );
+  });
 });
 
 describe("the helper's slow limit", () => {

@@ -77,10 +77,10 @@ export const emails = pgTable("emails", {
   companyName: text("company_name").notNull(),
   tone: emailTone("tone").notNull(),
   companyDescription: text("company_description").notNull(),
-  /** The helper's answer as it was used; null when the helper gave none. */
+  /** The helper's answer as it was used. No email is written without one, so no new row holds null. */
   hints: jsonb("hints"),
   hintsUsed: boolean("hints_used").notNull(),
-  /** The helper's confidence that decided whether the hints were used; null with no hints. */
+  /** The helper's confidence that decided whether the hints were used; null when its answer gave none. */
   hintsConfidence: doublePrecision("hints_confidence"),
   body: text("body").notNull(),
   wordCount: integer("word_count").notNull(),

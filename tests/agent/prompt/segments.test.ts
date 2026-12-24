@@ -46,7 +46,7 @@ const ANOTHER_RUN: EmailState = {
     companyDescription: "An online casino with bonus disputes",
     tone: Tone.Warm,
   },
-  helper: { kind: "failed", reason: "503 on every attempt" },
+  helper: answered({ ...HINTS, confidence: 0.1 }),
   drafts: [draft(1, issue("rule one", "here")), draft(2, issue("rule two", "there"))],
 };
 
@@ -153,19 +153,13 @@ describe("company_info", () => {
   });
 
   test("follows the treatment stored with the hints, not the lines of the moment", () => {
-    const helper = { kind: "answered" as const, hints: HINTS, treatment: HintTreatment.LikelyKind };
+    const helper = { hints: HINTS, treatment: HintTreatment.LikelyKind };
     expect(companyInfo(firstDraftState({ helper }))).toBe(companyInfo(withConfidence(0.5)));
   });
 
   test("the three treatments give three different texts", () => {
     const texts = new Set([0.85, 0.5, 0.1].map((value) => companyInfo(withConfidence(value))));
     expect(texts.size).toBe(3);
-  });
-
-  test("when the helper failed, it says nothing else is known, as below the lower line", () => {
-    const failed = firstDraftState({ helper: { kind: "failed", reason: "503 three times" } });
-    expect(companyInfo(failed)).toBe(companyInfo(withConfidence(0.1)));
-    expect(companyInfo(failed)).not.toContain("503");
   });
 
   test.each([
@@ -202,9 +196,7 @@ describe("company_info", () => {
 });
 
 function firstDraftStateHints() {
-  const { helper } = firstDraftState();
-  if (helper.kind !== "answered") throw new Error("the first-draft state has hints");
-  return helper.hints;
+  return firstDraftState().helper.hints;
 }
 
 describe("background", () => {
@@ -215,6 +207,15 @@ describe("background", () => {
       backgroundSegment(ANOTHER_RUN),
     ]);
     expect(texts.size).toBe(1);
+  });
+
+  test("holds a part on the industry under its own heading, after the part on Raphie, the same on every run", () => {
+    const text = backgroundSegment(firstDraftState());
+    const subHeadings = text.split("\n").filter((line) => line.startsWith("### "));
+    const partOnRaphie = text.slice(0, text.indexOf("\n### "));
+    expect(subHeadings.some((heading) => /industry/i.test(heading))).toBe(true);
+    expect(partOnRaphie).toContain("Raphie");
+    expect(backgroundSegment(ANOTHER_RUN)).toBe(text);
   });
 });
 

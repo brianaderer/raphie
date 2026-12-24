@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
@@ -37,7 +37,9 @@ const ONE_EXAMPLE = ["--cases", "brief-operator"];
 let databaseUrl: string;
 let scratch: string;
 let model: ModelStandIn | undefined;
-let helper: LocalServer | undefined;
+// Where HELPER_URL points in every test. The suite plays each case's answer through the
+// program's own stand-in helper, so nothing may ever arrive here.
+let helperAddressInTheEnvironment: LocalServer | undefined;
 
 beforeAll(async () => {
   databaseUrl = await createTestDatabase();
@@ -49,21 +51,32 @@ beforeEach(() => {
 
 afterEach(async () => {
   await model?.close();
-  await helper?.close();
+  await helperAddressInTheEnvironment?.close();
   model = undefined;
-  helper = undefined;
+  helperAddressInTheEnvironment = undefined;
   removeScratchFolder(scratch);
 });
 
 interface StandIns {
   writing?: Reply[];
   embedding?: Reply[];
-  helperReply?: Reply;
 }
 
-async function startStandIns({ writing, embedding, helperReply }: StandIns = {}) {
+async function startStandIns({ writing, embedding }: StandIns = {}) {
   model = await ModelStandIn.start({ writing: writing ?? [modelWriting(PASSING_BODY)], embedding });
-  helper = await LocalServer.answering(helperReply ?? replyWith(200, HIGH_CONFIDENCE_HINTS));
+  helperAddressInTheEnvironment = await LocalServer.answering(
+    replyWith(200, { from: "elsewhere" }),
+  );
+}
+
+/** A folder holding one case, whose helper scenario is the one named. */
+function casesFolderWithOneCasePlaying(helperScenario: string): string {
+  const folder = join(scratch, "cases");
+  mkdirSync(folder);
+  const inputs = readCases().find((each) => each.name === "brief-operator")?.inputs;
+  const only = { why: "A case written by a test.", inputs, helperScenario };
+  writeFileSync(join(folder, "written-by-a-test.json"), JSON.stringify(only));
+  return folder;
 }
 
 function everySetting(more: Record<string, string> = {}): Record<string, string> {
@@ -72,7 +85,7 @@ function everySetting(more: Record<string, string> = {}): Record<string, string>
     OPENAI_BASE_URL: model?.url ?? "",
     OPENAI_MAX_ATTEMPTS: "1",
     OPENAI_FIRST_BACKOFF_MS: "5",
-    HELPER_URL: helper?.url ?? "",
+    HELPER_URL: helperAddressInTheEnvironment?.url ?? "",
     HELPER_FIRST_BACKOFF_MS: "5",
     DATABASE_URL: databaseUrl,
     LOG_DIRECTORY: join(scratch, "logs"),
@@ -117,7 +130,7 @@ describe("before any call", () => {
     expect(result.stderr).toMatch(/--limit-usd.*SMOKE_LIMIT_USD/);
     expect(result.stderr).toMatch(/SMOKE_PRICES has no price for gpt-5\.5, text-embedding-3-small/);
     expect(model?.received).toHaveLength(0);
-    expect(helper?.received).toHaveLength(0);
+    expect(helperAddressInTheEnvironment?.received).toHaveLength(0);
   });
 
   test("it names the one price that is missing", async () => {
@@ -153,7 +166,7 @@ describe("five passes on each of the brief's two examples, and nothing else", ()
     folder: string;
     writingRequests: { instructions: string; input: string }[];
     embeddingInputs: string[][];
-    helperRequests: number;
+    requestsToTheAddressInTheEnvironment: number;
   }
   let run: TheRun;
   let runFolder: string;
@@ -174,7 +187,7 @@ describe("five passes on each of the brief's two examples, and nothing else", ()
       folder,
       writingRequests: model?.writingRequests() ?? [],
       embeddingInputs: model?.embeddingInputs() ?? [],
-      helperRequests: helper?.received.length ?? 0,
+      requestsToTheAddressInTheEnvironment: helperAddressInTheEnvironment?.received.length ?? 0,
     };
   });
 
@@ -185,7 +198,39 @@ describe("five passes on each of the brief's two examples, and nothing else", ()
       ["brief-payments", 5],
     ]);
     expect(run.writingRequests).toHaveLength(10);
-    expect(run.helperRequests).toBe(10);
+  });
+
+  test("asks the program's own stand-in helper once on every pass, and never the address in the environment", () => {
+    const passes = run.results.cases.flatMap((each) => each.passes);
+    const recordChecks = passes.flatMap((pass) =>
+      pass.checks.filter((check) => /helper attempt/.test(check.detail ?? "")),
+    );
+    expect(recordChecks.map((check) => check.detail)).toEqual(
+      Array.from({ length: 10 }, () => expect.stringMatching(/^1 helper attempt\(s\)/)),
+    );
+    expect(run.requestsToTheAddressInTheEnvironment).toBe(0);
+  });
+
+  test("plays each case's named answer: the operator example at high confidence, the payments example at low", () => {
+    const [operator, payments] = run.results.cases;
+    expect(operator?.helperScenario).toBe("high-confidence");
+    expect(payments?.helperScenario).toBe("low-confidence");
+    expect(operator?.passes.map((pass) => pass.helper?.treatment)).toEqual(
+      Array.from({ length: 5 }, () => "known_facts"),
+    );
+    expect(payments?.passes.map((pass) => pass.helper)).toEqual(
+      Array.from({ length: 5 }, () => ({
+        treatment: "no_hints",
+        hints: expect.objectContaining({ companyType: "b2b_platform", confidence: 0.15 }),
+      })),
+    );
+  });
+
+  test("names the scenario each case played in the report, and no helper address anywhere", () => {
+    expect(run.report).toMatch(/^Helper's stand-in plays: high-confidence\.$/m);
+    expect(run.report).toMatch(/^Helper's stand-in plays: low-confidence\.$/m);
+    expect(run.report).not.toMatch(/https?:\/\//);
+    expect(JSON.stringify(run.results)).not.toMatch(/helperUrl/);
   });
 
   test("never shows the writing model a sample email, nor any paragraph of one", () => {
@@ -222,7 +267,7 @@ describe("five passes on each of the brief's two examples, and nothing else", ()
       passed: true,
       body: PASSING_BODY,
       paragraphCount: 3,
-      helper: { kind: "answered", treatment: "known_facts", hints: HIGH_CONFIDENCE_HINTS },
+      helper: { treatment: "known_facts", hints: HIGH_CONFIDENCE_HINTS },
     });
     expect(pass?.email).toContain(PASSING_BODY);
     expect(pass?.drafts).toHaveLength(1);
@@ -286,6 +331,25 @@ describe("five passes on each of the brief's two examples, and nothing else", ()
   });
 });
 
+describe("what the environment says of the helper", () => {
+  test("changes nothing: HELPER_STUB naming another scenario, the case's own answer is still played", async () => {
+    await startStandIns();
+    const environment = everySetting({ HELPER_STUB: "always-unavailable" });
+    const result = await smoke([...ONE_EXAMPLE, "--passes", "1"], environment);
+    const pass = resultsOf().cases[0]?.passes[0];
+    expect(result.exitCode).toBe(0);
+    expect(pass).toMatchObject({ passed: true, helper: { treatment: "known_facts" } });
+    expect(helperAddressInTheEnvironment?.received).toHaveLength(0);
+  });
+
+  test("with no HELPER_URL at all, the suite runs the same", async () => {
+    await startStandIns();
+    const result = await smoke([...ONE_EXAMPLE, "--passes", "1"], everySetting({ HELPER_URL: "" }));
+    expect(result.exitCode).toBe(0);
+    expect(resultsOf().cases[0]?.passes[0]).toMatchObject({ passed: true });
+  });
+});
+
 describe("a pass that fails is a result, and the suite goes on", () => {
   test("a model that fails leaves the pass failed with its reason, and the next pass runs", async () => {
     await startStandIns({ writing: [MODEL_UNAVAILABLE, modelWriting(PASSING_BODY)] });
@@ -295,6 +359,21 @@ describe("a pass that fails is a result, and the suite goes on", () => {
     expect(failed).toMatchObject({ passed: false, failure: expect.stringMatching(/draft 1/) });
     expect(failed?.email).toBeUndefined();
     expect(passed).toMatchObject({ passed: true, body: PASSING_BODY });
+  });
+
+  test("a case whose helper is always unavailable leaves the pass failed with its reason, no email, and no writing call", async () => {
+    await startStandIns();
+    const SMOKE_CASES_DIRECTORY = casesFolderWithOneCasePlaying("always-unavailable");
+    const result = await smoke(["--passes", "1"], everySetting({ SMOKE_CASES_DIRECTORY }));
+    const pass = resultsOf().cases[0]?.passes[0];
+    expect(result.exitCode).toBe(0);
+    expect(pass).toMatchObject({
+      passed: false,
+      failure: expect.stringMatching(/HelperUnavailableError: .*answered, unavailable/),
+    });
+    expect(pass?.email).toBeUndefined();
+    expect(pass?.usage.writingCalls).toBe(0);
+    expect(reportOf()).toMatch(/Helper: not recorded/);
   });
 
   test("every draft rejected leaves each draft's guard verdicts and issues, and no email", async () => {

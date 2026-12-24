@@ -5,7 +5,10 @@ import { LogLevel, type ProviderLimits } from "../../src/config/config.ts";
 import { EventName, type RequestEvent } from "../../src/events/events.ts";
 import { createLogger, type Logger } from "../../src/logger/logger.ts";
 import { FirstCandidateChooser, NoModelAvailableError } from "../../src/model/chooser.ts";
-import { ModelEmbeddingsMissingError } from "../../src/model/embeddings.ts";
+import {
+  type FinishedEmbeddingCall,
+  ModelEmbeddingsMissingError,
+} from "../../src/model/embeddings.ts";
 import { ModelRequestHandler } from "../../src/model/handler.ts";
 import { OpenAiProvider } from "../../src/model/providers/openai.ts";
 import { ModelCallTally } from "../../src/model/tally.ts";
@@ -211,5 +214,60 @@ describe("the events of embeddings", () => {
       EventName.AttemptAnswered,
       EventName.RequestSucceeded,
     ]);
+  });
+});
+
+describe("a finished embeddings call", () => {
+  function remembering() {
+    const finished: FinishedEmbeddingCall[] = [];
+    const onCallFinished = async (call: FinishedEmbeddingCall) => {
+      finished.push(call);
+    };
+    return { finished, onCallFinished };
+  }
+
+  test("is handed to the caller once, with the provider, the model, the texts and every attempt", async () => {
+    const { handler } = await handlerAnswering(UNAVAILABLE, ANSWERED);
+    const { finished, onCallFinished } = remembering();
+    await handler.embed(TEXTS, { onCallFinished });
+    expect(finished).toHaveLength(1);
+    expect(finished[0]).toMatchObject({
+      provider: "openai",
+      model: "text-embedding-3-small",
+      texts: TEXTS,
+    });
+    expect(finished[0]?.attempts.map((attempt) => attempt.status)).toEqual([503, 200]);
+  });
+
+  test("is handed over with exactly the body that reached the service", async () => {
+    const { handler, local } = await handlerAnswering(ANSWERED);
+    const { finished, onCallFinished } = remembering();
+    await handler.embed(TEXTS, { onCallFinished });
+    expect(finished[0]?.sent.body).toEqual(JSON.parse(local.received[0]?.body ?? "{}"));
+  });
+
+  test("is handed over with every attempt when the request fails", async () => {
+    const { handler } = await handlerAnswering(UNAVAILABLE);
+    const { finished, onCallFinished } = remembering();
+    const failure = await failureOf(handler.embed(TEXTS, { onCallFinished }));
+    expect(failure).toBeInstanceOf(RequestBudgetSpentError);
+    expect(finished[0]?.attempts.map((attempt) => attempt.status)).toEqual([503, 503, 503]);
+  });
+
+  test("is handed over with its attempt when the answer holds too few vectors", async () => {
+    const short = replyWith(200, embeddingsAnswer("m", VECTORS.slice(0, 1)));
+    const { handler } = await handlerAnswering(short);
+    const { finished, onCallFinished } = remembering();
+    await failureOf(handler.embed(TEXTS, { onCallFinished }));
+    expect(finished[0]?.attempts).toHaveLength(1);
+  });
+
+  test("that cannot be kept fails the request with the reason", async () => {
+    const { handler } = await handlerAnswering(ANSWERED);
+    const cannotKeep = new Error("the database is unreachable");
+    const onCallFinished = async () => {
+      throw cannotKeep;
+    };
+    expect(await failureOf(handler.embed(TEXTS, { onCallFinished }))).toBe(cannotKeep);
   });
 });

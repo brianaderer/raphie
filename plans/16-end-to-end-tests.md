@@ -418,6 +418,13 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry, the alignment score's embeddings request is
+  stored under the run (OPEN-50), so the expected stored run of the four email recordings gained
+  its rows: one `alignment` row in each `write-email` recording, three in the resume recording, one
+  per embeddings request it replays. Only `outcome.storedRun.attempts` changed, written from what
+  the cold run stored; the exchanges are untouched and nothing was recorded again. The nine cases
+  pass cold.
+
 - 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry. The
   nine cases passed cold after the joining, so nothing was recorded again and no live request
   was made.

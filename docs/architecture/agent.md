@@ -51,7 +51,7 @@ company (every field but the confidence, which the mock draws).
 | `treatmentOf(confidence, lines)`, `HintTreatment`, `HINTS_GIVEN` | `src/agent/confidence.ts` | Turns the helper's confidence into one of three treatments, and says which hints each gives the model. The reasoning for the lines is at the head of the file. |
 | `AgentTool`, `ToolArgument`, `AVAILABLE_TOOLS`, `toolsSegment(tools)` | `src/agent/tools/tools.ts` | The tool module's stub: a tool's definition, the list of tools (empty), and the `tools` segment built from a list. |
 | `withSalutation(body, inputs)`, `salutationFrame(inputs)`, `SalutationInBodyError`, `SENDER` | `src/agent/salutation.ts` | The email as a person sees it: the greeting, the body and the sign-off. A body that already opens with a greeting or closes with a sign-off is refused, as the last line of defence: the guards reject such a draft first. `salutationFrame` is the greeting and the sign-off alone, as the guards' frame. |
-| `storeModelCall(recorder, where, call)`, `storeServiceCall(recorder, where, call)` | `src/agent/call-record.ts` | Stores every attempt of a finished call under a run and a step: exactly what was sent, the whole response, and when it was sent and answered. A model call is filed under its provider and model; any other call under the service it names, such as `helper`. |
+| `storeModelCall(recorder, where, call)`, `storeServiceCall(recorder, where, call)` | `src/agent/call-record.ts` | Stores every attempt of a finished call under a run and a step: exactly what was sent, the whole response, and when it was sent and answered. A model call, a completion or an embeddings request, is filed under its provider and model; any other call under the service it names, such as `helper`. |
 | `analyseCompany(company, parts)` | `src/agent/company-analysis.ts` | Runs the company analysis graph once: sends the fixed instructions in `src/agent/prompts/company-analysis.md` and one line each for the company's name and description (whichever the request carried) through `HandlerChatModel`, and answers with the six facts. Fails as the model call fails, or with `CompanyAnswerMisfitError`. `parts` is the handler and an optional event listener. |
 | `COMPANY_ANALYSIS_STEP` | `src/agent/company-analysis.ts` | `analyse`, the step's name in the graph. |
 | `companyFactsSchema`, `CompanyFacts`, `factsInAnswer(text)` | `src/agent/company-hints.ts` | The strict `zod` schema of the six facts (no `unknown` value in any set, at least one region, no other field), its type, and the facts in a model's text: parsed as JSON and checked against the schema. |
@@ -171,7 +171,11 @@ draft's number and email, and the alignment score. Each step is one function fro
 - `alignment` calls `scoreAlignment` (`src/guards/alignment.ts`) with the body, `toneText` of the
   tone asked for and of the other, and the `company_info` segment as the model was given it. What
   it answers, a score or no score and why, is kept in the state, so it is checkpointed and a
-  finished run run again returns it without a new request. It rejects nothing.
+  finished run run again returns it without a new request. It rejects nothing. The embedder it
+  hands the score stores the finished embeddings request with `storeModelCall` under the run and
+  the step `alignment`, every attempt, answered or failed, as the write step stores its calls;
+  a run resumed from a checkpoint before this step sends the request again and stores it again,
+  under a new request key.
 - `rejected` raises `EveryDraftRejectedError` from the state. It is a step of its own so that the
   last draft and its issues are checkpointed first: run again, the run raises the same failure
   and calls nothing.
@@ -263,8 +267,9 @@ linter, so the text a model reads changes only when a person changes it.
   `ModelRequest` type the prompt is returned as.
 - `zod`, for the facts' schema, in `src/agent/company-hints.ts`, which imports nothing from
   LangChain.
-- [Model requests](model.md): the handler, `chosenModel` and `keptTo`, and the `ModelChoice`
-  type. [The database](database.md): `RunRecorder`, `RunNotFoundError`, `RunKeyTakenError`.
+- [Model requests](model.md): the handler, `chosenModel` and `keptTo`, the `ModelChoice`
+  type, and the `FinishedCall` and `FinishedEmbeddingCall` types `src/agent/call-record.ts` and
+  the alignment step store. [The database](database.md): `RunRecorder`, `RunNotFoundError`, `RunKeyTakenError`.
   [Events](events.md): the listeners' types, the event names and the hints events.
 - [The helper client](helper.md): `GoToMarketHelper`, `HelperUnavailableError`, `CompanyHints`.
 - [The guards](guards.md): `Guards`, `BRIEF_CONDITIONS`, `noSalutationInBody` and `salutationsIn`,

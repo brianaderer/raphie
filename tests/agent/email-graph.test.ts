@@ -16,6 +16,7 @@ import { createTestDatabase, failOnConnectionLost, runQuery } from "../support/d
 import {
   EM_DASH_BODY,
   EMBEDDING_MODEL,
+  EMBEDDINGS_ANSWER,
   EMBEDDINGS_ANSWERING,
   EMBEDDINGS_UNAVAILABLE,
   type EmailGraphRig,
@@ -36,6 +37,7 @@ import {
 } from "../support/email-graph.ts";
 import { failureOf } from "../support/failure-of.ts";
 import { LocalServer, type Reply } from "../support/local-server.ts";
+import { TEST_KEY } from "../support/model-handler.ts";
 
 const PASSING_EMAIL = `Hi Jordan,\n\n${PASSING_BODY}\n\nBest,\nRaphie`;
 
@@ -389,7 +391,43 @@ describe("the run's record", () => {
       ["hints", "helper", 2, 200],
       ["write", "openai gpt-5.5", 1, 200],
       ["write", "openai gpt-5.5", 1, 200],
+      ["alignment", `openai ${EMBEDDING_MODEL}`, 1, 200],
     ]);
+  });
+
+  test("holds the alignment score's embeddings call whole: the body as sent, every vector, both times", async () => {
+    const { run, write } = runAgainst(await rigWith([modelWriting(PASSING_BODY)]));
+    await write();
+    const [row] = await runQuery(
+      databaseUrl,
+      `select request, response, outcome, sent_at, answered_at from api_responses
+       where run_key = $1 and step = 'alignment'`,
+      [run.runKey],
+    );
+    const { request, response, outcome, sent_at, answered_at } = row as {
+      request: { body: unknown };
+      response: unknown;
+      outcome: string;
+      sent_at: Date;
+      answered_at: Date;
+    };
+    expect(request.body).toEqual(JSON.parse(rig.embeddings.received[0]?.body ?? "{}"));
+    expect(response).toEqual(EMBEDDINGS_ANSWER);
+    expect(outcome).toBe("answered");
+    expect(answered_at.getTime()).toBeGreaterThanOrEqual(sent_at.getTime());
+    expect(JSON.stringify(row)).not.toContain(TEST_KEY);
+  });
+
+  test("holds every attempt of an embeddings call that failed after its retries", async () => {
+    const { run, write } = runAgainst(
+      await rigWith([modelWriting(PASSING_BODY)], [HELPER_ANSWERING], EMBEDDINGS_UNAVAILABLE),
+    );
+    await write();
+    const alignmentRows = (await storedSteps(run.runKey)).filter(([step]) => step === "alignment");
+    expect(alignmentRows).toHaveLength(rig.embeddings.received.length);
+    expect(alignmentRows.map(([, , , status]) => status)).toEqual(
+      rig.embeddings.received.map(() => 503),
+    );
   });
 
   test("holds the calls of a run that failed, the helper's failure included", async () => {

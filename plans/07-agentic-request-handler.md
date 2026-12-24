@@ -311,6 +311,12 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry: `embed(texts, listeners)` hands its
+  finished call, with the texts, to `listeners.onCallFinished` before it answers or raises, by the
+  same private method as `complete`, so an embeddings request can be stored in the database as a
+  completion is (OPEN-50). This closes the "Not built" of the entry that added `embed`. Tests in
+  `tests/model/handler-embeddings.test.ts`.
+
 - 2026-12-23: Built for resuming a run (`plans/11-checkpointer.md`). In ba39dfb, `callFor` says
   what a completion would send, without sending it. In d7b1b8d, `chosenModel` names the model a
   completion would go to now, and `keptTo` gives the same handler with its completions kept to a

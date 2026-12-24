@@ -509,7 +509,10 @@ Written first, under `tests/evals/`, offline: no live model, played back from re
 
 ## Open in this plan
 
-Nothing is logged as open. The items marked *(proposed)* await sign-off.
+- OPEN-51 *(gap, not an owner call)*: the spending limit does not count the email graph's own
+  alignment embeddings request, one per pass.
+
+The items marked *(proposed)* await sign-off.
 
 ## Decided
 
@@ -552,6 +555,11 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   embeddings.
 
 ## Change log
+
+- 2026-12-23: In the commit that adds this entry, the email graph's alignment score stores its
+  embeddings request under the run (OPEN-50). The suite's record check and its spending read
+  only the rows of the steps `hints` and `write`, so neither changes; the graph's own embeddings
+  request is still not counted in the spending, logged as OPEN-51.
 
 - 2026-12-23: `performance/` added, in the commit that adds this entry, with the first three
   runs: the prompt before the three-paragraph form, with it, and with the closing paragraph

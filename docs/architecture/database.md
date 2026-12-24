@@ -77,7 +77,9 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
   the status, the outcome, the duration, and `sent_at` and `answered_at`: UTC to the
   millisecond, taken when the attempt was sent and when it was answered or given up on, not when
   the row was written. Unique on (request key, attempt), so storing the same attempt twice leaves
-  one row. A response for a run never started is refused.
+  one row. A response for a run never started is refused. An email run's alignment score adds
+  one row per attempt of its embeddings request, under the step `alignment`; its answer holds
+  four vectors whole, about 118 KB of JSON at the default model's 1,536 numbers each.
 - `emails`: one row per email the tool writes: the brief's four answers (the recipient's name,
   the company's name, its description and the tone), the helper's hints and whether they were
   used, the body, its word count, the provider and model. No sender, since every email is from

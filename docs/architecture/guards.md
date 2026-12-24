@@ -37,7 +37,7 @@ draft that passed. What happens after a rejection is the graph's work.
 | `scoreAlignment(embedder, email)` | `src/guards/alignment.ts` | The alignment score of a finished email: answers with an `AlignmentScore`. Raises `EmptyBodyError` for a body that is empty or only spaces. |
 | `FinishedEmailToScore` | `src/guards/alignment.ts` | The body (without the greeting and sign-off), the `tone` segment's text the model was given, the other tone's text, and the `company_info` segment's text. |
 | `AlignmentScore` | `src/guards/alignment.ts` | Either scored (`toneAlignment`, `inputOutputCorrelation`, `embeddingModel`) or unavailable (`reason`). |
-| `Embedder` | `src/guards/alignment.ts` | What the score needs of the model request handler: `embed(texts)`. |
+| `Embedder` | `src/guards/alignment.ts` | What the score needs of the model request handler: `embed(texts, listeners?)`, the listeners as the handler takes them, so a caller can keep a record of the call. |
 
 ## How it works
 
@@ -96,8 +96,9 @@ A condition imports no model package and makes no request.
 - [Events](events.md): the request's events it reads, and the guards' event names, events and
   issue type it emits.
 - [Evals](evals.md): `cosineSimilarity` of `src/evals/cosine.ts`, for the alignment score.
-- [Model](model.md): the `ModelEmbeddings` answer (`src/model/embeddings.ts`) of the handler's
-  `embed(texts)`, for the alignment score. It imports no model package.
+- [Model](model.md): the `ModelEmbeddings` answer and the `EmbeddingListeners`
+  (`src/model/embeddings.ts`) of the handler's `embed(texts, listeners?)`, for the alignment score.
+  It imports no model package.
 
 ## Used by
 

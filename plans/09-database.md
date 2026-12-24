@@ -170,7 +170,6 @@ change: the tests start their own from the package, which `npm ci` installs on L
 - OPEN-47 *(gap, not an owner call)*: nothing writes a row to the `emails` table, so a run that printed an email has no email row.
 - OPEN-43: whether the helper mock's model calls are recorded in the database.
 - OPEN-44: two runs share the tool's own Postgres, and the first to finish stops it under the other.
-- OPEN-50 *(gap, not an owner call)*: the alignment score's embeddings request is not stored under the run, so the record of a run lacks one of its calls.
 
 The items marked *(proposed)* await sign-off.
 
@@ -196,6 +195,11 @@ The items marked *(proposed)* await sign-off.
   start-up scripts.
 
 ## Change log
+
+- 2026-12-23: OPEN-50 closed, in the commit that adds this entry: an email run's alignment score
+  stores its embeddings request under the run, one row in `api_responses` per attempt with the
+  step `alignment`, the body as sent and the answer whole, four vectors of 1,536 numbers, about
+  118 KB of JSON a row. Failed attempts are stored too. Tests in `tests/agent/email-graph.test.ts`.
 
 - 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry. Its
   `migrations/0002_emails_without_a_subject.sql` is still unchanged, and this line's 0003 and

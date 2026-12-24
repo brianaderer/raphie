@@ -1,12 +1,13 @@
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { EventName, type GuardsIssue } from "../events/events.ts";
-import { scoreAlignment } from "../guards/alignment.ts";
+import { type Embedder, scoreAlignment } from "../guards/alignment.ts";
 import type { Guards } from "../guards/guards.ts";
 import {
   type CompanyHints,
   HELPER_SERVICE,
   HelperUnavailableError,
 } from "../helper/helper-client.ts";
+import type { FinishedEmbeddingCall } from "../model/embeddings.ts";
 import { storeModelCall, storeServiceCall } from "./call-record.ts";
 import { treatmentOf } from "./confidence.ts";
 import { isKept, type KeptStream, replayOf, textOf } from "./draft-stream.ts";
@@ -180,7 +181,7 @@ function draftIssueOf(issue: GuardsIssue): DraftIssue {
 export function alignmentStep(parts: StepParts) {
   return async (state: EmailGraphState): Promise<StateUpdate> => {
     const { tone } = state.inputs;
-    const alignmentScore = await scoreAlignment(parts.embedder, {
+    const alignmentScore = await scoreAlignment(embedderRecordingTheCall(parts), {
       body: state.latest.body.trim(),
       toneAskedFor: toneText(tone),
       toneNotAskedFor: toneText(otherToneThan(tone)),
@@ -188,6 +189,14 @@ export function alignmentStep(parts: StepParts) {
     });
     return { alignmentScore };
   };
+}
+
+/** The run's embedder, storing its finished call under the run and the alignment step. */
+function embedderRecordingTheCall(parts: StepParts): Embedder {
+  const where = { runKey: parts.runKey, step: EmailStep.Alignment };
+  const onCallFinished = (call: FinishedEmbeddingCall) =>
+    storeModelCall(parts.recorder, where, call);
+  return { embed: (texts) => parts.embedder.embed(texts, { onCallFinished }) };
 }
 
 function otherToneThan(tone: Tone): Tone {

@@ -229,6 +229,12 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry, an email run's alignment score stores its
+  embeddings request under the run (OPEN-50). A run resumed from a checkpoint before the
+  `alignment` step sends that request again and stores it again under a new request key; resumed
+  from the checkpoint after it, it sends and stores nothing. Tests in
+  `tests/agent/email-checkpoints.test.ts`.
+
 - 2026-12-23: The email line joined again at `bfb6041`, in 8d772bb: `resume` and
   `list-checkpoints` make their `RunRecorder` with the settings' secret values, and the run a
   resume continues is recorded by the same printers as before. OPEN-42 and OPEN-43 are renumbered

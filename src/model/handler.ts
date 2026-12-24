@@ -14,7 +14,12 @@ import type {
   Requester,
   RequestMarks,
 } from "../requester/requester.ts";
-import type { ModelCandidate, ModelChooser } from "./chooser.ts";
+import {
+  type ModelCandidate,
+  type ModelChoice,
+  type ModelChooser,
+  NamedModelChooser,
+} from "./chooser.ts";
 import {
   durationOfAttempts,
   type EmbeddingListeners,
@@ -50,6 +55,13 @@ export interface ModelRequestHandlerParts {
   requester: Requester;
 }
 
+/** A call as it would go out: to which provider and model, with exactly which body. */
+export interface DescribedCall {
+  provider: string;
+  model: string;
+  body: unknown;
+}
+
 /** One model request once it has ended, answered or not, with every attempt it made. */
 export interface FinishedModelCall {
   provider: string;
@@ -81,10 +93,36 @@ export class ModelAnswerEmptyError extends Error {
 const ALERT_SOURCE = "model";
 
 export class ModelRequestHandler {
-  constructor(private readonly parts: ModelRequestHandlerParts) {}
+  /**
+   * The chooser of the model that writes. Embeddings are always chosen by the chooser given, so
+   * a handler kept to one model for its completions still embeds.
+   */
+  private readonly completionChooser: ModelChooser;
+
+  constructor(
+    private readonly parts: ModelRequestHandlerParts,
+    keptChoice?: ModelChoice,
+  ) {
+    this.completionChooser =
+      keptChoice === undefined ? parts.chooser : new NamedModelChooser(keptChoice);
+  }
+
+  /** The model a completion would go to now: what a run saves so that its resume asks the same. */
+  chosenModel(): ModelChoice {
+    const { provider, model } = this.chosenCandidate();
+    return { provider: provider.name, model };
+  }
+
+  /**
+   * The same handler, its completions kept to the model named, whatever its chooser would choose.
+   * A model no provider offers any more raises ModelNotOfferedError before anything is sent.
+   */
+  keptTo(choice: ModelChoice): ModelRequestHandler {
+    return new ModelRequestHandler(this.parts, choice);
+  }
 
   async complete(request: ModelRequest, listeners: CompletionListeners = {}): Promise<ModelAnswer> {
-    const chosen = this.parts.chooser.choose(this.candidates(), this.parts.tally);
+    const chosen = this.chosenCandidate();
     const { provider, model } = chosen;
     const operation = new OperationKeepingItsLastOutcome(provider.operationFor(model, request));
     const finished = async (attempts: AttemptRecord[]) => {
@@ -103,6 +141,15 @@ export class ModelRequestHandler {
     const text = provider.textOf(answer.body);
     if (text === "") throw new ModelAnswerEmptyError(chosen);
     return { text, provider: provider.name, model, requestId, attempts };
+  }
+
+  /**
+   * What complete would send for the request, without sending it: the provider and model it
+   * would choose now, and the body. Rebuilding a call from a run's record uses it.
+   */
+  callFor(request: ModelRequest): DescribedCall {
+    const { provider, model } = this.chosenCandidate();
+    return { provider: provider.name, model, body: provider.bodyFor(model, request) };
   }
 
   /** Speed and failures of every model that could be chosen, for whoever decides between them. */
@@ -154,6 +201,10 @@ export class ModelRequestHandler {
         }
       },
     });
+  }
+
+  private chosenCandidate(): ModelCandidate {
+    return this.completionChooser.choose(this.candidates(), this.parts.tally);
   }
 
   private candidates(): ModelCandidate[] {

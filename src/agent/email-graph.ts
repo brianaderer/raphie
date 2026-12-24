@@ -7,9 +7,16 @@ import { BRIEF_CONDITIONS } from "../guards/conditions/brief-conditions.ts";
 import { noSalutationInBody } from "../guards/conditions/no-salutation-in-body.ts";
 import { Guards } from "../guards/guards.ts";
 import type { GoToMarketHelper } from "../helper/helper-client.ts";
+import type { ModelChoice } from "../model/chooser.ts";
 import type { ModelRequestHandler } from "../model/handler.ts";
 import type { ModelRequest } from "../model/provider.ts";
-import { type Checkpointed, historyOf, runCheckpointed } from "./checkpointed-run.ts";
+import {
+  type Checkpointed,
+  historyOf,
+  lastStateOf,
+  runCheckpointed,
+  stepAheadOf,
+} from "./checkpointed-run.ts";
 import type { Checkpointer } from "./checkpointer.ts";
 import { EveryDraftRejectedError } from "./email-errors.ts";
 import type { EmailInputs, HelperAnswer, RejectedDraft } from "./email-state.ts";
@@ -23,6 +30,7 @@ import {
   type WrittenDraft,
   writeStep,
 } from "./email-steps.ts";
+import { type RunToResume, resumeRun } from "./resume.ts";
 import { SENDER } from "./salutation.ts";
 
 /**
@@ -41,7 +49,9 @@ import { SENDER } from "./salutation.ts";
 
 export { EmailStep };
 
-/** The brief's six, and the condition that the body carries no greeting or sign-off of its own. */
+/** The graph's name, as a run's record keeps it. */
+export const EMAIL_GRAPH = "email";
+
 /** What every draft is checked against: the brief's six rules, and that the body carries no salutation. */
 export const EMAIL_CONDITIONS = [...BRIEF_CONDITIONS, noSalutationInBody(SENDER)];
 
@@ -89,6 +99,8 @@ export interface WrittenEmail {
 
 const EmailGraphState = Annotation.Root({
   inputs: Annotation<EmailInputs>(),
+  /** The model the run first used, chosen as it starts, so every draft and a resume ask the same one. */
+  model: Annotation<ModelChoice>(),
   helper: Annotation<HelperAnswer>(),
   drafts: Annotation<RejectedDraft[]>({
     reducer: (earlier, added) => [...earlier, ...added],
@@ -104,55 +116,123 @@ const EmailGraphState = Annotation.Root({
 export type EmailGraphState = typeof EmailGraphState.State;
 
 /**
- * Runs the email graph under the run's key: a new run from the start; a run that stopped
- * part-way from its last checkpoint, repeating no finished step; a finished run not at all,
- * answering with what it saved, the alignment score included. Raises `HelperUnavailableError`
- * (src/helper/helper-client.ts), `ModelFailedError`, `EveryDraftRejectedError`
+ * A new run of the email graph under its key, on the model the handler chooses as it starts; the
+ * email that passes is given its alignment score. Raises `HelperUnavailableError`
+ * (src/helper/helper-client.ts), `ModelFailedError` or `EveryDraftRejectedError`
  * (src/agent/email-errors.ts) or `ConditionCouldNotRunError` (src/guards/guards.ts), after the
- * run has been recorded as failed.
+ * run has been recorded as failed; and `RunKeyTakenError`, running nothing, for a key a run
+ * already has.
  */
 export async function writeEmail(run: EmailRun, parts: EmailParts): Promise<WrittenEmail> {
   const graph = emailGraph(run.runKey, parts);
-  const firstState = { inputs: run.inputs };
-  const checkpointed = { runKey: run.runKey, request: run.inputs, firstState };
+  const firstState = { inputs: run.inputs, model: parts.handler.chosenModel() };
+  const checkpointed = { runKey: run.runKey, graph: EMAIL_GRAPH, request: run.inputs, firstState };
   const state = await runCheckpointed(graph, checkpointed, parts.recorder);
   return writtenEmailOf(run.runKey, state);
 }
 
+/**
+ * An email run continued through the one resume, `resumeRun` (src/agent/resume.ts): no finished
+ * step is repeated, and a finished run answers with its saved email, or raises its saved failure,
+ * calling nothing.
+ */
+export async function resumeEmail(from: RunToResume, parts: EmailParts): Promise<WrittenEmail> {
+  const state = await resumeRun(emailGraph(from.runKey, parts), from, parts.recorder);
+  return writtenEmailOf(from.runKey, state);
+}
+
+/** What reading a run's checkpoints needs: no model, no helper, no recorder. */
+export interface EmailReading {
+  checkpointer: Checkpointer;
+}
+
 /** The run's checkpoints, oldest first, each with the step whose result it holds. */
-export async function emailHistory(runKey: string, parts: EmailParts): Promise<Checkpointed[]> {
-  return historyOf(emailGraph(runKey, parts), runKey);
+export async function emailHistory(runKey: string, reading: EmailReading): Promise<Checkpointed[]> {
+  return historyOf(readingGraph(reading), runKey);
 }
 
-/** The inputs a run was started with, from its latest checkpoint; none when nothing is saved under the key. */
-export async function inputsSavedUnder(
-  runKey: string,
-  parts: EmailParts,
-): Promise<EmailInputs | undefined> {
-  const latest = (await emailHistory(runKey, parts)).at(-1);
-  return latest?.values.inputs as EmailInputs | undefined;
+/** The email a finished run saved, greeting and sign-off included. */
+export async function emailOf(runKey: string, reading: EmailReading): Promise<string> {
+  const state = (await lastStateOf(readingGraph(reading), runKey)) as Partial<EmailGraphState>;
+  if (state.passed === undefined) throw new NoSavedEmailError(runKey);
+  return state.passed.email;
 }
 
-function emailGraph(runKey: string, parts: EmailParts) {
+/** The step a run that stopped part-way was on: the next one its last checkpoint had to run. */
+export async function emailStoppedAt(runKey: string, reading: EmailReading): Promise<string> {
+  return stepAheadOf(readingGraph(reading), runKey);
+}
+
+/** The run has no passed email saved: it has not finished, it failed, or no run has its key. */
+export class NoSavedEmailError extends Error {
+  constructor(runKey: string) {
+    super(`The run ${runKey} has no saved email.`);
+    this.name = "NoSavedEmailError";
+  }
+}
+
+/** The graph, compiled with the checkpointer, its steps calling the helper and the model. */
+export function emailGraph(runKey: string, parts: EmailParts) {
   const steps = { runKey, ...parts, guards: parts.guards ?? new Guards(EMAIL_CONDITIONS) };
+  return compiledEmail(
+    {
+      [EmailStep.Hints]: hintsStep(steps),
+      [EmailStep.Prompt]: promptStep(),
+      [EmailStep.Write]: writeStep(steps),
+      [EmailStep.Guards]: guardsStep(steps),
+      [EmailStep.Alignment]: alignmentStep(steps),
+      [EmailStep.Rejected]: giveUp,
+      afterTheGuards: afterTheGuards(parts.settings.maxDrafts),
+    },
+    parts.checkpointer,
+  );
+}
+
+type EmailStepFunction = (state: EmailGraphState) => Promise<Partial<EmailGraphState>>;
+type EmailSteps = Record<EmailStep, EmailStepFunction> & {
+  afterTheGuards: (state: EmailGraphState) => string;
+};
+
+/** The same graph, for reading what was saved; reading runs no step, so it is given none. */
+function readingGraph(reading: EmailReading) {
+  const runsNothing = async (): Promise<never> => {
+    throw new Error("A graph opened to read a run's checkpoints runs no step.");
+  };
+  return compiledEmail(
+    {
+      [EmailStep.Hints]: runsNothing,
+      [EmailStep.Prompt]: runsNothing,
+      [EmailStep.Write]: runsNothing,
+      [EmailStep.Guards]: runsNothing,
+      [EmailStep.Alignment]: runsNothing,
+      [EmailStep.Rejected]: runsNothing,
+      afterTheGuards: () => {
+        throw new Error("A graph opened to read a run's checkpoints routes nothing.");
+      },
+    },
+    reading.checkpointer,
+  );
+}
+
+function compiledEmail(steps: EmailSteps, checkpointer: Checkpointer) {
   return new StateGraph(EmailGraphState)
-    .addNode(EmailStep.Hints, hintsStep(steps))
-    .addNode(EmailStep.Prompt, promptStep())
-    .addNode(EmailStep.Write, writeStep(steps))
-    .addNode(EmailStep.Guards, guardsStep(steps))
-    .addNode(EmailStep.Alignment, alignmentStep(steps))
-    .addNode(EmailStep.Rejected, giveUp)
+    .addNode(EmailStep.Hints, steps[EmailStep.Hints])
+    .addNode(EmailStep.Prompt, steps[EmailStep.Prompt])
+    .addNode(EmailStep.Write, steps[EmailStep.Write])
+    .addNode(EmailStep.Guards, steps[EmailStep.Guards])
+    .addNode(EmailStep.Alignment, steps[EmailStep.Alignment])
+    .addNode(EmailStep.Rejected, steps[EmailStep.Rejected])
     .addEdge(START, EmailStep.Hints)
     .addEdge(EmailStep.Hints, EmailStep.Prompt)
     .addEdge(EmailStep.Prompt, EmailStep.Write)
     .addEdge(EmailStep.Write, EmailStep.Guards)
-    .addConditionalEdges(EmailStep.Guards, afterTheGuards(parts.settings.maxDrafts), [
+    .addConditionalEdges(EmailStep.Guards, steps.afterTheGuards, [
       EmailStep.Alignment,
       EmailStep.Prompt,
       EmailStep.Rejected,
     ])
     .addEdge(EmailStep.Alignment, END)
-    .compile({ checkpointer: parts.checkpointer });
+    .compile({ checkpointer });
 }
 
 /** A passed draft is scored and ends the run; a rejected one goes back to the prompt while drafts are left. */

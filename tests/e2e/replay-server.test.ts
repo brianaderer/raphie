@@ -119,6 +119,18 @@ describe("the replay server", () => {
     expect(() => server.checkTheRunMatchedTheRecording()).toThrow(StaleRecordingError);
   });
 
+  test("keeps every request it received, matched or not, in the order they came", async () => {
+    const server = await replaying(await exchangeAnswering(REQUEST, "Hello, Jane."));
+    const { handler } = handlerAgainst(server, logFolder);
+    await handler.complete(REQUEST);
+    const other = { ...REQUEST, input: "Say hello to Ravi." };
+    await handler.complete(other).catch(() => undefined);
+    expect(server.requests.map((request) => request.body)).toEqual([
+      await bodySentFor(REQUEST),
+      await bodySentFor(other),
+    ]);
+  });
+
   test("counts a recorded exchange the program never asked for as a change", async () => {
     const server = await replaying(
       await exchangeAnswering(REQUEST, "First."),

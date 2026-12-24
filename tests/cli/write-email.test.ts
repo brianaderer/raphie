@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { createTestDatabase, runQuery } from "../support/database.ts";
@@ -142,7 +143,7 @@ describe("write-email, when the helper fails or is slow", () => {
       /^No email: the helper was unavailable, and no email is written without its answer\.$/m,
       /^No usable answer after 3 attempt\(s\): answered, unavailable\.$/m,
       /^ {2}attempt 3: answered, unavailable \(503\)/m,
-      /^To resume it: npm run cli -- write-email --resume \S+$/m,
+      /^To resume it: npm run cli -- resume \S+$/m,
       /^Log: \S+$/m,
     ]);
     expect(positions).not.toContain(-1);
@@ -245,7 +246,7 @@ describe("write-email, when the run cannot finish", () => {
     expect(result.stdout).toBe("");
     expect(result.stderr.match(/^ {2}attempt \d: answered, unavailable \(503\)/gm)?.length).toBe(3);
     const runKey = runKeyOf(result);
-    expect(result.stderr).toContain(`To resume it: npm run cli -- write-email --resume ${runKey}`);
+    expect(result.stderr).toContain(`To resume it: npm run cli -- resume ${runKey}`);
     expect(result.stderr).toMatch(/^Log: \S+$/m);
     expect(result.stderr).not.toMatch(A_STACK_TRACE);
   });
@@ -256,7 +257,8 @@ describe("write-email, when the run cannot finish", () => {
     expect(result.stdout).toBe("");
     expect(result.stderr).toMatch(/^openai \S+ answered with no text\.$/m);
     const runKey = runKeyOf(result);
-    expect(result.stderr).toContain(`To resume it: npm run cli -- write-email --resume ${runKey}`);
+    expect(result.stderr).toContain(`To resume it: npm run cli -- resume ${runKey}`);
+    expect(result.stderr).not.toContain("--resume");
     expect(result.stderr).toMatch(/^Log: \S+$/m);
     expect(result.stderr).not.toMatch(A_STACK_TRACE);
   });
@@ -283,6 +285,24 @@ describe("write-email, when the run cannot finish", () => {
     expect(result.stderr).toContain("could not be reached");
     expect(result.stderr).not.toContain("Recipient's name");
     expect(result.stderr).not.toMatch(A_STACK_TRACE);
+    expect(helper?.received).toHaveLength(0);
+    expect(openAi?.responsesReceived()).toHaveLength(0);
+  });
+
+  test("asked to resume, does not know the option: names it, creates no run, calls nothing; exit 2", async () => {
+    const runKey = randomUUID();
+    const result = await writeEmail({ model: [modelWriting(PASSING_BODY)] }, [
+      "write-email",
+      "--resume",
+      runKey,
+    ]);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("--resume");
+    expect(result.stderr).not.toMatch(A_STACK_TRACE);
+    const runs = await runQuery(databaseUrl, "select 1 from pipeline_runs where run_key = $1", [
+      runKey,
+    ]);
+    expect(runs).toHaveLength(0);
     expect(helper?.received).toHaveLength(0);
     expect(openAi?.responsesReceived()).toHaveLength(0);
   });

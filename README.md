@@ -7,7 +7,8 @@ brief is kept word for word in `docs/challenge-brief.md`.
 **Where it stands:** the command that asks the brief's four questions and writes the email is
 built: `npm run cli` with nothing after it starts it. So are the commands it is built on, which can
 be run by hand: one that calls an endpoint, one that sends a prompt to the model, and one that shows
-the log. A written email is stored with its run and checkpoints, but not yet as a row of the
+the log. Three more look back at a run by its key: one shows the email it wrote, one lists its
+checkpoints, and one resumes it from a checkpoint. A written email is stored with its run and checkpoints, but not yet as a row of the
 database's `emails` table.
 
 ## Getting started
@@ -18,8 +19,8 @@ database's `emails` table.
 - **Node.js 24, or 26 or later**, which brings `npm`. Check with `node --version`; it should print a
   version that starts with `v24`, or with `v26` or higher. Get it from https://nodejs.org, or run `nvm install` in the clone if you use `nvm`. The
   test tool does not support Node 23 or 25.
-- An OpenAI API key, to write an email, for `test-model` and for the `modelled` stand-in of the
-  helper. Everything else runs without one.
+- An OpenAI API key, to write an email, for `test-model`, for `resume` and for the `modelled`
+  stand-in of the helper. Everything else runs without one.
 
 You do not need to install or start a database: `npm ci` brings a Postgres with it, and the tool
 starts it when a command needs it.
@@ -139,7 +140,7 @@ No usable answer after 3 attempt(s): answered, unavailable.
   attempt 1: answered, unavailable (503), 10 ms  {"error":"Failed to analyze company go-to-market hints","message":"API service temporarily unavailable"}
   attempt 2: answered, unavailable (503), 3 ms  {"error":"Failed to analyze company go-to-market hints","message":"API service temporarily unavailable"}
   attempt 3: answered, unavailable (503), 3 ms  {"error":"Failed to analyze company go-to-market hints","message":"API service temporarily unavailable"}
-To resume it: npm run cli -- write-email --resume dafabe5c-ad7c-4a6e-9225-5441b07b09c4
+To resume it: npm run cli -- resume dafabe5c-ad7c-4a6e-9225-5441b07b09c4
 Run: dafabe5c-ad7c-4a6e-9225-5441b07b09c4
 Log: /path/to/raphie/logs/2026-12-23.log
 ```
@@ -148,9 +149,10 @@ A helper that answers with a low `confidence` is a different case: it answered, 
 written from the description
 ([How the tool handles confidence](#how-the-tool-handles-confidence)).
 
-A run that stopped part-way prints `To resume it:` and the command that continues it from its last
-checkpoint without paying again for a draft already written. A run that ended because the helper
-was unavailable asks the helper again when resumed. Without a key it prints
+A run that stopped part-way prints `To resume it: npm run cli -- resume <run key>`: that command
+continues it from its last checkpoint without paying again for a draft already written (step 6).
+A run that ended because the helper was unavailable asks the helper again when resumed.
+`write-email` has no resume option of its own; `write-email --resume` ends with exit code 2. Without a key it prints
 `OPENAI_API_KEY is not set. Put it in .env (see .env.example).` and asks nothing.
 
 ### 4. Call the helper's stand-in
@@ -213,7 +215,52 @@ before any database is started.
 If it prints `OPENAI_API_KEY is not in a form that can be used`, the key was not copied cleanly: see
 [Settings](#settings).
 
-### 6. Run the compiled copy
+### 6. Look back at what was asked
+
+```bash
+npm run cli -- show-email
+```
+
+It needs no key and calls no model. You should see `Recorded prompts, newest first:`, then one
+numbered line per run (when it was asked, in UTC, whether it `succeeded`, `failed` or is
+`unfinished`, and the start of its prompt), then `Which one? (1-2)`. Type a number and press Return.
+For a run that wrote an email you see `To:`, `Tone:` and `Description:`, a blank line and the body as
+it was stored. For a run of `test-model` you see `Prompt:`, a blank line and the model's saved
+answer. Name a run instead,
+`npm run cli -- show-email <run key>`, and it is shown with nothing asked. A failed run prints the
+step it failed at and why, and ends with exit code 1; a key no run has ends with exit code 2.
+
+To see a run's checkpoints, and to resume it:
+
+```bash
+npm run cli -- list-checkpoints <run key>
+npm run cli -- resume <run key>
+npm run cli -- resume <run key> --from <checkpoint id>
+```
+
+The first prints `Run: ` and the key, then a line per checkpoint: its id, its step and its time,
+such as `1f1ff2c3-fd78-6990-ffff-aae030715f9d  input      2026-12-23T23:54:53.993Z`. A run of
+`test-model` has three: `input`, `__start__` and `hello`.
+
+`resume` is the one command that continues a run, whichever graph made it, and it asks nothing:
+the checkpoint holds the prompt and the model the run first used. With no checkpoint named it
+continues from the run's last; for a finished run there is nothing left to run, so it prints
+`Run: <key>`, the saved answer, the provider, the model, the log's path and the tally, and sends
+nothing. With `--from` and the id of an earlier checkpoint it runs the steps after it again:
+you see the request's lines and the answer as `test-model` shows them, and the model is sent the
+same body as the first time, byte for byte. A run of `write-email` is resumed the same way and
+shows what `write-email` shows: the email alone on standard output, and on standard error the
+key, the lines of any step run again, the alignment score, the key again and the log's path; its
+checkpoints are `input`, `__start__`, `hints`, `prompt`, `write`, `guards` and `alignment`.
+The new checkpoints are listed after the old ones,
+the first of them ending `resumed from <id>`. It needs the key from step 2, as it may ask the
+model again.
+
+A run key no run has, or a checkpoint id the run does not have, prints only the error, such as
+`No pipeline run is recorded under the key <key>.` or `The run <key> has no checkpoint <id>.`,
+ends with exit code 2, and creates no run.
+
+### 7. Run the compiled copy
 
 The steps above run the TypeScript source. To compile it to JavaScript and run that instead, as a live
 install would:
@@ -235,15 +282,18 @@ Run `npm run cli -- help` to see this list. `npm run cli` with nothing after it 
 | Command | What it does |
 |---|---|
 | `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions, leaving out any an option answered, writes the email through the agent, and prints it alone on standard output (to save it to a file, use `npm run --silent cli`, or npm's own banner is written to the file too); the questions, the progress, the alignment score, the run's key and the log's path go to standard error. Ends with 1 when no email could be written (the helper unavailable after its retries, the model failing, or every draft rejected), and 2 when an option is wrong or input ends before the four are answered. |
-| `write-email --resume <run key>` | Continues a run that stopped part-way from its last checkpoint, or prints a finished run's saved email and score (or its failure) without calling anything. A key with nothing saved under it starts a new run under that key. |
 | `help` | Prints this list. |
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
-| `test-model [prompt] [--instructions '<text>'] [--resume <run key>]` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database. With `--resume` and a run's key, a finished run prints its saved answer without asking the model again. |
+| `test-model [prompt] [--instructions '<text>']` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database under a new run key, which it prints first. |
+| `list-checkpoints <run key>` | Lists the run's checkpoints, oldest first: each one's id, the step whose result it holds (`input`, `__start__`, `hello` for a `test-model` run; `hints`, `prompt`, `write`, `guards`, `alignment` for an email run), and its time in UTC to the millisecond. Needs no key and calls no model. |
+| `resume <run key> [--from <checkpoint id>]` | The one command that resumes a run, of either graph. Continues it from that checkpoint, or from its last when none is named, and asks nothing: the checkpoint holds the prompt and the model the run first used, so the call goes out with the same body as the first time. A run with nothing left to run prints its saved answer or email and sends nothing. Needs the OpenAI key. |
 | `show-log [file]` | Prints a log file in readable form: today's, unless you name one. |
+| `show-email [run key]` | Lists the recorded prompts, newest first, and asks which one to show; with a run's key, shows that one without asking. Shows the email's body exactly as stored or, for a `test-model` run, the model's saved answer; a failed run's step and error; or that the run has not finished. Only reads: no model, no file written, no row changed. |
 
 A command ends with exit code 0 when it worked, 1 when what it tried failed or the database it needs
-could not be made ready, and 2 when it was typed
-wrong or a setting is wrong or missing.
+could not be made ready, and 2 when it was typed wrong, a setting is wrong or missing, or a run key
+or checkpoint id names nothing. A new run is never started under a key a run already has: that is
+refused with exit code 2, and the first run is left as it was.
 
 **The helper's stand-in.** For the go-to-market helper, `write-email` and `test-endpoint` ask the
 tool's own stand-in helper: a small server the tool starts on your machine for the run. With
@@ -445,7 +495,7 @@ npm run check
 
 This runs everything a change must pass: the linter, the type check, the tests with coverage, the
 end-to-end tests from their recordings (below), and the build. It needs no network and no key. You should see a line such as
-`Test Files  69 passed (69)` with none failed, a coverage summary, then `Test Files  2 passed (2)` for the end-to-end tests, and no error after the build. The linter also prints
+`Test Files  74 passed (74)` with none failed, a coverage summary, then `Test Files  3 passed (3)` for the end-to-end tests, and no error after the build. The linter also prints
 `Found 1 info`, which is not a failure. The tests run the same whatever is in your `.env`.
 
 The tests run against a real Postgres. Before they start, one is brought up in a temporary folder
@@ -469,21 +519,28 @@ This is a first version: the framework and the basic cases, and it is expected t
 The cases are the email command on the brief's two examples (the first direct with the helper's
 stand-in at high confidence, the second warm at low confidence), the first example again with the
 helper always unavailable, which is what every real user meets today and ends with the failure
-reported, no email and exit code 1, and the `test-model` command saying hello. A fuller version adds a case that resumes a run once the `resume` command
-exists, a check against the real helper, a case whose recording holds a rejected draft and its
-rewrite, and more cases than the basics. The plan is `plans/16-end-to-end-tests.md`.
+reported, no email and exit code 1, the `test-model`
+command saying hello, and five cases of `resume`: a finished `test-model` run resumed from its
+last checkpoint, which sends nothing and prints the saved answer; one resumed from its first
+checkpoint, which sends the model the same request again; a `write-email` run resumed from its
+last checkpoint, from the one holding the helper's hints and from the one holding the passed
+draft, which sends nothing, then the first draft's request again, then the score's request again
+with the same email printed; a checkpoint id the run does not have; and a run key no run has.
+The last two end with exit code 2, send nothing and create no run. A fuller version adds a check
+against the real helper, a case whose recording holds a rejected draft and its rewrite, and more
+cases than the basics. The plan is `plans/16-end-to-end-tests.md`.
 
 | Command | What it needs | What it does |
 |---|---|---|
 | `npm run test:e2e` | Nothing: no key, no network | Plays each case's recording, from `tests/e2e/recordings/`, to the program, and checks that it prints exactly what it printed when the case was recorded. This is the one CI runs. |
-| `npm run test:e2e:hot` | `OPENAI_API_KEY` in the environment, and the network | Runs each case against the real model and checks only what must hold whatever the model writes. It costs a model call per case. |
+| `npm run test:e2e:hot` | `OPENAI_API_KEY` in the environment, and the network | Runs each case against the real model and checks only what must hold whatever the model writes. It costs real model calls, and embedding calls for the email cases. |
 | `npm run test:e2e:record` | The same as hot | A hot run that also writes each case's recording again, only when its checks hold. Add `-- -t "<case>"` for one case. Read the new file before you commit it. |
 
 The key is read from the environment, not from `.env`, so load it first in the same shell, for
 example `set -a && . ./.env && set +a && npm run test:e2e:hot`. Hot and record refuse to run when
 `CI` is set or the key is missing.
 
-The cold run should end with `Tests  4 passed (4)`. When the program sends something the recording
+The cold run should end with `Tests  9 passed (9)`. When the program sends something the recording
 does not hold, for example because a prompt's text changed, the case fails with a message that
 names the request, where it first differs from the recording, and the command to record it again:
 
@@ -705,6 +762,17 @@ test bodies and subject lines (the brief's emails have no subject line yet, so I
 one), and write modules to track open and engagement rates, allowing us to further leverage the
 existing machinery to dial in our accuracy over time.
 
+I think there is still more first-paragraph alignment that can be done to make the model feel
+more human.
+
+### Tone
+
+The tool only has the two tones from the brief, direct and warm. At the moment it switches
+between them: tone is an enum, and each tone has its own section of the prompt. If tone were
+dynamic on a live copy, that wouldn't work as an enum. The prompt would have to be redrafted to
+handle dynamic tones, or perhaps the enum expanded based on what we were given. For now we have
+only what we have observed, and this may be a bit overfit depending on the spec.
+
 ### Testing
 
 I would also expand the testing suite. Edge cases, like a rewrite after the guards reject a
@@ -741,18 +809,41 @@ From the review of the email command:
   the finished draft looks for them, so a draft missing one would still be printed. Every
   stored smoke email and recorded run has them. I would add a check for each.
 - No stored run shows the same input written in both tones side by side.
-- A mistyped `--resume` key silently starts a new run.
 - A malformed embedding fails a run whose email had already passed, and a passed email waits
   on its alignment score, up to 60 seconds.
 - The alignment score's embeddings call is not stored in the database, the checkpoint tables
   skip the removal of secrets, and error bodies from a service are printed to the terminal
   without it.
-- Nothing writes the `emails` table yet.
+- Nothing writes the `emails` table yet, so `show-email` shows an email run as its recorded
+  input and the email, not with the `To:`, `Tone:` and `Description:` lines that step 6 of
+  Getting started describes.
 - Cleanups: the smoke suite repeats the model-handler wiring and a tone helper, the guards
   import from the evals module, the config module has grown to hold the smoke settings, and a
   few comments in the agent module describe an earlier state.
 - Tests: a test no longer catches the tool forgetting to close its database, and one
   helper-stand-in test still stops its program at 3 seconds, which can fail on a loaded machine.
+
+From the review of the email viewer and the one resume:
+
+- An answer printed live by `test-model`, or printed by `resume` for a run with nothing left to
+  run, still shows a key the model repeated; only `show-email` removes it. I would remove the
+  secret values wherever saved or streamed text is printed.
+- `show-email` shortens a listed prompt before it removes secret values, so a key that crosses
+  the cut would be shown in part, and a key since replaced in `.env` is not recognised in an
+  old answer. I would remove first and shorten after.
+- `write-email --resume` and `test-model --resume` are now refused as unknown options, without
+  saying that the command is `resume <run key>`.
+- A `resume --from` an earlier checkpoint that fails marks a run that had succeeded as failed,
+  and `show-email` then no longer shows its answer, though the checkpoint is kept.
+- The line saying how to resume leaves out `--helper-stub`, so resuming a run that used the
+  stand-in, from a checkpoint before the helper was asked, would ask the real helper. Resumed
+  from there, the helper is asked again and the treatment chosen afresh, so the prompt is the
+  same as the first time only from the hints step on.
+- An email run stopped before its first checkpoint ends `resume` in a stack trace, and
+  `show-email` does the same for a failed run with no step left.
+- A resumed call follows today's prompt-caching setting, not the one recorded.
+- `email.txt` from step 3 of Getting started is not ignored by git.
+- `Sir` and `Major` are not known titles, so `Sir Ian McKellen` is greeted `Hi Sir,`.
 
 ### Infrastructure
 

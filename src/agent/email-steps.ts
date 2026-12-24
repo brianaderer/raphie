@@ -3,7 +3,6 @@ import { EventName, type GuardsIssue } from "../events/events.ts";
 import { scoreAlignment } from "../guards/alignment.ts";
 import type { Guards } from "../guards/guards.ts";
 import { HELPER_SERVICE } from "../helper/helper-client.ts";
-import type { ModelRequest } from "../model/provider.ts";
 import { storeModelCall, storeServiceCall } from "./call-record.ts";
 import { treatmentOf } from "./confidence.ts";
 import { isKept, type KeptStream, replayOf, textOf } from "./draft-stream.ts";
@@ -94,7 +93,7 @@ export function writeStep(parts: StepParts) {
     const number = state.drafts.length + 1;
     parts.onEvent?.({ name: EventName.DraftRequested, draftNumber: number });
     const stream: KeptStream = [];
-    const chatModel = chatModelKeeping(stream, state.request, parts);
+    const chatModel = chatModelKeeping(stream, state, parts);
     const message = await chatModel
       .invoke([
         new SystemMessage(state.request.instructions),
@@ -110,11 +109,11 @@ export function writeStep(parts: StepParts) {
   };
 }
 
-function chatModelKeeping(stream: KeptStream, request: ModelRequest, parts: StepParts) {
+function chatModelKeeping(stream: KeptStream, state: EmailGraphState, parts: StepParts) {
   const where = { runKey: parts.runKey, step: EmailStep.Write };
   return new HandlerChatModel({
-    handler: parts.handler,
-    requestKind: request.kind,
+    handler: parts.handler.keptTo(state.model),
+    requestKind: state.request.kind,
     listeners: {
       onEvent: (event) => {
         if (isKept(event)) stream.push(event);

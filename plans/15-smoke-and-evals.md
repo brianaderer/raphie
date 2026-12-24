@@ -554,12 +554,12 @@ Written first, under `tests/evals/`, offline: no live model, played back from re
 
 ## Open in this plan
 
-Nothing is logged as open (OPEN-48 is resolved: see Decided). The items marked *(proposed)*
+Nothing is logged as open (OPEN-51 is resolved: see Decided). The items marked *(proposed)*
 await sign-off.
 
 ## Decided
 
-- 2026-12-23: OPEN-48: the smoke suite asks only the program's own stand-in helper; each case
+- 2026-12-23: OPEN-51: the smoke suite asks only the program's own stand-in helper; each case
   plays a named answer through it. Runs kept before this ruling were all written with no hints
   and are not comparable with later runs. This replaces each pass asking the helper at the
   address in the settings.
@@ -625,7 +625,7 @@ await sign-off.
   the run's result and no longer puts a stand-in "failed" answer where none was recorded;
   `src/evals/suite.ts` reads the two tone texts directly. A test in
   `tests/evals/smoke-command.test.ts` holds the failed pass. The consequence for runs against
-  the real endpoint is logged as OPEN-48. No suite run was made for this change.
+  the real endpoint is logged as OPEN-51. No suite run was made for this change.
 - 2026-12-23: Built, in the commit that adds this entry, from the failing tests in
   `tests/evals/cases.test.ts` and `tests/evals/smoke-command.test.ts`: a case may name a scenario
   of the helper's stand-in, whose passes then ask the stand-in, started for the case and closed

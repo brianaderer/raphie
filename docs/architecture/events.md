@@ -102,8 +102,8 @@ Nothing.
 - [Model requests](model.md) reads each attempt's event for the tally and the alerts, and passes
   every event on. The OpenAI provider uses the outcomes.
 - [The agent](agent.md) hands its caller's listener to the handler.
-- [The command line](cli.md): `test-model` prints them, and `write-email` turns them into its status
-  lines.
+- [The command line](cli.md): `test-model` and a hello run's `resume` print them, and `write-email`
+  and an email run's `resume` turn them into its status lines.
 - [The smoke suite](evals.md): its guards and its passes take the events' types and names.
 - [The guards](guards.md) read a request's events and emit their own, and their conditions
   report issues in the shape defined here.

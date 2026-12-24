@@ -1,6 +1,13 @@
 import { type ParseArgsConfig, parseArgs } from "node:util";
+import { CheckpointNotFoundError } from "../agent/checkpointed-run.ts";
 import type { Environment, Settings } from "../config/config.ts";
+import {
+  InvalidSettingError,
+  MalformedSecretError,
+  MissingSettingError,
+} from "../config/config.ts";
 import type { Database } from "../database/database.ts";
+import { RunKeyTakenError, RunNotFoundError } from "../database/recorder.ts";
 
 /** The command was written wrong: unknown command, missing argument, body that is not JSON. */
 export const EXIT_USAGE_ERROR = 2;
@@ -10,6 +17,23 @@ export const EXIT_OK = 0;
 
 /** What the person wrote or set wrong, said back to them. */
 export class UsageError extends Error {}
+
+/**
+ * An error the person can put right: a command written wrong, a setting wrong or missing, a run
+ * key or checkpoint id that names nothing, a new run given a key a run already has. It is said
+ * back as its message alone, with exit 2.
+ */
+export function isForThePersonToFix(error: unknown): error is Error {
+  return (
+    error instanceof UsageError ||
+    error instanceof InvalidSettingError ||
+    error instanceof MalformedSecretError ||
+    error instanceof MissingSettingError ||
+    error instanceof RunNotFoundError ||
+    error instanceof RunKeyTakenError ||
+    error instanceof CheckpointNotFoundError
+  );
+}
 
 /** What the program worked out before the command runs. */
 export interface CommandContext {

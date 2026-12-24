@@ -22,6 +22,7 @@ command line that shows it all use the same name and the same type.
 | `GuardsEvent` | The typed events of the guards on one draft. Each carries the draft's number. |
 | `GuardsEventListener` | A function that is told of each guards event. |
 | `HintsEvent` | The typed events of the email graph's hints step. |
+| `DraftEvent` | The email graph's write step's one event: draft requested, carrying the draft's number. |
 
 ## How it works
 
@@ -80,6 +81,10 @@ as `HintsEvent`:
 
 The helper's own request events come between hints requested and the one that ends the step.
 They are told to the caller's listener and not recorded in the request log.
+
+**The draft event.** The email graph's write step tells its listener `draft requested`, with the
+draft's number as the guards number it, before it asks the model; the model's request events
+follow. `write-email` shows it as `Draft <n>: writing`. It is not recorded in the request log.
 
 `RequestEvent` is a union told apart by `name`, so code that handles each event by a `switch`
 fails the type check when an event is added and not handled.

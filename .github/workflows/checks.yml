@@ -1,6 +1,7 @@
 # The same checks the pre-push hook runs, on a clean machine, for every push and pull
 # request (plans/05-continuous-integration.md). Each part is its own step, so a red mark
-# names the part that failed. It needs no secret: the tests call no outside service.
+# names the part that failed. It needs no secret: the tests call no outside service, and the
+# end-to-end tests run on their cold path, from recordings (plans/16-end-to-end-tests.md).
 name: Checks
 
 on:
@@ -27,6 +28,8 @@ jobs:
         run: npm run typecheck
       - name: Tests
         run: npm test
+      - name: End-to-end tests, from recordings
+        run: npm run test:e2e
       - name: Build
         run: npm run build
       - name: Tests of the agent tooling

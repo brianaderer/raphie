@@ -14,6 +14,7 @@ import { RunNotFoundError, RunRecorder } from "../../src/database/recorder.ts";
 import { FirstCandidateChooser } from "../../src/model/chooser.ts";
 import { createTestDatabase, runQuery } from "../support/database.ts";
 import {
+  EMBEDDINGS_ANSWERING,
   type EmailGraphRig,
   HIGH_CONFIDENCE_HINTS,
   MODEL_UNAVAILABLE,
@@ -98,6 +99,7 @@ async function emailRig(...modelReplies: Reply[]): Promise<EmailGraphRig> {
     logFolder: scratchFolder(),
     model: await serverAnswering(...modelReplies),
     helper: await serverAnswering(replyWith(200, HIGH_CONFIDENCE_HINTS)),
+    embeddings: await serverAnswering(EMBEDDINGS_ANSWERING),
   };
 }
 
@@ -167,7 +169,7 @@ describe("the email graph, resumed through the same function", () => {
     const run = newRun();
     const written = await writeEmail(run, partsAgainst(rig).parts);
     const state = await resumeEmail({ runKey: run.runKey }, partsAgainst(rig).parts);
-    expect(state.latest.email).toBe(written.email);
+    expect(state.passed?.email).toBe(written.email);
     expect(rig.model.received).toHaveLength(1);
     expect(rig.helper.received).toHaveLength(1);
   });

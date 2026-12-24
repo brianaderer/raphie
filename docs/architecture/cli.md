@@ -5,16 +5,19 @@
 ## Purpose
 
 The program a person runs. `src/cli.ts` finds the command, prepares what it needs and runs it. Each
-command is a file in `src/cli/`. Today the commands exercise the parts the email will be built
-on; the command that writes the email does not exist yet.
+command is a file in `src/cli/`. `write-email` is the one the brief asks for, and runs when no
+command is named; the others exercise the parts it is built on.
 
 ## Public interface
 
-`npm run cli -- [flag] <command> [options]` runs the source. `npm start -- [flag] <command>
-[options]` runs the compiled copy.
+`npm run cli -- [flag] [command] [options]` runs the source. `npm start -- [flag] [command]
+[options]` runs the compiled copy. With no command, `write-email` runs.
 
 | Command | What it does |
 |---|---|
+| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions an option did not answer, runs the email graph ([agent.md](agent.md)) under a new run key, and prints the email alone on standard output, once, with its greeting and sign-off. On standard error: the questions, `Run: <key>`, the wait on the helper, what its hints add or why there are none, each draft's status (writing, checking, passed or rejected with each issue), then the alignment score or why there is none, the key again and the log's path. |
+| `write-email --resume <run key>` | Runs under that key with the inputs saved with it: a run that stopped part-way continues from its last checkpoint; a finished run prints its saved email and score, or its saved failure, and calls nothing. A key with nothing saved asks the questions and starts a run under it. Refused with a 2 when an input option is given with it. |
+| `help` | Prints the usage, exit 0. |
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the status, the attempts, the time and the answer; or, when it fails, each attempt's outcome. It asks for whichever of the two was not given, offering the helper's address and a sample body. |
 | `test-model [prompt] [--instructions '<text>']` | Sends the prompt to the model, as a new run under a new key. Prints the run's key, the request's events, the text as it arrives, then the provider, model and attempts, the log file's path and the tally's figures. It asks for a prompt when none is given. The run and every attempt are stored in the database. |
 | `list-checkpoints <run key>` | Prints `Run: <key>`, then the run's checkpoints, oldest first, one line each: its id, the step whose result it holds, and its UTC time to the millisecond; a copy that a resumed run began with ends `resumed from <id>`. Reads only, with no model handler. |
@@ -46,7 +49,8 @@ one, the environment, for settings that only some commands need, the name of the
 played, if any, and `withDatabase(work)`, which opens the database ([database.md](database.md)),
 does the work with it and closes it, stopping the tool's own Postgres if this run started it. Only a
 command that uses the database calls it, so no other waits for Postgres. It closes the stand-in at
-the end. An unknown command, or none, prints the usage. An error that a person must correct is
+the end. No command runs `write-email`; `help` prints the usage to standard output before any
+setting is read; an unknown command prints it to standard error, with exit code 2. An error that a person must correct is
 printed as its message alone, with exit code 2. The database's start-up errors are printed as their
 message alone, with exit code 1. Any other error is left to stop the program.
 
@@ -70,6 +74,23 @@ resumes or has a resume option. **`test-model`** makes a run key and runs the ag
 ([agent.md](agent.md)), which records the run, stores each attempt of the model call with what was
 sent, what came back, and when it was sent and answered, and marks the run succeeded or failed.
 
+**`write-email`** (`src/cli/write-email.ts`) reads its options first (`src/cli/email-inputs.ts`:
+an empty value, a tone other than direct or warm, a positional word, or an input option beside
+`--resume` is a `UsageError`), then the OpenAI key, then opens the database, and only then asks
+(`src/cli/email-questions.ts`), so nothing is typed into a run that cannot be saved. An answer is
+trimmed; an empty one, or a tone other than the two, is refused with the reason and asked again;
+input that ends first is a `UsageError` naming the question. It builds the handler, which also
+makes the alignment score's embeddings request, and the helper's client with one alerter for both,
+and hands `writeEmail` a listener: `src/cli/email-status.ts` turns the run's events into the status
+lines, never printing a token, and starts a timer on each attempt at the helper so a wait past
+`HELPER_SLOW_ALERT_MS` prints `Still waiting on the helper` while it goes on.
+`src/cli/email-outcome.ts` prints the email, or the run's failure: the model's, with each attempt
+and the resume command; a condition that raised, by name, with the resume command; every draft
+rejected, with the last draft labelled as rejected and not an email, line by line, and its issues.
+Any other error is raised. The key and the log's path are printed last, on every ending. The
+email is not written to the `emails` table: its `subject` column needs a value and the email has
+none.
+
 **`show-email`** (`src/cli/show-email.ts`) reads through the database's two viewer queries
 ([database.md](database.md)) and, for what only a run's checkpoints hold, through `savedRun`
 ([agent.md](agent.md)), which reads the run with the graph its row names (a hello run's answer, an
@@ -87,23 +108,28 @@ command line: a word after it is the scenario, unless it is a command's name. `c
 refuses a name that is not a scenario and lists those that are.
 
 **Questions** are asked by the `Terminal` class in `src/cli/ask.ts`, with Node's `readline`. Pressing
-Return takes the default shown in square brackets. `answer(question)` takes no default: it gives the
-line as typed, trimmed, and raises `InputEndedError` when the input ends before one comes, which
-`show-email` takes as the person leaving. Lines that are piped in all at once are kept
-until they are asked for, and a question asked after the input has ended takes its default.
+Return takes the default shown in square brackets. Questions are written to standard error. Lines
+that are piped in all at once are kept until they are asked for. `ask` gives its default once the
+input has ended; `answerTo` takes no default and raises `InputEndedError` instead, so an ended input
+is never taken for an empty answer (`write-email` takes it as a `UsageError`, `show-email` as the
+person leaving). When input is not a terminal, nothing is echoed, so the question's line is ended
+by the module.
 
-**Output.** Results go to standard output; failures and alerts go to standard error. The two
+**Output.** Results go to standard output; questions, failures and alerts go to standard error. The two
 commands that make a request print the log file's path after the result, whether it worked or not.
 `test-model` prints the tally's figures after the path, so that a fault in reading them cannot cost the
 person the path. When the stand-in is answering, `test-endpoint` says so before it sends.
 
-`src/cli/attempts.ts` prints a failed request's attempts, for both of those commands.
+`src/cli/attempts.ts` prints a failed request's attempts, for those commands and `write-email`.
+`src/cli/model-handler.ts` puts the model request handler together for `test-model` and
+`write-email` alike, reading the OpenAI key first.
 
 ## Uses
 
 - [Configuration](config.md), [the agent](agent.md), [the database](database.md), [the request log](logger.md), [the requester](requester.md),
-  [events](events.md), [alerts](alerts.md), [model requests](model.md) and
-  [the helper stand-in](helper-stub.md).
+  [events](events.md), [alerts](alerts.md), [model requests](model.md),
+  [the helper's client](helper.md), [the guards](guards.md) (their errors and the alignment score's
+  shape) and [the helper stand-in](helper-stub.md).
 - Node's `readline`, for questions, and `parseArgs`, for options.
 
 ## Used by
@@ -112,7 +138,12 @@ person the path. When the stand-in is answering, `test-endpoint` says so before 
 - The tests in `tests/cli/`, which run it as a real child process (`tests/support/run-cli.ts`). The
   child runs in an empty folder and is given none of the developer's `HELPER_`, `OPENAI_` or `LOG_`
   settings. The helper's and OpenAI's addresses point at a local port that nothing answers, unless the
-  test gives its own. `tests/cli/stub-flag.test.ts` tests the flag's functions directly.
+  test gives its own. `tests/cli/stub-flag.test.ts` tests the flag's functions directly, and
+  `tests/cli/email-outcome.test.ts` the failure a condition's code raising, which no process run
+  can cause. `write-email`'s tests (`tests/cli/write-email.test.ts`,
+  `tests/cli/write-email-questions.test.ts`, `tests/cli/write-email-resume.test.ts`) answer as
+  OpenAI from `tests/support/openai-stand-in.ts`, which serves the model's and the embeddings'
+  requests from lists of their own.
 
 ## Configuration and data
 

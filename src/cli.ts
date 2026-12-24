@@ -2,6 +2,7 @@ import {
   type Command,
   type CommandContext,
   EXIT_FAILED,
+  EXIT_OK,
   EXIT_USAGE_ERROR,
   isForThePersonToFix,
 } from "./cli/command.ts";
@@ -18,6 +19,7 @@ import {
 } from "./cli/stub-flag.ts";
 import { testEndpoint } from "./cli/test-endpoint.ts";
 import { testModel } from "./cli/test-model.ts";
+import { writeEmailCommand } from "./cli/write-email.ts";
 import { loadEnvironmentFile, readSettings, type Settings } from "./config/config.ts";
 import type { Database } from "./database/database.ts";
 import { openDatabase } from "./database/open-database.ts";
@@ -26,6 +28,7 @@ import { type HelperStub, startHelperStub } from "./helper-stub/helper-stub.ts";
 
 /** Every command the program has. A new command is added here and nowhere else. */
 const COMMANDS: readonly Command[] = [
+  writeEmailCommand,
   testEndpoint,
   testModel,
   listCheckpoints,
@@ -34,7 +37,13 @@ const COMMANDS: readonly Command[] = [
   showEmail,
 ];
 
-const COMMAND_NAMES = COMMANDS.map((command) => command.name);
+/** What runs when no command is named: what a newcomer following README.md expects. */
+const DEFAULT_COMMAND = writeEmailCommand;
+
+/** Prints the usage. Kept apart from the commands, so it needs no settings to run. */
+const HELP = { name: "help", usage: "help", summary: "Print this list and exit." };
+
+const COMMAND_NAMES = [...COMMANDS.map((command) => command.name), HELP.name];
 
 async function main(programArguments: string[]): Promise<number> {
   try {
@@ -53,7 +62,8 @@ function refuseToRunWithoutTheDatabase(error: DatabaseStartUpError): number {
 }
 
 async function runCommand({ stubScenario, commandLine }: ProgramArguments): Promise<number> {
-  const [name, ...commandArguments] = commandLine;
+  const [name = DEFAULT_COMMAND.name, ...commandArguments] = commandLine;
+  if (name === HELP.name) return printUsage();
   const command = COMMANDS.find((candidate) => candidate.name === name);
   if (!command) return refuseUnknownCommand(name);
   loadEnvironmentFile();
@@ -100,17 +110,24 @@ async function withOpenDatabase<Result>(
   }
 }
 
-function refuseUnknownCommand(name: string | undefined): number {
-  if (name !== undefined) console.error(`Unknown command: ${name}`);
+function printUsage(): number {
+  console.log(usage());
+  return EXIT_OK;
+}
+
+function refuseUnknownCommand(name: string): number {
+  console.error(`Unknown command: ${name}`);
   console.error(usage());
   return EXIT_USAGE_ERROR;
 }
 
 function usage(): string {
-  const commandLines = COMMANDS.map((command) => `  ${command.usage}\n      ${command.summary}`);
+  const commandLines = [...COMMANDS, HELP].map(
+    (command) => `  ${command.usage}\n      ${command.summary}`,
+  );
   const flag = `  ${STUB_FLAG} [${SCENARIOS.join("|")}]\n      Answer for the helper endpoint from a stand-in on this machine.`;
   return [
-    "Usage: npm run cli -- [flag] <command> [options]",
+    `Usage: npm run cli -- [flag] [command] [options]   (no command: ${DEFAULT_COMMAND.name})`,
     ...commandLines,
     "Flag, before the command:",
     flag,

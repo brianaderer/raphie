@@ -1,9 +1,9 @@
-import { type Condition, issueOf, verdictOf } from "../condition.ts";
+import { issueOf, verdictOf, type WholeEmailCondition } from "../condition.ts";
 import { sentencesOf } from "../sentences.ts";
 
 const FANTASTIC = /\bfantastic\b/i;
 
-export const noFantastic: Condition = {
+export const noFantastic: WholeEmailCondition = {
   name: "no fantastic",
   rule: 'The word "fantastic" must never appear',
   async check(email) {

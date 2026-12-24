@@ -1,3 +1,4 @@
+import { salutationsIn } from "../guards/conditions/no-salutation-in-body.ts";
 import type { EmailFrame } from "../guards/guards.ts";
 import { type EmailInputs, Tone } from "./email-state.ts";
 
@@ -9,9 +10,9 @@ import { type EmailInputs, Tone } from "./email-state.ts";
  * first name is the first word of the name the person typed.
  *
  * A body that already holds a salutation is refused rather than wrapped, so a greeting or a
- * sign-off is never doubled. It is recognised by shape, not by its words: a greeting line and a
- * sign-off line are short lines ending in a comma, which no paragraph of prose does, and the
- * sign-off may be followed by a name on a line of its own.
+ * sign-off is never doubled. The guards reject such a draft first, with the condition that
+ * recognises one (src/guards/conditions/no-salutation-in-body.ts); this refusal is the last line
+ * of defence for a caller that skips the guards.
  */
 
 export class SalutationInBodyError extends Error {
@@ -23,14 +24,13 @@ export class SalutationInBodyError extends Error {
 
 export type SalutationInputs = Pick<EmailInputs, "recipientName" | "tone">;
 
-const SENDER = "Raphie";
+/** Who signs every email. */
+export const SENDER = "Raphie";
 const SIGN_OFFS: Record<Tone, string> = {
   [Tone.Direct]: "Best,",
   [Tone.Warm]: "Warm regards,",
 };
 const BLANK_LINE = "\n\n";
-const SALUTATION_LINE_END = ",";
-const LINES_A_SIGN_OFF_TAKES = 2;
 
 export function withSalutation(body: string, inputs: SalutationInputs): string {
   const trimmedBody = body.trim();
@@ -52,14 +52,6 @@ function firstNameOf(recipientName: string): string {
 }
 
 function refuseASalutationIn(body: string): void {
-  const lines = body.split("\n").map((line) => line.trim());
-  if (isSalutationLine(lines[0])) throw new SalutationInBodyError("opens with a greeting");
-  const closingLines = lines.slice(-LINES_A_SIGN_OFF_TAKES);
-  if (closingLines.some(isSalutationLine) || lines.at(-1) === SENDER) {
-    throw new SalutationInBodyError("closes with a sign-off");
-  }
-}
-
-function isSalutationLine(line: string | undefined): boolean {
-  return line?.endsWith(SALUTATION_LINE_END) ?? false;
+  const [found] = salutationsIn(body, SENDER);
+  if (found !== undefined) throw new SalutationInBodyError(found.place);
 }

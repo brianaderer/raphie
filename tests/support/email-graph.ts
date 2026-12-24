@@ -10,6 +10,7 @@ import { GoToMarketHelper } from "../../src/helper/helper-client.ts";
 import { createRequester } from "../../src/requester/requester.ts";
 import { type LocalServer, type Reply, replyWith, replyWithEvents } from "./local-server.ts";
 import { handlerAgainst } from "./model-handler.ts";
+import { embeddingsAnswer } from "./openai-embeddings.ts";
 import { eventsOfAnAnswer } from "./openai-stream.ts";
 import { RememberingChannel } from "./remembering-channel.ts";
 
@@ -21,6 +22,18 @@ export const INPUTS: EmailInputs = {
   companyDescription: "A sportsbook with many settlement questions on weekend fixtures",
   tone: Tone.Direct,
 };
+
+/** The four inputs as the write-email command's options, so it runs without asking. */
+export const INPUT_OPTIONS = [
+  "--recipient",
+  INPUTS.recipientName,
+  "--company",
+  INPUTS.companyName,
+  "--description",
+  INPUTS.companyDescription,
+  "--tone",
+  INPUTS.tone,
+];
 
 export const HIGH_CONFIDENCE_HINTS = {
   vertical: "igaming",
@@ -65,12 +78,33 @@ export const MODEL_UNAVAILABLE = replyWith(503, { error: { message: "overloaded"
 export const HELPER_ANSWERING = replyWith(200, HIGH_CONFIDENCE_HINTS);
 export const HELPER_UNAVAILABLE = replyWith(503, { error: "unavailable" });
 
+export const EMBEDDING_MODEL = "text-embedding-3-small";
+/**
+ * The four vectors of the alignment score's one request: the body, the tone asked for, the other
+ * tone, the company's details. The body is (3, 4): 3/5 of the way to the first tone, 4/5 to the
+ * other, and 24/25 to the company's details at (4, 3).
+ */
+export const EMBEDDINGS_ANSWERING = replyWith(
+  200,
+  embeddingsAnswer(EMBEDDING_MODEL, [
+    [3, 4],
+    [1, 0],
+    [0, 1],
+    [4, 3],
+  ]),
+);
+export const TONE_ALIGNMENT = 3 / 5 - 4 / 5;
+export const INPUT_OUTPUT_CORRELATION = 24 / 25;
+export const EMBEDDINGS_UNAVAILABLE = replyWith(503, { error: { message: "overloaded" } });
+
 export interface EmailGraphRig {
   database: Database;
   checkpointer: Checkpointer;
   logFolder: string;
   model: LocalServer;
   helper: LocalServer;
+  /** Answers the alignment score's embeddings request, apart from the model that writes. */
+  embeddings: LocalServer;
 }
 
 /** The parts of one run, built against the rig's servers, with every event kept. */
@@ -79,6 +113,7 @@ export function partsAgainst(rig: EmailGraphRig, overrides: Partial<EmailParts> 
   const events: { name: string }[] = [];
   const parts: EmailParts = {
     handler,
+    embedder: handlerAgainst(rig.embeddings, rig.logFolder).handler,
     helper: new GoToMarketHelper({
       requester: createRequester({ logger, policy: QUICK_HELPER_POLICY }),
       alerter: new Alerter([new RememberingChannel()], logger),

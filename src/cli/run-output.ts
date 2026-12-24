@@ -1,19 +1,10 @@
 import { Alerter } from "../alerts/alerter.ts";
 import { TerminalChannel } from "../alerts/terminal-channel.ts";
-import {
-  readOpenAiBaseUrl,
-  readOpenAiKey,
-  readOpenAiPromptCaching,
-  readProviderLimits,
-} from "../config/config.ts";
 import { EventName, type RequestEvent } from "../events/events.ts";
 import { createLogger, type Logger } from "../logger/logger.ts";
-import { FirstCandidateChooser } from "../model/chooser.ts";
-import { type CandidateFigures, ModelRequestHandler } from "../model/handler.ts";
-import { OPENAI_LIMIT_SETTINGS, OpenAiProvider } from "../model/providers/openai.ts";
-import { ModelCallTally } from "../model/tally.ts";
-import { createRequester } from "../requester/requester.ts";
+import type { CandidateFigures, ModelRequestHandler } from "../model/handler.ts";
 import { type CommandContext, isForThePersonToFix } from "./command.ts";
+import { modelHandlerFor } from "./model-handler.ts";
 
 /**
  * What every command that runs a graph prints round the run, whichever graph it is: the run's
@@ -33,7 +24,10 @@ export class RunOutput {
 
   constructor(readonly context: CommandContext) {
     this.logger = createLogger(context.settings.log);
-    this.handler = handlerFrom(context, this.logger);
+    this.handler = modelHandlerFor(context, {
+      logger: this.logger,
+      alerter: new Alerter([new TerminalChannel()], this.logger),
+    });
   }
 
   /**
@@ -58,16 +52,26 @@ export class RunOutput {
   }
 }
 
-/** The line that names the run, printed once, as the first thing said about the run. */
+/**
+ * The line that names the run, printed once, as the first thing said about the run: on standard
+ * output unless another stream is given.
+ */
 export class RunLine {
   private printed = false;
 
-  constructor(private readonly runKey: string) {}
+  constructor(
+    private readonly runKey: string,
+    private readonly printLine: (line: string) => void = console.log,
+  ) {}
+
+  get hasPrinted(): boolean {
+    return this.printed;
+  }
 
   printOnce(): void {
     if (this.printed) return;
     this.printed = true;
-    console.log(`Run: ${this.runKey}`);
+    this.printLine(`Run: ${this.runKey}`);
   }
 }
 
@@ -118,24 +122,6 @@ function statusLineOf(event: Exclude<RequestEvent, { name: EventName.Token }>): 
     case EventName.RequestFailed:
       return undefined;
   }
-}
-
-/** Puts the handler together from its parts: the one provider, its limits, the tally, the alerts. */
-function handlerFrom(context: CommandContext, logger: Logger): ModelRequestHandler {
-  const { settings, environment } = context;
-  const provider = new OpenAiProvider({
-    apiKey: readOpenAiKey(environment),
-    limits: readProviderLimits(environment, OPENAI_LIMIT_SETTINGS),
-    baseUrl: readOpenAiBaseUrl(environment),
-    promptCaching: readOpenAiPromptCaching(environment),
-  });
-  return new ModelRequestHandler({
-    providers: [provider],
-    chooser: new FirstCandidateChooser(),
-    tally: new ModelCallTally({ directory: settings.log.directory }),
-    alerter: new Alerter([new TerminalChannel()], logger),
-    requester: createRequester({ logger, policy: settings.requestPolicy }),
-  });
 }
 
 function printFigures(figures: CandidateFigures[]): void {

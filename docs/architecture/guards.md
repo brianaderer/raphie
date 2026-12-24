@@ -28,9 +28,11 @@ of the plan.
 | `DraftNotCompletedError` | `src/guards/guards.ts` | The request failed, or the stream ended before it succeeded; nothing was checked. Carries the reason. |
 | `EmptyDraftError` | `src/guards/guards.ts` | The request succeeded with no text; an empty draft is never a pass. |
 | `ConditionCouldNotRunError` | `src/guards/guards.ts` | A condition's own code raised. Names the condition, and carries the error as its cause. |
-| `Condition`, `Verdict` | `src/guards/condition.ts` | A rule as code: a name, the rule in the brief's words, and an asynchronous check of the whole email that answers with a verdict (the condition's name, whether it passed, its issues). |
+| `Condition`, `Verdict` | `src/guards/condition.ts` | A rule as code: a name, the rule in the brief's words, and an asynchronous check that is handed the whole email and the draft as the model wrote it, and answers with a verdict (the condition's name, whether it passed, its issues). |
+| `WholeEmailCondition` | `src/guards/condition.ts` | A condition that reads the whole email alone; each of the brief's six is one, so each can be called with the email only. |
 | `verdictOf`, `issueOf` | `src/guards/condition.ts` | Build a verdict and an issue for a condition, so every condition fills them the same way. |
 | `BRIEF_CONDITIONS` | `src/guards/conditions/brief-conditions.ts` | The six conditions, in the brief's order. |
+| `noSalutationInBody(sender)`, `salutationsIn(body, sender)` | `src/guards/conditions/no-salutation-in-body.ts` | Not one of the brief's six: the condition that the body the model wrote carries no greeting and no sign-off of its own, since the program adds both; and the finder it and `withSalutation` share. A salutation is told by its shape: a first line, or one of the last two, ending in a comma, or a last line that is the sender's name. Each one found is an issue quoting its line. |
 | `sentencesOf`, `wordsOf`, `firstWordForComparisonOf`, `KNOWN_PREFIXES` | `src/guards/sentences.ts` | The one definition of a sentence and a word that the conditions share. |
 | `scoreAlignment(embedder, email)` | `src/guards/alignment.ts` | The alignment score of a finished email: answers with an `AlignmentScore`. Raises `EmptyBodyError` for a body that is empty or only spaces. |
 | `FinishedEmailToScore` | `src/guards/alignment.ts` | The body (without the greeting and sign-off), the `tone` segment's text the model was given, the other tone's text, and the `company_info` segment's text. |
@@ -42,7 +44,8 @@ of the plan.
 **Checking one draft.** `check` reads the events in order. The first token emits guards
 streaming; every token's text is kept. Request succeeded ends the reading: guards checking is
 emitted, the frame's opening, the draft and the frame's closing are joined, each on a line of its
-own, and every condition is started at once on that whole email and awaited together. Every issue
+own, and every condition is started at once on that whole email, with the draft as the model wrote
+it beside it, and awaited together. Every issue
 of every condition is collected, in the order of the list, and guards reject (carrying them all)
 or guards pass is emitted. Checking starts at request succeeded and at no other moment.
 
@@ -98,9 +101,10 @@ A condition imports no model package and makes no request.
 
 ## Used by
 
-- [The agent](agent.md): the email graph's guards step checks every draft with
-  `new Guards(BRIEF_CONDITIONS)`, handing it the draft's kept stream and the greeting and
-  sign-off as the frame.
+- [The agent](agent.md): the email graph's guards step checks every draft with the brief's six and
+  `noSalutationInBody`, handing it the draft's kept stream and the greeting and sign-off as the
+  frame; its alignment step calls `scoreAlignment` for the draft that passed.
+  `src/agent/salutation.ts` refuses a body with `salutationsIn`.
 
 ## Configuration and data
 

@@ -8,6 +8,6 @@ The body is exactly three paragraphs, with one empty line between them. Each par
 
 - The opening paragraph introduces Raphie through the support work it takes on. That work is chosen for the reader's kind of company, so the reader recognises their own team in it.
 - The middle paragraph is about the reader's company. It names the company, in full or in the short form people would use for it. The paragraph says why a business of that kind is a strong candidate for support automation. Then it says what Raphie would do about the problems its support team is likely to have.
-- The closing paragraph invites the reader to a short call to see whether Raphie would help, and does nothing else.
+- The closing paragraph is one sentence: a question asking whether the reader would be open to a short call. It points back to what the email has already said, so it names neither Raphie nor the company again. A few words may say what the call would be for. Nothing follows the question.
 
 Each paragraph is short and is plain prose, with no lists, headings, bold text or links.

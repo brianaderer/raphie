@@ -108,7 +108,7 @@ is LangGraph's.
 
 **Which graph made a run**: the runs table's `graph` column, `hello` or `email`, written when
 the run starts (migration `migrations/0003_runs_name_their_graph.sql`, every earlier run being
-the hello graph's). Where this is recorded is logged as OPEN-39.
+the hello graph's). Where this is recorded is logged as OPEN-42.
 
 **The model a run first used**: chosen by the request handler as the run starts and saved in
 the graph's state, so it is in every checkpoint. Every call the run makes, every call rebuilt
@@ -178,7 +178,7 @@ Written first, against a real Postgres:
 
 - OPEN-26: a checkpoint that cannot be saved does not stop the run with an error naming the
   step.
-- OPEN-39: where a run records which graph made it (built as a column on the runs table).
+- OPEN-42: where a run records which graph made it (built as a column on the runs table).
 
 The items marked *(proposed)* await sign-off.
 
@@ -224,7 +224,7 @@ The items marked *(proposed)* await sign-off.
   run first used. `resumeRun` in `src/agent/resume.ts` is the only code that continues a run;
   `resumeHello` and `resumeEmail` call it, and `resume <run key> [--from <checkpoint id>]`
   (`src/cli/resume.ts`) picks the graph from the runs table's new `graph` column (migration
-  0003; OPEN-39 logged on where that is recorded). `resumeCheckpointed` is gone, and
+  0003; OPEN-42 logged on where that is recorded). `resumeCheckpointed` is gone, and
   `runCheckpointed` only starts new runs: a used key raises `RunKeyTakenError`, which the
   command line says alone with exit 2. The handler can be kept to a named model
   (`src/model/handler.ts`, `keptTo` and `chosenModel`); both graphs save the model in their

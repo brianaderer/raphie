@@ -5,7 +5,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { type Checkpointer, checkpointerFor } from "../../src/agent/checkpointer.ts";
 import { HintTreatment } from "../../src/agent/confidence.ts";
 import { EveryDraftRejectedError, ModelFailedError } from "../../src/agent/email-errors.ts";
-import { SalutationInBodyError } from "../../src/agent/salutation.ts";
+import { Tone } from "../../src/agent/email-state.ts";
+import { toneText } from "../../src/agent/prompt/tone.ts";
 import { Database } from "../../src/database/database.ts";
 import { applyMigrations } from "../../src/database/migrations.ts";
 import { EventName } from "../../src/events/events.ts";
@@ -14,11 +15,15 @@ import { ConditionCouldNotRunError, Guards } from "../../src/guards/guards.ts";
 import { createTestDatabase, runQuery } from "../support/database.ts";
 import {
   EM_DASH_BODY,
+  EMBEDDING_MODEL,
+  EMBEDDINGS_ANSWERING,
+  EMBEDDINGS_UNAVAILABLE,
   type EmailGraphRig,
   FANTASTIC_BODY,
   HELPER_ANSWERING,
   HELPER_UNAVAILABLE,
   HIGH_CONFIDENCE_HINTS,
+  INPUT_OUTPUT_CORRELATION,
   INPUTS,
   MODEL_UNAVAILABLE,
   modelRequestBody,
@@ -27,6 +32,7 @@ import {
   QUICK_HELPER_POLICY,
   runAgainst,
   SETTINGS,
+  TONE_ALIGNMENT,
 } from "../support/email-graph.ts";
 import { failureOf } from "../support/failure-of.ts";
 import { LocalServer, type Reply } from "../support/local-server.ts";
@@ -52,18 +58,28 @@ afterAll(async () => {
 afterEach(async () => {
   await rig.model.close();
   await rig.helper.close();
+  await rig.embeddings.close();
   rmSync(rig.logFolder, { recursive: true });
 });
 
-async function rigWith(modelReplies: Reply[], helperReplies: Reply[] = [HELPER_ANSWERING]) {
+async function rigWith(
+  modelReplies: Reply[],
+  helperReplies: Reply[] = [HELPER_ANSWERING],
+  embeddingsReply: Reply = EMBEDDINGS_ANSWERING,
+) {
   rig = {
     database,
     checkpointer,
     logFolder: mkdtempSync(join(tmpdir(), "raphie-email-graph-")),
     model: await LocalServer.answering(...modelReplies),
     helper: await LocalServer.answering(...helperReplies),
+    embeddings: await LocalServer.answering(embeddingsReply),
   };
   return rig;
+}
+
+function embeddingsInputsSent(): string[][] {
+  return rig.embeddings.received.map((request) => JSON.parse(request.body).input);
 }
 
 beforeEach(() => {
@@ -107,10 +123,13 @@ describe("a run whose first draft passes", () => {
   test("tells the listener of the hints, then of the draft, in order", async () => {
     const { events, write } = runAgainst(await rigWith([modelWriting(PASSING_BODY)]));
     await write();
-    const ours = events.map((event) => event.name).filter((name) => /^(hints|guards) /.test(name));
+    const ours = events
+      .map((event) => event.name)
+      .filter((name) => /^(hints|guards|draft) /.test(name));
     expect(ours).toEqual([
       EventName.HintsRequested,
       EventName.HintsReceived,
+      EventName.DraftRequested,
       EventName.GuardsStreaming,
       EventName.GuardsChecking,
       EventName.GuardsPass,
@@ -152,6 +171,18 @@ describe("a draft the guards reject", () => {
     const rewrite = modelRequestBody(rig.model, 1).input;
     expect(rewrite).toContain(FANTASTIC_BODY);
     expect(rewrite).toContain('The word "fantastic"');
+  });
+
+  test("is followed by the next draft's request, numbered", async () => {
+    const { events, write } = runAgainst(
+      await rigWith([modelWriting(FANTASTIC_BODY), modelWriting(PASSING_BODY)]),
+    );
+    await write();
+    const requested = events.filter((event) => event.name === EventName.DraftRequested);
+    expect(requested).toEqual([
+      { name: EventName.DraftRequested, draftNumber: 1 },
+      { name: EventName.DraftRequested, draftNumber: 2 },
+    ]);
   });
 
   test("is followed by a draft checked by every condition, not only the one that failed", async () => {
@@ -240,10 +271,98 @@ describe("a run that cannot finish", () => {
     expect(failure).toBeInstanceOf(ConditionCouldNotRunError);
     expect(failure).toMatchObject({ condition: "broken condition" });
   });
+});
 
-  test("fails when the model's body already holds a salutation", async () => {
-    const { write } = runAgainst(await rigWith([modelWriting(`Hi Jordan,\n\n${PASSING_BODY}`)]));
-    expect(await failureOf(write())).toBeInstanceOf(SalutationInBodyError);
+describe("a body that arrives with its own greeting or sign-off", () => {
+  const GREETED_BODY = `Hi Jordan,\n\n${PASSING_BODY}`;
+  const SIGNED_BODY = `${PASSING_BODY}\n\nBest,\nRaphie`;
+
+  test("is a rejected draft: the model is asked again, and only the passing draft is returned", async () => {
+    const { write } = runAgainst(
+      await rigWith([modelWriting(SIGNED_BODY), modelWriting(PASSING_BODY)]),
+    );
+    const written = await write();
+    expect(rig.model.received).toHaveLength(2);
+    expect(written).toMatchObject({ email: PASSING_EMAIL, drafts: 2 });
+  });
+
+  test("is reported to the listener as a rejection whose issue quotes the salutation's line", async () => {
+    const { events, write } = runAgainst(
+      await rigWith([modelWriting(SIGNED_BODY), modelWriting(PASSING_BODY)]),
+    );
+    await write();
+    expect(events.find((event) => event.name === EventName.GuardsReject)).toMatchObject({
+      draftNumber: 1,
+      issues: [expect.objectContaining({ excerpt: "Best," })],
+    });
+  });
+
+  test("goes back to the model whole, with the issue, in the next request", async () => {
+    const { write } = runAgainst(
+      await rigWith([modelWriting(GREETED_BODY), modelWriting(PASSING_BODY)]),
+    );
+    await write();
+    const rewrite = modelRequestBody(rig.model, 1).input;
+    expect(rewrite).toContain(GREETED_BODY);
+    expect(rewrite).toContain('"Hi Jordan,"');
+  });
+
+  test("counts against the limit of drafts: three such bodies fail the run with the last one", async () => {
+    const { write } = runAgainst(await rigWith([modelWriting(SIGNED_BODY)]));
+    const failure = await failureOf(write());
+    expect(rig.model.received).toHaveLength(3);
+    expect(failure).toBeInstanceOf(EveryDraftRejectedError);
+    expect(failure).toMatchObject({ lastDraft: { number: 3, text: SIGNED_BODY } });
+  });
+});
+
+describe("the alignment score", () => {
+  test("is returned with the email: both numbers and the embedding model", async () => {
+    const { write } = runAgainst(await rigWith([modelWriting(PASSING_BODY)]));
+    expect((await write()).alignment).toEqual({
+      kind: "scored",
+      toneAlignment: expect.closeTo(TONE_ALIGNMENT, 12),
+      inputOutputCorrelation: expect.closeTo(INPUT_OUTPUT_CORRELATION, 12),
+      embeddingModel: EMBEDDING_MODEL,
+    });
+  });
+
+  test("measures the body alone against the tone asked for, the other tone and the company's details", async () => {
+    const { write } = runAgainst(await rigWith([modelWriting(PASSING_BODY)]));
+    await write();
+    const [sent] = embeddingsInputsSent();
+    expect(sent?.slice(0, 3)).toEqual([PASSING_BODY, toneText(Tone.Direct), toneText(Tone.Warm)]);
+    expect(sent?.[3]).toContain(INPUTS.companyDescription);
+    expect(modelRequestBody(rig.model, 0).input).toContain(sent?.[3]?.trim());
+  });
+
+  test("is asked for once, for the passing draft, and never for a rejected one", async () => {
+    const { write } = runAgainst(
+      await rigWith([modelWriting(FANTASTIC_BODY), modelWriting(PASSING_BODY)]),
+    );
+    await write();
+    expect(embeddingsInputsSent()).toEqual([expect.arrayContaining([PASSING_BODY])]);
+  });
+
+  test("is not asked for when every draft is rejected", async () => {
+    const { write } = runAgainst(await rigWith([modelWriting(FANTASTIC_BODY)]));
+    await failureOf(write());
+    expect(rig.embeddings.received).toHaveLength(0);
+  });
+
+  test("when the embeddings request fails after its retries, the email is still returned, with no score and why", async () => {
+    const { run, write } = runAgainst(
+      await rigWith([modelWriting(PASSING_BODY)], [HELPER_ANSWERING], EMBEDDINGS_UNAVAILABLE),
+    );
+    const written = await write();
+    expect(written.email).toBe(PASSING_EMAIL);
+    expect(written.alignment).toEqual({ kind: "unavailable", reason: expect.any(String) });
+    const [row] = await runQuery(
+      databaseUrl,
+      "select status from pipeline_runs where run_key = $1",
+      [run.runKey],
+    );
+    expect(row).toEqual({ status: "succeeded" });
   });
 });
 

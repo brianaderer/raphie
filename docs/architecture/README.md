@@ -17,7 +17,7 @@ built, and so is the graph that writes an email. The command that runs it is not
 | `src/agent/` | [agent.md](agent.md) | Runs the model pipeline as LangGraph graphs: the email graph, from four inputs to a checked email, and the one-step hello graph that `test-model` runs; and the one resume, `resumeRun` (`src/agent/resume.ts`), a thin layer over LangGraph's checkpointer through which every run of either graph is continued from a checkpoint |
 | `src/model/` | [model.md](model.md) | Asks a language model for text or for vectors through the requester, and counts how each model does |
 | `src/guards/` | [guards.md](guards.md) | Checks a model's draft against the brief's six rules for the email and reports every issue; a step of the email graph |
-| `src/evals/` | [evals.md](evals.md) | The arithmetic of the scores: cosine similarity, and the shares and spread over repeated runs |
+| `src/evals/` | [evals.md](evals.md) | The smoke suite (`npm run smoke`, `npm run smoke:compare`), and the arithmetic of its scores: cosine similarity, and the shares and spread over repeated runs |
 | `src/events/` | [events.md](events.md) | The shared names and types of what happens to a request |
 | `src/logger/` | [logger.md](logger.md) | Writes the durable request log, and renders it for a person |
 | `src/alerts/` | [alerts.md](alerts.md) | Tells a person at once that a call failed or was slow |
@@ -55,8 +55,10 @@ catch the error a promise rejects with, and the tests' own Postgres. That Postgr
 before the tests run (`tests/support/database-cluster.ts`, named in `vitest.config.ts`), in a
 temporary folder on a free port, and each test file makes a database of its own in it
 (`tests/support/database.ts`). A helper that two test files need goes there.
-`tests/groundwork/` tests the scripts in `package.json`. `npm run check` runs the linter, the type
-check, the tests and the build.
+`tests/groundwork/` tests the scripts in `package.json`. `tests/e2e/` holds the end-to-end tests,
+which run the program against the real model or recordings of it ([e2e.md](e2e.md)); their runs
+are collected by `vitest.e2e.config.ts`, not by `npm test`. `npm run check` runs the linter, the
+type check, the tests, the end-to-end tests from their recordings, and the build.
 
 ## The agent tooling
 

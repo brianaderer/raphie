@@ -94,7 +94,7 @@ Its real use begins once a command writes an email.
 
 ## Open in this plan
 
-- OPEN-39: where a run records which graph made it, which the viewer reads to open the run
+- OPEN-42: where a run records which graph made it, which the viewer reads to open the run
   with that graph (built as a column on the runs table).
 
 The items marked *(proposed)* await sign-off.

@@ -109,7 +109,7 @@ describe("show-email, choosing from the list", () => {
     await emailRun("The only email.", "2026-12-23T10:00:00.001Z");
     const result = await showEmail([], "7\nthe first\n\n1\n");
     expect(result.exitCode).toBe(0);
-    expect(result.stdout.match(QUESTION)).toHaveLength(4);
+    expect(result.stderr.match(QUESTION)).toHaveLength(4);
     expect(result.stdout).toContain("a number from 1 to 1");
     expect(result.stdout).toContain("The only email.");
   });
@@ -125,7 +125,7 @@ describe("show-email, choosing from the list", () => {
     const result = await showEmail();
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("Nothing has been recorded yet");
-    expect(result.stdout).not.toMatch(QUESTION);
+    expect(result.stderr).not.toMatch(QUESTION);
   });
 });
 
@@ -135,7 +135,7 @@ describe("show-email <run key>", () => {
     const result = await showEmail([runKey]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout.endsWith(`\n\n${AWKWARD_BODY}`)).toBe(true);
-    expect(result.stdout).not.toMatch(QUESTION);
+    expect(result.stderr).not.toMatch(QUESTION);
   });
 
   test("shows the brief's answers the email was written from", async () => {

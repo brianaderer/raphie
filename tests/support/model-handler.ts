@@ -6,7 +6,6 @@ import { ModelRequestHandler } from "../../src/model/handler.ts";
 import { OpenAiProvider } from "../../src/model/providers/openai.ts";
 import { ModelCallTally } from "../../src/model/tally.ts";
 import { createRequester } from "../../src/requester/requester.ts";
-import type { LocalServer } from "./local-server.ts";
 
 export const TEST_KEY = "test-key-that-must-not-be-stored";
 const QUICK_POLICY = {
@@ -45,7 +44,7 @@ const THE_ONE_MODEL: ModelsOffered = {
 
 /** The real handler, with the OpenAI provider pointed at a local server, writing into a folder. */
 export function handlerAgainst(
-  server: LocalServer,
+  server: { url: string },
   logFolder: string,
   offered: ModelsOffered = THE_ONE_MODEL,
 ): HandlerAndItsRecords {

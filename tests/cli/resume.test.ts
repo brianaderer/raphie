@@ -1,18 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { checkpointerFor } from "../../src/agent/checkpointer.ts";
-import { writeEmail } from "../../src/agent/email-graph.ts";
-import { Database } from "../../src/database/database.ts";
-import { applyMigrations } from "../../src/database/migrations.ts";
 import { createTestDatabase, runQuery } from "../support/database.ts";
 import {
+  EMBEDDINGS_ANSWERING,
   HIGH_CONFIDENCE_HINTS,
+  INPUT_OPTIONS,
   modelWriting,
-  newRun,
   PASSING_BODY,
-  partsAgainst,
 } from "../support/email-graph.ts";
 import { LocalServer, replyWith, replyWithEvents } from "../support/local-server.ts";
+import { OpenAiStandIn } from "../support/openai-stand-in.ts";
 import { eventsOfAnAnswer } from "../support/openai-stream.ts";
 import { type CliResult, runCli } from "../support/run-cli.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
@@ -112,24 +109,6 @@ describe("list-checkpoints <run key>", () => {
   });
 });
 
-/**
- * An email run, started in this process as no command starts one yet, against the stand-ins the
- * command line then resumes against.
- */
-async function aFinishedEmailRun(emailModel: LocalServer): Promise<string> {
-  const database = await Database.connect(databaseUrl);
-  try {
-    await applyMigrations(database);
-    const checkpointer = await checkpointerFor(database);
-    const rig = { database, checkpointer, logFolder, model: emailModel, helper };
-    const run = newRun();
-    await writeEmail(run, partsAgainst(rig).parts);
-    return run.runKey;
-  } finally {
-    await database.close();
-  }
-}
-
 describe("resume <run key> [--from <checkpoint id>]", () => {
   test("from an early checkpoint, sends the identical call again and prints the answer", async () => {
     const runKey = await aFinishedRun();
@@ -228,21 +207,24 @@ describe("resume <run key> [--from <checkpoint id>]", () => {
 });
 
 describe("an email run, through the same commands", () => {
-  let emailModel: LocalServer;
+  let openAi: OpenAiStandIn;
 
   beforeEach(async () => {
-    emailModel = await LocalServer.answering(modelWriting(PASSING_BODY));
+    openAi = await OpenAiStandIn.start({
+      responses: [modelWriting(PASSING_BODY)],
+      embeddings: [EMBEDDINGS_ANSWERING],
+    });
   });
 
   afterEach(async () => {
-    await emailModel.close();
+    await openAi.close();
   });
 
   function emailCli(commandLine: string[]): Promise<CliResult> {
     const environment = {
       LOG_DIRECTORY: logFolder,
       OPENAI_API_KEY: KEY,
-      OPENAI_BASE_URL: emailModel.url,
+      OPENAI_BASE_URL: openAi.url,
       OPENAI_FIRST_BACKOFF_MS: "5",
       DATABASE_URL: databaseUrl,
       HELPER_URL: helper.url,
@@ -250,8 +232,15 @@ describe("an email run, through the same commands", () => {
     return runCli(commandLine, { environment });
   }
 
+  async function aFinishedEmailRun(): Promise<string> {
+    const result = await emailCli(["write-email", ...INPUT_OPTIONS]);
+    const runKey = /^Run: (\S+)$/m.exec(result.stderr)?.[1];
+    if (runKey === undefined) throw new Error(`no run key in:\n${result.stdout}${result.stderr}`);
+    return runKey;
+  }
+
   test("list-checkpoints lists the email graph's steps", async () => {
-    const runKey = await aFinishedEmailRun(emailModel);
+    const runKey = await aFinishedEmailRun();
     const result = await emailCli(["list-checkpoints", runKey]);
     expect(result.exitCode).toBe(0);
     expect(checkpointsListed(result).map((checkpoint) => checkpoint.step)).toEqual([
@@ -261,31 +250,33 @@ describe("an email run, through the same commands", () => {
       "prompt",
       "write",
       "guards",
+      "alignment",
     ]);
   });
 
   test("resumed with no checkpoint named, prints its saved email and calls neither the model nor the helper", async () => {
-    const runKey = await aFinishedEmailRun(emailModel);
+    const runKey = await aFinishedEmailRun();
     const result = await emailCli(["resume", runKey]);
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain(`Run: ${runKey}`);
+    expect(result.stderr).toContain(`Run: ${runKey}`);
     expect(result.stdout).toContain(PASSING_BODY);
-    expect(emailModel.received).toHaveLength(1);
+    expect(openAi.responsesReceived()).toHaveLength(1);
+    expect(openAi.embeddingsReceived()).toHaveLength(1);
     expect(helper.received).toHaveLength(1);
   });
 
   test("resumed from its first checkpoint, sends the model the identical call again", async () => {
-    const runKey = await aFinishedEmailRun(emailModel);
+    const runKey = await aFinishedEmailRun();
     const [first] = checkpointsListed(await emailCli(["list-checkpoints", runKey]));
     const result = await emailCli(["resume", runKey, "--from", first?.id ?? ""]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain(PASSING_BODY);
-    expect(emailModel.received).toHaveLength(2);
-    expect(emailModel.received[1]?.body).toBe(emailModel.received[0]?.body);
+    const [sent, sentAgain] = openAi.responsesReceived();
+    expect(sentAgain?.body).toBe(sent?.body);
   });
 
   test("show-email shows the email the run saved", async () => {
-    const runKey = await aFinishedEmailRun(emailModel);
+    const runKey = await aFinishedEmailRun();
     const result = await emailCli(["show-email", runKey]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain(PASSING_BODY);

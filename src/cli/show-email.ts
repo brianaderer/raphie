@@ -55,7 +55,6 @@ async function chooseAndShow(database: Database): Promise<number> {
     return await show(await chosenFrom(prompts, terminal), database);
   } catch (error) {
     if (!(error instanceof InputEndedError)) throw error;
-    process.stdout.write("\n");
     return EXIT_OK;
   } finally {
     terminal.close();
@@ -66,7 +65,7 @@ async function chooseAndShow(database: Database): Promise<number> {
 async function chosenFrom(prompts: RecordedPrompt[], terminal: Terminal): Promise<string> {
   for (;;) {
     printList(prompts);
-    const answer = await terminal.answer(`Which one? (1-${prompts.length})`);
+    const answer = await terminal.answerTo(`Which one? (1-${prompts.length})`);
     const chosen = /^\d+$/.test(answer) ? prompts[Number(answer) - 1] : undefined;
     if (chosen) return chosen.runKey;
     console.log(`Expected a number from 1 to ${prompts.length}; "${answer}" is not on the list.`);

@@ -231,6 +231,22 @@ describe("the guards on a draft with the program's greeting and sign-off around 
     expect(emails).toEqual(["Hi Jane,\nWe help.\nBest,\nRaphie"]);
   });
 
+  test("hand each condition the draft as the model wrote it, apart from the whole email", async () => {
+    const drafts: string[] = [];
+    const condition: Condition = {
+      name: "reads the draft",
+      rule: "the rule of the draft",
+      async check(_email, draft) {
+        drafts.push(draft);
+        return verdictOf(condition, []);
+      },
+    };
+    const frame = { opening: "Hi Jane,", closing: "Best,\nRaphie" };
+    const draft = { number: 1, events: completedStreamOf("We ", "help."), frame };
+    await new Guards([condition]).check(draft, () => {});
+    expect(drafts).toEqual(["We help."]);
+  });
+
   test("reject a draft whose first word repeats the greeting's", async () => {
     const frame = { opening: "Hi Jane,", closing: "" };
     const draft = { number: 1, events: completedStreamOf("Hi from Raphie."), frame };

@@ -1,19 +1,21 @@
 import { createInterface, type Interface } from "node:readline";
 
-/** The input ended before the question was answered. */
-export class InputEndedError extends Error {
-  constructor(question: string) {
-    super(`The input ended before "${question}" was answered.`);
-    this.name = "InputEndedError";
-  }
-}
-
 /**
- * Asks the person questions at the terminal, one line each.
+ * Asks the person questions at the terminal, one line each. The questions are written to
+ * standard error, so standard output holds only what a command produces and can be piped.
  *
  * Lines are kept as they arrive, because answers that are piped in all arrive at once and the
  * input then ends: a question asked after that would otherwise never be answered.
  */
+
+/** Input ended (Ctrl-D, or fewer lines piped in than questions) before the question was answered. */
+export class InputEndedError extends Error {
+  constructor(readonly question: string) {
+    super(`Input ended before "${question}" was answered.`);
+    this.name = "InputEndedError";
+  }
+}
+
 export class Terminal {
   private readonly lines: Interface;
   private readonly unreadLines: string[] = [];
@@ -29,14 +31,14 @@ export class Terminal {
   /** The typed answer, or the default when the person only presses return or input has ended. */
   async ask(question: string, defaultAnswer = ""): Promise<string> {
     const shownDefault = defaultAnswer ? ` [${defaultAnswer}]` : "";
-    process.stdout.write(`${question}${shownDefault}: `);
-    return ((await this.nextLine()) ?? "").trim() || defaultAnswer;
+    process.stderr.write(`${question}${shownDefault}: `);
+    return (await this.lineAfterTheQuestion())?.trim() || defaultAnswer;
   }
 
-  /** The typed answer, as typed but for spaces at its ends. Raises InputEndedError if none comes. */
-  async answer(question: string): Promise<string> {
-    process.stdout.write(`${question}: `);
-    const line = await this.nextLine();
+  /** The line typed, trimmed; raises `InputEndedError` when input ends before one is. */
+  async answerTo(question: string): Promise<string> {
+    process.stderr.write(`${question}: `);
+    const line = await this.lineAfterTheQuestion();
     if (line === undefined) throw new InputEndedError(question);
     return line.trim();
   }
@@ -45,7 +47,17 @@ export class Terminal {
     this.lines.close();
   }
 
-  /** The next line typed; undefined once the input has ended with none left. */
+  /**
+   * The next line. Input that is not typed at a terminal is not echoed, so the question's line is
+   * ended here, and whatever is written next starts a line of its own; so is input that ended.
+   */
+  private async lineAfterTheQuestion(): Promise<string | undefined> {
+    const line = await this.nextLine();
+    if (line === undefined || !process.stdin.isTTY) process.stderr.write("\n");
+    return line;
+  }
+
+  /** The next line, or undefined once input has ended with no line left. */
   private nextLine(): Promise<string | undefined> {
     const waiting = this.unreadLines.shift();
     if (waiting !== undefined || this.inputHasEnded) return Promise.resolve(waiting);

@@ -6,7 +6,7 @@ import { backgroundSegment } from "../../../src/agent/prompt/background.ts";
 import { companyInfoSegment } from "../../../src/agent/prompt/company-info.ts";
 import { identitySegment } from "../../../src/agent/prompt/identity.ts";
 import { instructionSegment } from "../../../src/agent/prompt/instruction.ts";
-import { toneSegment } from "../../../src/agent/prompt/tone.ts";
+import { toneSegment, toneText } from "../../../src/agent/prompt/tone.ts";
 import { turnHistorySegment } from "../../../src/agent/prompt/turn-history.ts";
 import { voiceSegment } from "../../../src/agent/prompt/voice.ts";
 import { AVAILABLE_TOOLS, toolsSegment } from "../../../src/agent/tools/tools.ts";
@@ -82,6 +82,13 @@ describe("tone", () => {
   test("differs between direct and warm", () => {
     expect(toneOf(Tone.Direct)).not.toBe(toneOf(Tone.Warm));
   });
+
+  test.each([Tone.Direct, Tone.Warm])(
+    "the text of %s, named alone, is the segment a run of that tone is sent",
+    (tone) => {
+      expect(toneText(tone)).toBe(toneOf(tone));
+    },
+  );
 
   test("is one of exactly two texts, whatever else the state holds", () => {
     const texts = new Set([

@@ -221,7 +221,7 @@ linter, so the text a model reads changes only when a person changes it.
 - [The helper client](helper.md): `GoToMarketHelper`, `HelperUnavailableError`, `CompanyHints`.
 - [The guards](guards.md): `Guards`, `BRIEF_CONDITIONS`, `noSalutationInBody` and `salutationsIn`,
   `EmailFrame`, `ConditionCouldNotRunError`, and `scoreAlignment` with its `Embedder`; and
-  `KNOWN_PREFIXES` and `wordsOf`, by which the greeting tells a title from a name.
+  `isKnownPrefix` and `wordsOf`, by which the greeting tells a title from a name.
 - [Failures](failures.md): `keepingTheFirstFailure`, in `src/agent/checkpointed-run.ts`.
 - [The requester](requester.md): the three request failures, which the write step names as the
   model's.

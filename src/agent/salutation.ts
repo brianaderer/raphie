@@ -1,6 +1,6 @@
 import { salutationsIn } from "../guards/conditions/no-salutation-in-body.ts";
 import type { EmailFrame } from "../guards/guards.ts";
-import { KNOWN_PREFIXES, wordsOf } from "../guards/sentences.ts";
+import { isKnownPrefix, wordsOf } from "../guards/sentences.ts";
 import { type EmailInputs, Tone } from "./email-state.ts";
 
 /**
@@ -33,7 +33,6 @@ const SIGN_OFFS: Record<Tone, string> = {
   [Tone.Warm]: "Warm regards,",
 };
 const BLANK_LINE = "\n\n";
-const TITLES_IN_LOWER_CASE = new Set(KNOWN_PREFIXES.map((title) => title.toLowerCase()));
 
 export function withSalutation(body: string, inputs: SalutationInputs): string {
   const trimmedBody = body.trim();
@@ -52,12 +51,8 @@ export function salutationFrame(inputs: SalutationInputs): EmailFrame {
 
 function firstNameOf(recipientName: string): string {
   const [first = "", second, ...more] = wordsOf(recipientName);
-  if (!isATitle(first) || second === undefined) return first;
+  if (!isKnownPrefix(first) || second === undefined) return first;
   return more.length === 0 ? `${first} ${second}` : second;
-}
-
-function isATitle(word: string): boolean {
-  return TITLES_IN_LOWER_CASE.has(word.toLowerCase());
 }
 
 function refuseASalutationIn(body: string): void {

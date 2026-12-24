@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   firstWordForComparisonOf,
+  isKnownPrefix,
   KNOWN_PREFIXES,
   sentencesOf,
   wordsOf,
@@ -107,4 +108,19 @@ describe("the first word of a sentence, as the rules compare it", () => {
   test("keeps a hyphenated word whole", () => {
     expect(firstWordForComparisonOf("Well-known teams help.")).toBe("well-known");
   });
+});
+
+describe("telling a title written before a name", () => {
+  test.each(
+    KNOWN_PREFIXES.flatMap((prefix) => [prefix, prefix.toUpperCase(), prefix.toLowerCase()]),
+  )("knows %s, whatever its capitals", (prefix) => {
+    expect(isKnownPrefix(prefix)).toBe(true);
+  });
+
+  test.each(["Sarah", "Inc.", "Sir", "Major", "Drew", "Missy", ""])(
+    'does not take "%s" for one',
+    (word) => {
+      expect(isKnownPrefix(word)).toBe(false);
+    },
+  );
 });

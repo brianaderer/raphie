@@ -37,6 +37,11 @@ export function wordsOf(sentence: string): string[] {
   return sentence.split(SPACES).filter((word) => word !== "");
 }
 
+/** Whether a word is one of the titles written before a name, in any capitals. */
+export function isKnownPrefix(word: string): boolean {
+  return PREFIXES_IN_LOWER_CASE.has(word.toLowerCase());
+}
+
 /** The first word as two rules compare it: in lower case, without the punctuation around it. */
 export function firstWordForComparisonOf(sentence: string): string {
   const firstWord = wordsOf(sentence)[0] ?? "";
@@ -57,6 +62,5 @@ function sentencesOfLine(line: string): string[] {
 }
 
 function endsInKnownPrefix(text: string): boolean {
-  const lastWord = wordsOf(text).at(-1) ?? "";
-  return PREFIXES_IN_LOWER_CASE.has(lastWord.toLowerCase());
+  return isKnownPrefix(wordsOf(text).at(-1) ?? "");
 }

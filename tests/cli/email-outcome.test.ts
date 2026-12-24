@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { EveryDraftRejectedError } from "../../src/agent/email-errors.ts";
-import type { WrittenEmail } from "../../src/agent/email-graph.ts";
+import type { EmailRunEvent, WrittenEmail } from "../../src/agent/email-graph.ts";
 import { showEmail, showFailure } from "../../src/cli/email-outcome.ts";
+import { EmailStatusPrinter, type StatusLimits } from "../../src/cli/email-status.ts";
+import { EventName } from "../../src/events/events.ts";
 import { ConditionCouldNotRunError } from "../../src/guards/guards.ts";
 import { HelperUnavailableError } from "../../src/helper/helper-client.ts";
 import type { ModelCandidate } from "../../src/model/chooser.ts";
@@ -79,6 +81,30 @@ describe("what write-email and resume print, when the model repeated the key", (
     const lastDraft = { number: 3, text: `Your key is ${KEY}.`, issues: [] };
     const failure = new EveryDraftRejectedError(lastDraft, 3);
     const printed = everythingPrintedBy(() => showFailure(failure, "run-1", [KEY]));
+    expect(printed).toContain(`Your key is ${HIDDEN}.`);
+    expect(printed).not.toContain(KEY);
+  });
+
+  test("the last rejected draft's issues are printed without the key", () => {
+    const issue = { rule: "No key", location: `"Your key is ${KEY}." repeats a key.` };
+    const lastDraft = { number: 3, text: "Hi Jane,", issues: [issue] };
+    const failure = new EveryDraftRejectedError(lastDraft, 3);
+    const printed = everythingPrintedBy(() => showFailure(failure, "run-1", [KEY]));
+    expect(printed).toContain(`Your key is ${HIDDEN}.`);
+    expect(printed).not.toContain(KEY);
+  });
+
+  test("a rejected draft's status lines are printed without the key", () => {
+    const limits = { helperPolicy: {}, helperSlowAlertMs: 1000 } as StatusLimits;
+    const status = new EmailStatusPrinter({ limits, secretValues: [KEY] });
+    const issue = {
+      condition: "no-key",
+      rule: "No key",
+      excerpt: `Your key is ${KEY}.`,
+      explanation: "It repeats a key.",
+    };
+    const rejection = { name: EventName.GuardsReject, draftNumber: 1, issues: [issue] };
+    const printed = everythingPrintedBy(() => status.print(rejection as EmailRunEvent));
     expect(printed).toContain(`Your key is ${HIDDEN}.`);
     expect(printed).not.toContain(KEY);
   });

@@ -68,10 +68,11 @@ export class EmailRunPrinter {
       helperPolicy: settings.requestPolicy,
       helperSlowAlertMs: settings.helperSlowAlertMs,
     };
+    const shown = { limits, secretValues: settings.log.secretValues };
     const status = new EmailStatusPrinter(
       helperStubScenario === undefined
-        ? { limits }
-        : { limits, standInLine: standInLine(helperStubScenario) },
+        ? shown
+        : { ...shown, standInLine: standInLine(helperStubScenario) },
     );
     return {
       handler: this.handler,

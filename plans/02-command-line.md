@@ -384,6 +384,9 @@ its options, the program with no command running it, and its exit codes.
 
 ## Change log
 
+- 2026-12-23: The issues of a rejected draft are shown with secret values removed, both on the
+  status line of each rejected draft and under the last draft when every draft was rejected;
+  they quote the model's sentences whole.
 - 2026-12-24: Wording brought into line with the tool as built (`10e9c33`), with no change in behaviour: the tests section says no test calls a helper off this machine, in place of "the real helper".
 - 2026-12-24: Marked as built on the owner's instruction. Checked: `src/cli.ts` lists `write-email` (run when no command is named), `test-endpoint`, `test-model`, `show-log` and `help`, and `tests/cli/` passes. Two things in the text are not built and stay as noted there: the named message when a checkpoint cannot be saved (OPEN-26), and rollout step 8, which is the owner's own run. Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-23: In the commit that adds this entry: every print of a model's text removes the

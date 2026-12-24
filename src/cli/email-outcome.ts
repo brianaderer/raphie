@@ -72,5 +72,7 @@ function showEveryDraftRejected(
   const draft = withSecretValuesRemoved(lastDraft.text.trim(), secretValues);
   for (const line of draft.split("\n")) console.error(`  | ${line}`);
   console.error("Its issues:");
-  for (const issue of lastDraft.issues) console.error(`  - ${issue.rule}: ${issue.location}`);
+  for (const issue of lastDraft.issues) {
+    console.error(withSecretValuesRemoved(`  - ${issue.rule}: ${issue.location}`, secretValues));
+  }
 }

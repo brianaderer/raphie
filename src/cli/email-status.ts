@@ -8,6 +8,7 @@ import {
   type GuardsIssue,
   type RequestEvent,
 } from "../events/events.ts";
+import { withSecretValuesRemoved } from "../logger/secrets.ts";
 
 /**
  * What write-email shows while a run goes on, on standard error, from the run's events
@@ -28,6 +29,8 @@ export interface StatusOptions {
   limits: StatusLimits;
   /** The line saying the helper's stand-in is answering, when it is. */
   standInLine?: string;
+  /** Removed from every line shown: a rejected draft's issues quote what the model wrote. */
+  secretValues?: readonly string[];
 }
 
 const TREATMENT_WORDS: Record<HintTreatment, string> = {
@@ -51,14 +54,18 @@ export class EmailStatusPrinter {
 
   private readonly limits: StatusLimits;
   private readonly standInLines: string[];
+  private readonly secretValues: readonly string[];
 
   constructor(options: StatusOptions) {
     this.limits = options.limits;
     this.standInLines = options.standInLine === undefined ? [] : [options.standInLine];
+    this.secretValues = options.secretValues ?? [];
   }
 
   readonly print = (event: EmailRunEvent): void => {
-    for (const line of this.linesFor(event)) console.error(line);
+    for (const line of this.linesFor(event)) {
+      console.error(withSecretValuesRemoved(line, this.secretValues));
+    }
   };
 
   /** Stops the timer of an attempt still being waited on. */

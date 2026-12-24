@@ -74,6 +74,8 @@ export function modelWriting(body: string): Reply {
   return replyWithEvents(eventsOfAnAnswer("m", [body.slice(0, middle), body.slice(middle)]));
 }
 
+/** A completed answer that holds no text. */
+export const MODEL_ANSWERING_NOTHING = replyWithEvents(eventsOfAnAnswer("m", []));
 export const MODEL_UNAVAILABLE = replyWith(503, { error: { message: "overloaded" } });
 export const HELPER_ANSWERING = replyWith(200, HIGH_CONFIDENCE_HINTS);
 export const HELPER_UNAVAILABLE = replyWith(503, { error: "unavailable" });

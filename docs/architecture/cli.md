@@ -16,7 +16,7 @@ command is named; the others exercise the parts it is built on.
 | Command | What it does |
 |---|---|
 | `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions an option did not answer, runs the email graph ([agent.md](agent.md)) under a new run key, and prints the email alone on standard output, once, with its greeting and sign-off. On standard error: the questions, `Run: <key>`, the wait on the helper, what its hints add, each draft's status (writing, checking, passed or rejected with each issue), then the alignment score or why there is none, the key again and the log's path. |
-| `help` | Prints the usage, exit 0. |
+| `help`, `--help`, `-h` | Prints the usage, exit 0. |
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the status, the attempts, the time and the answer; or, when it fails, each attempt's outcome. It asks for whichever of the two was not given, offering the helper's address and a sample body. |
 | `test-model [prompt] [--instructions '<text>']` | Sends the prompt to the model, as a new run under a new key. Prints the run's key, the request's events, the text as it arrives, then the provider, model and attempts, the log file's path and the tally's figures. It asks for a prompt when none is given. The run and every attempt are stored in the database. |
 | `list-checkpoints <run key>` | Prints `Run: <key>`, then the run's checkpoints, oldest first, one line each: its id, the step whose result it holds, and its UTC time to the millisecond; a copy that a resumed run began with ends `resumed from <id>`. Reads only, with no model handler. |
@@ -153,7 +153,8 @@ by the module.
 **Output.** Results go to standard output; questions, failures and alerts go to standard error. The
 commands that make a request print the log file's path after the result, whether it worked or not.
 `test-model` and a hello run's `resume` print the tally's figures after the path, so that a fault in reading them cannot cost the
-person the path. When the stand-in is answering, `test-endpoint` says so before it sends.
+person the path. When the stand-in is answering, `test-endpoint` says so before it sends, and `write-email` and
+`resume` say so before the helper is asked (`standInLine` in `src/cli/command.ts`).
 
 `src/cli/attempts.ts` prints a failed request's attempts, for those commands and `write-email`.
 `src/cli/model-handler.ts` puts the model request handler together for every command that calls

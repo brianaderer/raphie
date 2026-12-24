@@ -1,13 +1,14 @@
 {
   "caseName": "write-email riverline direct helper unavailable",
-  "recordedAt": "2026-12-24T01:35:05.532Z",
-  "commit": "3a60fef",
+  "recordedAt": "2026-12-24T02:08:37.914Z",
+  "commit": "5cef8cf",
   "exchanges": [],
   "outcome": {
     "exitCode": 1,
     "stdout": [],
     "stderr": [
       "Run: <id>",
+      "The helper's stand-in is answering, playing \"always-unavailable\".",
       "Asking the helper about Riverline Sportsbook. Waiting up to 60 seconds in all, at most 20 for each attempt.",
       "· helper, attempt 1: answered, unavailable (503), <n> ms",
       "ALERT  helper  failed  http://127.0.0.1:<port>/company-analysis  <n> ms  attempt 1: answered, unavailable (503)",

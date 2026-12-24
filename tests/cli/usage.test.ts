@@ -23,6 +23,23 @@ describe("help", () => {
   });
 });
 
+describe("help, asked for as an option", () => {
+  test.each(["--help", "-h"])(
+    "%s prints the usage on standard output and exits 0",
+    async (option) => {
+      const result = await runCli([option]);
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toMatch(/^Usage: /m);
+      expect(result.stderr).not.toContain("Unknown command");
+    },
+  );
+
+  test("the usage names both options beside the help command", async () => {
+    const result = await runCli(["help"]);
+    expect(result.stdout).toMatch(/^ {2}help \| --help \| -h$/m);
+  });
+});
+
 describe("help, on continuing a run", () => {
   test("offers one way: the resume command, and no command with a resume option", async () => {
     const result = await runCli(["help"]);

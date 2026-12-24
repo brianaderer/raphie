@@ -15,6 +15,7 @@ import {
   EXIT_OK,
   helperUrlOf,
   parsedArguments,
+  standInLine,
   UsageError,
 } from "./command.ts";
 
@@ -74,9 +75,8 @@ async function callAndReport(call: EndpointCall, context: CommandContext): Promi
   const { settings, helperStubScenario } = context;
   const logger = createLogger(settings.log);
   const requester = createRequester({ logger, policy: settings.requestPolicy });
-  // Said first, so that no one mistakes the stand-in's answer for another address's.
   if (helperStubScenario && call.url === settings.helperUrl) {
-    console.log(`The helper's stand-in is answering, playing "${helperStubScenario}".`);
+    console.log(standInLine(helperStubScenario));
   }
   console.log(`Sending POST ${call.url} ...`);
   try {

@@ -47,7 +47,10 @@ const COMMANDS: readonly Command[] = [
 const DEFAULT_COMMAND = writeEmailCommand;
 
 /** Prints the usage. Kept apart from the commands, so it needs no settings to run. */
-const HELP = { name: "help", usage: "help", summary: "Print this list and exit." };
+const HELP = { name: "help", usage: "help | --help | -h", summary: "Print this list and exit." };
+
+/** The options people try first are taken as the help command. */
+const HELP_OPTIONS: readonly string[] = ["--help", "-h"];
 
 const COMMAND_NAMES = [...COMMANDS.map((command) => command.name), HELP.name];
 
@@ -69,7 +72,7 @@ function refuseToRunWithoutTheDatabase(error: DatabaseStartUpError): number {
 
 async function runCommand(programArguments: ProgramArguments): Promise<number> {
   const [name = DEFAULT_COMMAND.name, ...commandArguments] = programArguments.commandLine;
-  if (name === HELP.name) return printUsage();
+  if (name === HELP.name || HELP_OPTIONS.includes(name)) return printUsage();
   const command = COMMANDS.find((candidate) => candidate.name === name);
   if (!command) return refuseUnknownCommand(name);
   loadEnvironmentFile();

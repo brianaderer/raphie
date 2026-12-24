@@ -14,6 +14,7 @@ import {
   EXIT_OK,
   helperUrlOf,
   isForThePersonToFix,
+  standInLine,
 } from "./command.ts";
 import { showEmail, showFailure } from "./email-outcome.ts";
 import { EmailStatusPrinter } from "./email-status.ts";
@@ -62,11 +63,16 @@ export class EmailRunPrinter {
   }
 
   private async partsIn(database: Database, runLine: RunLine): Promise<EmailParts> {
-    const { settings } = this.context;
-    const status = new EmailStatusPrinter({
+    const { settings, helperStubScenario } = this.context;
+    const limits = {
       helperPolicy: settings.requestPolicy,
       helperSlowAlertMs: settings.helperSlowAlertMs,
-    });
+    };
+    const status = new EmailStatusPrinter(
+      helperStubScenario === undefined
+        ? { limits }
+        : { limits, standInLine: standInLine(helperStubScenario) },
+    );
     return {
       handler: this.handler,
       embedder: this.handler,

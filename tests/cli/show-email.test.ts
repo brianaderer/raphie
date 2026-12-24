@@ -15,7 +15,7 @@ import { createScratchFolder, removeScratchFolder } from "../support/scratch-fol
 
 /**
  * The email viewer (plans/13-email-viewer.md), run as a person runs it. Emails are written into
- * the table directly, as no command writes one yet; hello runs are made by test-model against a
+ * the table directly, so each test decides what it holds; hello runs are made by test-model against a
  * local stand-in for the model. The viewer itself is given no model at all.
  */
 

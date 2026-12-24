@@ -1,4 +1,4 @@
-# 01 — Requester (DRAFT)
+# 01 — Requester
 
 [← Index](00-index.md) · [02 Command line](02-command-line.md) · [03 Request log](03-request-log.md) · [04 Groundwork](04-groundwork.md) · [Open questions](90-open-questions.md)
 
@@ -197,7 +197,7 @@ policy, so the tests use milliseconds, not seconds.
 ## Rollout
 
 1. The module and its tests, against the local server only.
-2. The `test-endpoint` command of plate 02 pointed at the real helper. The check: the printed
+2. The `test-endpoint` command of plate 02 pointed at the helper. The check: the printed
    result and the log agree with what `curl` shows for the same request.
 
 ## Open in this plan
@@ -244,6 +244,8 @@ tested against a local server.
 
 ## Change log
 
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/requester/` holds the time limit per attempt, the retries with backoff, the total budget and the idempotency key, and `tests/requester/` passes. OPEN-13, a gap in what is logged of an answer that breaks off, stays open. Items marked proposed in this plate were built as written and stand as built.
+- 2026-12-24: Wording brought into line with the tool as built, in the commit that adds this entry, with no change in behaviour: the rollout's second step says the helper, not the real helper. The outside endpoint is described in `docs/helper-endpoint-outage.md`.
 - 2026-12-23: The two entries below joined on one branch: the piece-by-length logging now lives in
   `src/requester/request-record.ts`, the module the clean-code fixes gave the log and the
   listener.

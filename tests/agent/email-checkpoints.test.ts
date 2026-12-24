@@ -215,6 +215,7 @@ describe("the run's checkpoints", () => {
       EmailStep.Write,
       EmailStep.Guards,
       EmailStep.Alignment,
+      EmailStep.Store,
     ]);
   });
 

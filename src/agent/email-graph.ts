@@ -27,6 +27,7 @@ import {
   hintsStep,
   type PassedDraft,
   promptStep,
+  storeStep,
   type WrittenDraft,
   writeStep,
 } from "./email-steps.ts";
@@ -38,7 +39,7 @@ import { SENDER } from "./salutation.ts";
  * fixed sequence of steps. The helper is asked for hints, and the run ends there with no email
  * when it gives none after its retries; the prompt is built from the state; the
  * model writes a draft, streamed, through the request handler; the guards check the whole email,
- * and the email that passes is given its alignment score.
+ * and the email that passes is given its alignment score and stored as one row of `emails`.
  * A rejected draft and its issues join the state and the graph goes back to the prompt, so the
  * rewrite is built from the checkpointed state, up to the limit of drafts. The model chooses
  * none of the steps.
@@ -181,6 +182,7 @@ export function emailGraph(runKey: string, parts: EmailParts) {
       [EmailStep.Write]: writeStep(steps),
       [EmailStep.Guards]: guardsStep(steps),
       [EmailStep.Alignment]: alignmentStep(steps),
+      [EmailStep.Store]: storeStep(steps),
       [EmailStep.Rejected]: giveUp,
       afterTheGuards: afterTheGuards(parts.settings.maxDrafts),
     },
@@ -205,6 +207,7 @@ function readingGraph(reading: EmailReading) {
       [EmailStep.Write]: runsNothing,
       [EmailStep.Guards]: runsNothing,
       [EmailStep.Alignment]: runsNothing,
+      [EmailStep.Store]: runsNothing,
       [EmailStep.Rejected]: runsNothing,
       afterTheGuards: () => {
         throw new Error("A graph opened to read a run's checkpoints routes nothing.");
@@ -221,6 +224,7 @@ function compiledEmail(steps: EmailSteps, checkpointer: Checkpointer) {
     .addNode(EmailStep.Write, steps[EmailStep.Write])
     .addNode(EmailStep.Guards, steps[EmailStep.Guards])
     .addNode(EmailStep.Alignment, steps[EmailStep.Alignment])
+    .addNode(EmailStep.Store, steps[EmailStep.Store])
     .addNode(EmailStep.Rejected, steps[EmailStep.Rejected])
     .addEdge(START, EmailStep.Hints)
     .addEdge(EmailStep.Hints, EmailStep.Prompt)
@@ -231,7 +235,8 @@ function compiledEmail(steps: EmailSteps, checkpointer: Checkpointer) {
       EmailStep.Prompt,
       EmailStep.Rejected,
     ])
-    .addEdge(EmailStep.Alignment, END)
+    .addEdge(EmailStep.Alignment, EmailStep.Store)
+    .addEdge(EmailStep.Store, END)
     .compile({ checkpointer });
 }
 

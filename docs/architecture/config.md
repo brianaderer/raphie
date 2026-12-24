@@ -77,9 +77,9 @@ a name and password, since that is how a database is reached.
 
 - `src/cli.ts` loads the file, reads the settings, and turns the three errors into exit code 2.
 - `src/cli/test-endpoint.ts` checks a URL it is given with `hasCredentials`.
-- `src/cli/model-handler.ts`, for `test-model`, `write-email`, `resume` and the helper mock, reads
+- `src/model/handler-from-settings.ts`, for `test-model`, `write-email`, `resume` and the helper mock, reads
   the key, the OpenAI address and the provider's limits.
-- `src/cli/helper-stand-in.ts` reads the helper mock's hold range and the key it must hide.
+- `src/helper-stand-in/helper-stand-in.ts` reads the helper mock's hold range and the key it must hide.
 - [The helper mock](helper-mock.md) imports the `HoldRange` type, and `checkedHoldRange` to
   refuse a range whose shortest is above its longest.
 - `src/database/open-database.ts` takes `DatabaseSettings`.

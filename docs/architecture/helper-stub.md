@@ -1,4 +1,4 @@
-# Helper stand-in
+# Helper stub
 
 [← Architecture index](README.md)
 
@@ -44,7 +44,7 @@ The program starts it for every command that asks the helper: on the scenario th
 
 ## How it works
 
-It makes the checks the real endpoint was seen to make: 404 for anything but
+It makes the checks of the helper's contract: 404 for anything but
 `POST /company-analysis`, 400 for a body that is not JSON, and 400 for a body the responder cannot
 answer: for the stub's scenarios one with no usable `name`, for the mock one with neither a `name`
 nor a `description`. It sends back the request's `X-Request-Id`.
@@ -72,11 +72,11 @@ Node's `http` only.
 
 ## Used by
 
-- `src/cli/helper-stand-in.ts`, which `src/cli.ts` calls to start it for one run, and closes it at
-  the end.
-- `src/cli/stub-flag.ts`, which takes the scenarios' names from `StubScenario`.
-- [The smoke suite](evals.md), which starts it for each pass through `startHelperStandIn`;
-  `src/evals/suite-report.ts` imports the `StubScenario` type.
+- [The helper stand-in](helper-stand-in.md): `src/helper-stand-in/helper-stand-in.ts`, which
+  `src/cli.ts` calls to start it for one run, and closes it at the end, and
+  `src/helper-stand-in/scenarios.ts`, which takes the stub's scenario names from `StubScenario`.
+- `src/cli/stub-flag.ts`, for which a bare flag means `StubScenario.AsSpecified`.
+- [The smoke suite](evals.md), which starts it for each pass through `startHelperStandIn`.
 - [The helper mock](helper-mock.md), which is a `HelperResponder` and uses its 503 body.
 
 ## Configuration and data

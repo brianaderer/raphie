@@ -4,8 +4,8 @@ import { EventName, type RequestEvent } from "../events/events.ts";
 import { createLogger, type Logger } from "../logger/logger.ts";
 import { SecretValueStream } from "../logger/secrets.ts";
 import type { CandidateFigures, ModelRequestHandler } from "../model/handler.ts";
+import { modelHandlerFor } from "../model/handler-from-settings.ts";
 import { type CommandContext, isForThePersonToFix } from "./command.ts";
-import { modelHandlerFor } from "./model-handler.ts";
 
 /**
  * What every command that runs a graph prints round the run, whichever graph it is: the run's

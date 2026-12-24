@@ -16,9 +16,10 @@ import { type Command, EXIT_FAILED, EXIT_OK, parsedArguments, UsageError } from 
  * The email viewer (plans/13-email-viewer.md): the recorded prompts, newest first, and what the
  * chosen one produced. It only reads: it calls no model, writes no file and changes no row.
  *
- * No graph writes a row to the emails table yet. For a run that succeeded and wrote none, what
- * its graph saved is shown instead, read with that graph: the hello graph's answer, or the email
- * graph's email.
+ * An email run is shown from its row in the emails table, which the email graph's last step
+ * writes. For a run that succeeded and has none, what its graph saved is shown instead, read
+ * with that graph: the hello graph's answer, or the email of an email run recorded before the
+ * graph stored one.
  */
 
 const NOTHING_RECORDED = "Nothing has been recorded yet: no prompt has been given to the tool.";

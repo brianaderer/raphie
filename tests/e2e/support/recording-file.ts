@@ -9,6 +9,7 @@ export interface NamedSecret {
 
 export class RecordingHoldsSecretError extends Error {}
 export class NoRecordingError extends Error {}
+export class RecordingLacksItsEmailError extends Error {}
 
 /** The case's recording, or a refusal that says how to make it. */
 export function readRecording(file: string, caseName = ""): Recording {
@@ -22,9 +23,11 @@ export function readRecording(file: string, caseName = ""): Recording {
 
 /**
  * Writes the recording to a temporary file and moves it into place (AGENTS.md, rule 8.6), unless
- * it holds the value of any secret given; then nothing is written.
+ * it holds the value of any secret given, or is of an email run that succeeded without storing
+ * its email; then nothing is written.
  */
 export function writeRecording(file: string, recording: Recording, secrets: NamedSecret[]): void {
+  refuseAnEmailRunWithoutItsEmail(recording);
   const text = `${JSON.stringify(recording, null, 2)}\n`;
   const found = secrets.filter((secret) => secret.value !== "" && text.includes(secret.value));
   if (found.length > 0) {
@@ -36,4 +39,23 @@ export function writeRecording(file: string, recording: Recording, secrets: Name
   const temporary = `${file}.${process.pid}.writing`;
   writeFileSync(temporary, text);
   renameSync(temporary, file);
+}
+
+const EMAIL_GRAPH = "email";
+
+/** What the database held of a run, as `storedRunOf` reads it (tests/e2e/support/stored-run.ts). */
+interface StoredRun {
+  run?: { graph?: string; status?: string };
+  emails?: unknown[];
+}
+
+// A recording pins what the database held. One made while a succeeded email run had no email
+// row would pin the defect as the expected outcome, and every replay would then agree with it.
+function refuseAnEmailRunWithoutItsEmail(recording: Recording): void {
+  const { run, emails } = (recording.outcome.storedRun ?? {}) as StoredRun;
+  if (run?.graph !== EMAIL_GRAPH || run.status !== "succeeded") return;
+  if (emails !== undefined && emails.length > 0) return;
+  throw new RecordingLacksItsEmailError(
+    `The recording for "${recording.caseName}" is of an email run that succeeded with no row in the emails table, so it was not written.`,
+  );
 }

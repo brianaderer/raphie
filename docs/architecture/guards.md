@@ -33,7 +33,7 @@ draft that passed. What happens after a rejection is the graph's work.
 | `verdictOf`, `issueOf` | `src/guards/condition.ts` | Build a verdict and an issue for a condition, so every condition fills them the same way. |
 | `BRIEF_CONDITIONS` | `src/guards/conditions/brief-conditions.ts` | The six conditions, in the brief's order. |
 | `noSalutationInBody(sender)`, `salutationsIn(body, sender)` | `src/guards/conditions/no-salutation-in-body.ts` | Not one of the brief's six: the condition that the body the model wrote carries no greeting and no sign-off of its own, since the program adds both; and the finder it and `withSalutation` share. A salutation is told by its shape: a first line, or one of the last two, ending in a comma, or a last line that is the sender's name. Each one found is an issue quoting its line. |
-| `sentencesOf`, `wordsOf`, `firstWordForComparisonOf`, `isKnownPrefix`, `KNOWN_PREFIXES` | `src/guards/sentences.ts` | The one definition of a sentence and a word that the conditions share. |
+| `sentencesOf`, `firstWordForComparisonOf`, `isKnownPrefix`, `KNOWN_PREFIXES` | `src/guards/sentences.ts` | The one definition of a sentence that the conditions share. A word is as [text.md](text.md) defines it. |
 | `scoreAlignment(embedder, email)` | `src/guards/alignment.ts` | The alignment score of a finished email: answers with an `AlignmentScore`. Raises `EmptyBodyError` for a body that is empty or only spaces. |
 | `FinishedEmailToScore` | `src/guards/alignment.ts` | The body (without the greeting and sign-off), the `tone` segment's text the model was given, the other tone's text, and the `company_info` segment's text. |
 | `AlignmentScore` | `src/guards/alignment.ts` | Either scored (`toneAlignment`, `inputOutputCorrelation`, `embeddingModel`) or unavailable (`reason`). |
@@ -70,7 +70,7 @@ them, so "Furthermore," is the word furthermore.
 
 **The alignment score** (`src/guards/alignment.ts`). One embeddings request, through the model
 request handler, with four texts in this order: the body, the tone asked for, the other tone, the
-company's details. From the four vectors, with `cosineSimilarity` of `src/evals/cosine.ts`: tone
+company's details. From the four vectors, with `cosineSimilarity` of `src/similarity/cosine.ts`: tone
 alignment is the body's similarity to the tone asked for minus its similarity to the other tone;
 input-output correlation is its similarity to the company's details. When the request fails after
 the handler's retries, the failure is caught and returned as unavailable with its message,
@@ -95,7 +95,8 @@ A condition imports no model package and makes no request.
 
 - [Events](events.md): the request's events it reads, and the guards' event names, events and
   issue type it emits.
-- [Evals](evals.md): `cosineSimilarity` of `src/evals/cosine.ts`, for the alignment score.
+- [Similarity](similarity.md): `cosineSimilarity`, for the alignment score.
+- [Text](text.md): `wordsOf`, the one definition of a word.
 - [Model](model.md): the `ModelEmbeddings` answer and the `EmbeddingListeners`
   (`src/model/embeddings.ts`) of the handler's `embed(texts, listeners?)`, for the alignment score.
   It imports no model package.
@@ -106,7 +107,7 @@ A condition imports no model package and makes no request.
   `noSalutationInBody`, handing it the draft's kept stream and the greeting and sign-off as the
   frame; its alignment step calls `scoreAlignment` for the draft that passed.
   `src/agent/salutation.ts` refuses a body with `salutationsIn`, and tells a title before the
-  recipient's name with `isKnownPrefix` and `wordsOf` (`src/guards/sentences.ts`).
+  recipient's name with `isKnownPrefix` (`src/guards/sentences.ts`).
 - [The command line](cli.md): `src/cli/email-outcome.ts` prints the score and a condition's failure.
 - [The smoke suite](evals.md) runs the conditions and `scoreAlignment` on every pass.
 

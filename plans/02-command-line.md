@@ -1,4 +1,4 @@
-# 02 — Command line (DRAFT)
+# 02 — Command line
 
 [← Index](00-index.md) · [01 Requester](01-requester.md) · [03 Request log](03-request-log.md) · [04 Groundwork](04-groundwork.md) · [Open questions](90-open-questions.md)
 
@@ -267,7 +267,7 @@ server, with the log folder set to a temporary one so no test writes into the re
 `tests/support/run-cli.ts`, against a local server speaking the provider's wire format
 (`tests/support/openai-stream.ts`), the helper's stand-in of `plans/06-helper-stub.md` or a
 local server for the helper, and the test database (`tests/support/database.ts`). No test calls
-a live model or the real helper.
+a live model or a helper off this machine.
 
 `tests/cli/write-email.test.ts`:
 
@@ -384,6 +384,8 @@ its options, the program with no command running it, and its exit codes.
 
 ## Change log
 
+- 2026-12-24: Wording brought into line with the tool as built (`10e9c33`), with no change in behaviour: the tests section says no test calls a helper off this machine, in place of "the real helper".
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/cli.ts` lists `write-email` (run when no command is named), `test-endpoint`, `test-model`, `show-log` and `help`, and `tests/cli/` passes. Two things in the text are not built and stay as noted there: the named message when a checkpoint cannot be saved (OPEN-26), and rollout step 8, which is the owner's own run. Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-23: In the commit that adds this entry: every print of a model's text removes the
   program's secret values (`plans/03-request-log.md`, Decided, proposed): `test-model` as the text
   streams, `resume`, and the email and last rejected draft of `write-email`.

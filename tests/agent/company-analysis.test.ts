@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { analyseCompany, COMPANY_ANALYSIS_STEP } from "../../src/agent/company-analysis.ts";
-import { CompanyAnswerMisfitError } from "../../src/agent/company-hints.ts";
+import { CompanyAnswerMisfitError } from "../../src/helper-mock/company-answer-misfit.ts";
 import { RequestBudgetSpentError } from "../../src/requester/requester.ts";
 import { LocalServer, replyWith, replyWithEvents } from "../support/local-server.ts";
 import { type HandlerAndItsRecords, handlerAgainst } from "../support/model-handler.ts";

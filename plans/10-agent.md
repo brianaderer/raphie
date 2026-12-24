@@ -1,4 +1,4 @@
-# 10 — Agent (DRAFT)
+# 10 — Agent
 
 [← Index](00-index.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [11 Checkpointer](11-checkpointer.md) · [12 Guards](12-guards.md) · [02 Command line](02-command-line.md) · [17 Moving further onto LangGraph](17-moving-further-onto-langgraph.md) · [Open questions](90-open-questions.md)
 
@@ -40,7 +40,9 @@ flowchart TD
   W --> G["step guards: every condition is run on the draft; one more, proposed, checks the body alone for a greeting or sign-off of its own"]
   G -- "a condition raises" --> X2[the run ends failed and names the condition]
   G -- pass --> R[the program adds the greeting and the sign-off; the email is rendered]
-  R --> AS["step alignment (proposed): the score of plans/12-guards.md, or no score and why; it rejects nothing; the run ends succeeded"]
+  R --> AS["step alignment (proposed): the score of plans/12-guards.md, or no score and why; it rejects nothing"]
+  AS --> ST["step store: the email is written as one row of the emails table (plans/09-database.md); the run ends succeeded"]
+  ST -- "the row cannot be stored" --> X5[the run ends failed with the database's error]
   G -- reject --> C[the draft and its issues are in the state, and the state is checkpointed]
   C -- cannot be saved --> X3[the run stops and says so]
   C --> L{fewer than three drafts so far?}
@@ -132,8 +134,7 @@ specific hint into a general remark.
 | low confidence, or a confidence that is missing or outside 0 to 1 | nothing beyond the description | from the description, with what it leaves out filled from `background`: what Raphie sees across businesses of that kind, never as a claim about this one |
 
 *(Proposed: the two lines are 0.7 and 0.4, each an environment variable with that default.
-They are judgement: the brief gives only the two anchors, and the real helper has answered
-nothing but errors.)* The reasoning is written in `README.md`, under "How the tool handles confidence", and is
+They are judgement: the brief gives only the two anchors.)* The reasoning is written in `README.md`, under "How the tool handles confidence", and is
 to be written at the head of the code that draws the lines (`docs/challenge-criteria.md`, rows C16 and C17).
 
 **Where the background comes from.** Read on 2026-12-23:
@@ -425,6 +426,10 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The email a run produces is stored as one row of the `emails` table by a step of
+  the graph after the passing draft, `store`, so its checkpoint covers the row: a finished run
+  resumed adds none, a resume that writes another email adds another, and a failure to store
+  fails the run before it is marked succeeded (`plans/09-database.md`).
 - 2026-12-23: The industry knowledge in the background section stays, in its condensed form.
   The choice between no industry knowledge, the knowledge in full and the condensed text was
   left to the agent on the measured results. Fifteen live passes on each, with the stand-in as
@@ -506,6 +511,15 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: Built, in the commit that adds this entry: a sixth step, `store`, after
+  `alignment` and before the end (`src/agent/email-steps.ts`, `src/agent/email-graph.ts`),
+  which writes the email that passed to the `emails` table through the recorder. A run's
+  checkpoints therefore end with one more, listed by `list-checkpoints` as `store`. A run
+  resumed from a checkpoint before it, such as the one holding the written draft, runs it again
+  and adds a row. Held by `tests/agent/email-row.test.ts`, `tests/agent/email-checkpoints.test.ts`
+  and `tests/cli/resume.test.ts`.
+- 2026-12-24: Wording brought into line with the tool as built (`10e9c33`), with no change in behaviour: the note on where the two confidence lines sit no longer says what the outside endpoint answered; that is in `docs/helper-endpoint-outage.md`.
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/agent/` holds the hello graph, the prompt's segments, the tool module's stub, and the email graph with its hints, prompt, write, guards and alignment steps, checkpointed; `tests/agent/` and the end-to-end cases pass. Rollout step 8, a person reading one real run's record, is not something the code shows. OPEN-36, the `alert` segment's name, stays open. Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-23: The commits of the entries below that name only their own commit: the joining of the
   release line is `b86d87c`; the industry knowledge is `33f5f21`, its condensing `9a4e4cc`, and
   the ruling that the condensed text stays (Decided) `357f6ed`; the end of a run whose helper

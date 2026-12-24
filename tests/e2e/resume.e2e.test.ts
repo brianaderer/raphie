@@ -13,6 +13,8 @@ import {
 import { type EndToEndCase, runEndToEndCase } from "./support/end-to-end-case.ts";
 import { readEndToEndPath } from "./support/mode.ts";
 import { ReplayServer } from "./support/replay-server.ts";
+import { checkShownIsTheStoredEmail } from "./support/shown-email.ts";
+import { checkEmailsStoredAre } from "./support/stored-email.ts";
 import { runKeyPrinted, storedRunOf } from "./support/stored-run.ts";
 
 /**
@@ -179,7 +181,10 @@ describe(`the one resume, end to end, on the ${path.mode} path`, () => {
  * An email written, then resumed three ways: from its last checkpoint, which sends nothing and
  * prints the saved email; from the checkpoint that holds the helper's hints, which builds the
  * first draft's request again; and from the one that holds the written draft, which scores the
- * same email again and prints it.
+ * same email again and prints it. Then the viewer, which shows the email stored last.
+ *
+ * The run's own steps and the two resumes that ran steps each store an email; the resume of the
+ * finished run runs nothing and stores none.
  */
 function resumedEmailCase(name: string): EndToEndCase {
   const keyOf = (earlier: CliResult[]) => runKeyPrinted(resultAt(earlier, 0));
@@ -197,24 +202,49 @@ function resumedEmailCase(name: string): EndToEndCase {
       (earlier) => ["list-checkpoints", keyOf(earlier)],
       fromStep("hints"),
       fromStep("write"),
+      (earlier) => ["show-email", keyOf(earlier)],
     ],
-    async checkLiveRun(fromTheDraft, results) {
+    async checkLiveRun(_shown, results) {
       expectEveryCommandWorked(results);
       const written = resultAt(results, 0);
+      const fromTheDraft = resultAt(results, 4);
       await checkEveryEmailHolds(written, RIVERLINE);
       expect(resultAt(results, 1).stdout).toBe(written.stdout);
       await checkEveryEmailHolds(resultAt(results, 3), RIVERLINE);
       expect(fromTheDraft.stdout).toBe(written.stdout);
     },
-    checkRequests([byTheRun = [], byTheResume, byTheListing, fromTheHints = [], fromTheDraft]) {
+    checkRequests([
+      byTheRun = [],
+      byTheResume,
+      byTheListing,
+      fromTheHints = [],
+      fromTheDraft,
+      byTheViewer,
+    ]) {
       expect(byTheResume).toEqual([]);
       expect(byTheListing).toEqual([]);
       expect(fromTheHints[0]).toEqual(byTheRun[0]);
       expect(fromTheDraft).toEqual([byTheRun.at(-1)]);
+      expect(byTheViewer).toEqual([]);
     },
-    readStoredRun: (result, environment) =>
-      storedRunOf(environment.DATABASE_URL ?? "", runKeyPrinted(result)),
+    checkOnEveryPath: (results, environment) =>
+      checkEachEmailProducedIsStored(results, environment.DATABASE_URL ?? ""),
+    readStoredRun: (results, environment) =>
+      storedRunOf(environment.DATABASE_URL ?? "", keyOf(results)),
   };
+}
+
+/** From the database and the commands themselves, whatever path ran them. */
+async function checkEachEmailProducedIsStored(
+  results: CliResult[],
+  databaseUrl: string,
+): Promise<void> {
+  const runKey = runKeyPrinted(resultAt(results, 0));
+  const [written, , , fromTheHints, fromTheDraft] = results.map((result) => result.stdout);
+  const printedByStepsThatRan = [written ?? "", fromTheHints ?? "", fromTheDraft ?? ""];
+  await checkEmailsStoredAre(databaseUrl, runKey, printedByStepsThatRan);
+  const storedLast = { runKey, inputs: RIVERLINE, standardOutput: fromTheDraft ?? "" };
+  checkShownIsTheStoredEmail(resultAt(results, 5), storedLast);
 }
 
 describe("resume, given a run key no run has", () => {

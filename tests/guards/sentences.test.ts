@@ -4,7 +4,6 @@ import {
   isKnownPrefix,
   KNOWN_PREFIXES,
   sentencesOf,
-  wordsOf,
 } from "../../src/guards/sentences.ts";
 
 describe("splitting an email into sentences", () => {
@@ -90,16 +89,6 @@ describe("splitting an email into sentences", () => {
 
   test("finds no sentence in an email that is only space", () => {
     expect(sentencesOf(" \n\n ")).toEqual([]);
-  });
-});
-
-describe("splitting a sentence into words", () => {
-  test("breaks words at spaces, so a hyphenated word is one word", () => {
-    expect(wordsOf("A well-known support team.")).toEqual(["A", "well-known", "support", "team."]);
-  });
-
-  test("ignores runs of spaces at the ends and between words", () => {
-    expect(wordsOf("  two   words ")).toEqual(["two", "words"]);
   });
 });
 

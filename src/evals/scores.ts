@@ -1,5 +1,5 @@
 import { scoreAlignment } from "../guards/alignment.ts";
-import { cosineSimilarity } from "./cosine.ts";
+import { cosineSimilarity } from "../similarity/cosine.ts";
 import { paragraphsOf } from "./paragraphs.ts";
 import type { VectorBook } from "./vector-book.ts";
 

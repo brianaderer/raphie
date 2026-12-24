@@ -311,6 +311,11 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: Checked on the owner's instruction to mark the plates that are built; this one keeps its draft mark, because it is built in part. Not built: the proposed command that replays recorded requests against live models and compares the answers is not built, and a model's answer with no text does not carry its attempts (OPEN-16). The providers, the chooser, the tally, the handler, embeddings and the linter's rule are built.
+- 2026-12-24: A move with no change in behaviour, in the commit that adds this entry:
+  `modelHandlerFor` moved from `src/cli/model-handler.ts` to
+  `src/model/handler-from-settings.ts`, so the helper stand-in, which the smoke suite also
+  starts, can put the handler together without importing the command line.
 - 2026-12-23: In the commit that adds this entry: OPEN-13 resolved in the requester
   (`plans/01-requester.md`): the text of an answer that broke off is on its attempt's log line.
 - 2026-12-23: The two entries below joined on one branch: `complete` and `embed` both hand over

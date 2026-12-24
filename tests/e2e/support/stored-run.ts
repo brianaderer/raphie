@@ -16,12 +16,12 @@ export function runKeyPrinted(result: CliResult): string {
 export async function storedRunOf(databaseUrl: string, runKey: string): Promise<unknown> {
   const [run] = await runQuery(
     databaseUrl,
-    "select status, input, failure from pipeline_runs where run_key = $1",
+    "select graph, status, input, failure from pipeline_runs where run_key = $1",
     [runKey],
   );
   const emails = await runQuery(
     databaseUrl,
-    `select recipient_name, company_name, company_description, hints, hints_used,
+    `select recipient_name, company_name, tone, company_description, hints, hints_used,
        hints_confidence, body, word_count, provider, model
      from emails where run_key = $1 order by id`,
     [runKey],

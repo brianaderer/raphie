@@ -55,7 +55,7 @@ company (every field but the confidence, which the mock draws).
 | `analyseCompany(company, parts)` | `src/agent/company-analysis.ts` | Runs the company analysis graph once: sends the fixed instructions in `src/agent/prompts/company-analysis.md` and one line each for the company's name and description (whichever the request carried) through `HandlerChatModel`, and answers with the six facts. Fails as the model call fails, or with `CompanyAnswerMisfitError`. `parts` is the handler and an optional event listener. |
 | `COMPANY_ANALYSIS_STEP` | `src/agent/company-analysis.ts` | `analyse`, the step's name in the graph. |
 | `companyFactsSchema`, `CompanyFacts`, `factsInAnswer(text)` | `src/agent/company-hints.ts` | The strict `zod` schema of the six facts (no `unknown` value in any set, at least one region, no other field), its type, and the facts in a model's text: parsed as JSON and checked against the schema. |
-| `CompanyAnswerMisfitError` | `src/agent/company-hints.ts` | The model's answer was not JSON, or not the six facts; the message names what did not fit, in `zod`'s words. |
+| `CompanyAnswerMisfitError` | `src/helper-mock/company-answer-misfit.ts` | The model's answer was not JSON, or not the six facts; the message names what did not fit, in `zod`'s words. |
 
 ## How it works
 
@@ -156,7 +156,7 @@ Müller"), and when the word after the titles is "and" or "&", since the name is
 
 **The email graph** (`src/agent/email-graph.ts`, its steps in `src/agent/email-steps.ts`).
 `START`, then `hints`, `prompt`, `write`, `guards`; after `guards`, a passed draft goes to
-`alignment` and then `END`,
+`alignment`, then `store`, and then `END`,
 a rejected one back to `prompt` while fewer than `maxDrafts` drafts have been written, and
 otherwise to `rejected`. The state holds the inputs, the helper's answer, the rejected drafts
 (each step adds to the list), the request for the next draft, the draft written last, the passed
@@ -189,6 +189,14 @@ draft's number and email, and the alignment score. Each step is one function fro
   the step `alignment`, every attempt, answered or failed, as the write step stores its calls;
   a run resumed from a checkpoint before this step sends the request again and stores it again,
   under a new request key.
+- `store` writes the email that passed to the `emails` table through `RunRecorder.storeEmail`
+  ([database.md](database.md)): the four inputs, the helper's whole answer, whether the model was
+  given any of it (false only under the treatment that gives none), the answer's confidence, the
+  email as it is printed, and the provider and model of the draft that passed. It is a step of
+  its own, and the last, so its checkpoint covers the row: a finished run resumed runs nothing
+  and adds no row, while a run resumed from a checkpoint before it runs it again and adds one. It
+  runs before the run is marked succeeded, so a failure to store fails the run with the
+  database's error. A run that ends failed never reaches it.
 - `rejected` raises `EveryDraftRejectedError` from the state. It is a step of its own so that the
   last draft and its issues are checkpointed first: run again, the run raises the same failure
   and calls nothing.
@@ -280,6 +288,8 @@ linter, so the text a model reads changes only when a person changes it.
   `ModelRequest` type the prompt is returned as.
 - `zod`, for the facts' schema, in `src/agent/company-hints.ts`, which imports nothing from
   LangChain.
+- [The helper mock](helper-mock.md): `CompanyAnswerMisfitError`
+  (`src/helper-mock/company-answer-misfit.ts`), which `factsInAnswer` raises.
 - [Model requests](model.md): the handler, `chosenModel` and `keptTo`, the `ModelChoice`
   type, and the `FinishedCall` and `FinishedEmbeddingCall` types `src/agent/call-record.ts` and
   the alignment step store. [The database](database.md): `RunRecorder`, `RunNotFoundError`, `RunKeyTakenError`.
@@ -287,7 +297,8 @@ linter, so the text a model reads changes only when a person changes it.
 - [The helper client](helper.md): `GoToMarketHelper`, `HelperUnavailableError`, `CompanyHints`.
 - [The guards](guards.md): `Guards`, `BRIEF_CONDITIONS`, `noSalutationInBody` and `salutationsIn`,
   `EmailFrame`, `ConditionCouldNotRunError`, and `scoreAlignment` with its `Embedder`; and
-  `isKnownPrefix` and `wordsOf`, by which the greeting tells a title from a name.
+  `isKnownPrefix`, by which the greeting tells a title from a name.
+- [Text](text.md): `wordsOf`, for the words of the recipient's name.
 - [Failures](failures.md): `keepingTheFirstFailure`, in `src/agent/checkpointed-run.ts`.
 - [The requester](requester.md): the three request failures, which the write step names as the
   model's.
@@ -299,8 +310,7 @@ linter, so the text a model reads changes only when a person changes it.
   `src/cli/email-run.ts`; `src/cli/resume.ts` runs `resumeHello` or `resumeEmail`, by the graph
   the run's row names, through `src/cli/hello-run.ts` or `src/cli/email-run.ts`;
   `src/cli/list-checkpoints.ts` and `src/cli/show-email.ts` read a run through `savedRun`;
-  `src/cli/helper-stand-in.ts` gives `analyseCompany` to the helper mock.
-- [The helper mock](helper-mock.md) names `CompanyAnswerMisfitError`.
+  [the helper stand-in](helper-stand-in.md) gives `analyseCompany` to the helper mock.
 - [The smoke suite](evals.md) runs `writeEmail`, reads `emailHistory`, and uses the `tone` and
   `company_info` segments, and `firstNameOf` for its check of the greeting.
 - `tests/agent/`, with `tests/support/email-graph.ts` for the email graph's tests.

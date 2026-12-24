@@ -136,11 +136,15 @@ proves that rule bites.
 - `openai`, only in `src/model/providers/openai.ts`, held there by the linter.
 - [The requester](requester.md), [alerts](alerts.md), [events](events.md), and types from
   [configuration](config.md).
+- [Configuration](config.md) and the `Logger` type of [the request log](logger.md), in
+  `src/model/handler-from-settings.ts`: it reads the OpenAI key, address, limits and prompt
+  caching switch.
 - [Failures](failures.md): `keepingTheFirstFailure`, in `src/model/handler.ts`.
 
 ## Used by
 
-- [The command line](cli.md): `src/cli/model-handler.ts` puts the handler together, for
+- [The command line](cli.md) and [the helper stand-in](helper-stand-in.md): `modelHandlerFor`
+  in `src/model/handler-from-settings.ts` puts the handler together, for
   `test-model` and a hello run's resume (through `src/cli/run-output.ts`), `write-email` and an
   email run's resume (through `src/cli/email-run.ts`) and the helper mock. `src/cli/hello-run.ts`
   and `src/cli/email-run.ts` hand it to [the agent](agent.md): the hello graph and the email

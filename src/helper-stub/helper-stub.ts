@@ -2,15 +2,16 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 
 /**
- * A stand-in for the go-to-market helper endpoint, on this machine, for work offline and while
- * the real one is down (plans/06-helper-stub.md). It is a real HTTP server, so the requester,
- * its limits, its retries and the log are exercised exactly as against the real endpoint.
+ * A stand-in for the go-to-market helper endpoint, on this machine: the helper the tool asks
+ * unless a person set an address of their own (plans/06-helper-stub.md). It is a real HTTP
+ * server, so the requester, its limits, its retries and the log are exercised as against any
+ * other address.
  */
 
 export enum StubScenario {
   /** What the brief describes: mostly fast, now and then slow, now and then a 503. */
   AsSpecified = "as-specified",
-  /** What the real endpoint did on 2026-12-23: a 503 to every valid request. */
+  /** A 503 to every valid request. */
   AlwaysUnavailable = "always-unavailable",
   HighConfidence = "high-confidence",
   LowConfidence = "low-confidence",
@@ -79,9 +80,9 @@ const UNKNOWN_COMPANY: Hints = {
   kycAmlIntensity: "unknown",
   confidence: LOW_CONFIDENCE,
 };
-/** The `error` of every 503 the real endpoint was seen to send. */
+/** The `error` of every 503 the helper sends. */
 export const HELPER_FAILURE_ERROR = "Failed to analyze company go-to-market hints";
-/** The real endpoint's 503 when it refuses a request without working on it. */
+/** The 503 of a request refused without being worked on. */
 export const UNAVAILABLE_BODY = {
   error: HELPER_FAILURE_ERROR,
   message: "API service temporarily unavailable",
@@ -164,7 +165,7 @@ function readBody(request: IncomingMessage): Promise<string> {
   });
 }
 
-/** The checks the real endpoint was seen to make, in the order it makes them. */
+/** The checks of the helper's contract, in order (plans/06-helper-stub.md, Edge contracts). */
 async function answerTo(
   request: IncomingMessage,
   body: string,

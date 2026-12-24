@@ -333,7 +333,7 @@ can land on either side of the confidence line. Run the command again to see the
 requests for the same company are two model calls, and may get different hints as well as a
 different confidence.
 
-It behaves as the real helper was seen to: about 6 requests in 100 get a 503 at once, with no model
+It is not always quick or available: about 6 requests in 100 get a 503 at once, with no model
 call, which `test-endpoint` retries; about 24 in 100 are held back, so the answer comes no sooner than
 5.7 to 14.9 seconds after the request (a floor, not added to the model's own time); a body with a
 `description` and no `name` is accepted. When the model fails, the answer is a 503 whose message
@@ -557,7 +557,7 @@ last checkpoint, from the one holding the helper's hints and from the one holdin
 draft, which sends nothing, then the first draft's request again, then the score's request again
 with the same email printed; a checkpoint id the run does not have; and a run key no run has.
 The last two end with exit code 2, send nothing and create no run. A fuller version adds a check
-against the real helper, a case whose recording holds a rejected draft and its rewrite, and more
+against a helper at an address of your own, a case whose recording holds a rejected draft and its rewrite, and more
 cases than the basics. The plan is `plans/16-end-to-end-tests.md`.
 
 | Command | What it needs | What it does |
@@ -626,7 +626,7 @@ tool asks its own local stand-in for the helper instead; the endpoint itself is 
 `HELPER_URL` names it (see Settings).
 
 ```
-POST https://code-challenge-basic-463015353641.us-central1.run.app/company-analysis
+POST /company-analysis
 { "name": "Big Bet Sports" }
 ```
 
@@ -708,8 +708,8 @@ treatment, not only this one, and it tells the writer to use what it says about 
 when the company's description mentions crypto.
 
 **Where the lines sit.** 0.7 and 0.4 are a judgement, not a measurement: the brief gives only
-the two anchors, and the real helper answered nothing but errors while this was built. Each
-line is a setting with that default, so it can be moved once real answers have been seen. A
+the two anchors. Each
+line is a setting with that default, so it can be moved. A
 confidence exactly on a line gets the treatment above it.
 
 **How a hint is written for the model.** In plain words, not the helper's codes: `b2b_platform`
@@ -840,11 +840,7 @@ From the review of the email command:
 - The alignment score's embeddings call is not stored in the database, the checkpoint tables
   skip the removal of secrets, and error bodies from a service are printed to the terminal
   without it.
-- Nothing writes the `emails` table yet, so `show-email` shows an email run as its recorded
-  input and the email, not with the `To:`, `Tone:` and `Description:` lines that step 6 of
-  Getting started describes.
-- Cleanups: the smoke suite repeats the model-handler wiring and a tone helper, the guards
-  import from the evals module, the config module has grown to hold the smoke settings, and a
+- Cleanups: the smoke suite repeats the model-handler wiring and a tone helper, the config module has grown to hold the smoke settings, and a
   few comments in the agent module describe an earlier state.
 - Tests: the test that catches a forgotten database close adds 12 seconds to every run of the
   suite.
@@ -904,6 +900,18 @@ From the review of the stand-in as the default and the helper's failure ending t
 - No test runs `write-email` with neither helper setting given, `.env.example` lacks
   `SMOKE_CASES_DIRECTORY`, the settings table's `HELPER_STUB` row leaves out `resume`, and the
   smoke report keeps a field nothing sets.
+
+From the review of the stored email row:
+
+- When storing the email fails after it was written, `write-email` ends with a stack trace
+  and prints no email; `resume` recovers it. I would say so in one line with the resume command.
+- A run that stops between storing its email and saving that step would store a second row
+  when resumed.
+- No test holds that `show-email` removes secret values from a stored email row, though it does.
+- The lists of the email run's steps in step 6 of Getting started, in the commands table and in
+  the agent's architecture page leave out the new `store` step.
+- With no key set, `resume` with an unknown run key prints the missing-key line, and that line
+  never says that the default stand-in is what needs the key.
 
 ### Infrastructure
 

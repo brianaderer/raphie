@@ -6,15 +6,13 @@ import {
   EXIT_USAGE_ERROR,
   isForThePersonToFix,
 } from "./cli/command.ts";
-import { startHelperStandIn } from "./cli/helper-stand-in.ts";
 import { listCheckpoints } from "./cli/list-checkpoints.ts";
 import { resume } from "./cli/resume.ts";
 import { showEmail } from "./cli/show-email.ts";
 import { showLog } from "./cli/show-log.ts";
 import {
-  MODELLED_SCENARIO,
+  checkedScenario,
   type ProgramArguments,
-  SCENARIOS,
   STUB_FLAG,
   withoutStubFlag,
 } from "./cli/stub-flag.ts";
@@ -30,6 +28,8 @@ import {
 import type { Database } from "./database/database.ts";
 import { openDatabase } from "./database/open-database.ts";
 import { DatabaseStartUpError } from "./database/start-up-error.ts";
+import { startHelperStandIn } from "./helper-stand-in/helper-stand-in.ts";
+import { MODELLED_SCENARIO, SCENARIOS } from "./helper-stand-in/scenarios.ts";
 import type { HelperStub } from "./helper-stub/helper-stub.ts";
 
 /** Every command the program has. A new command is added here and nowhere else. */
@@ -81,7 +81,10 @@ async function runCommand(programArguments: ProgramArguments): Promise<number> {
   const stub =
     stubScenario === undefined
       ? undefined
-      : await startHelperStandIn(stubScenario, { settings, environment: process.env });
+      : await startHelperStandIn(checkedScenario(stubScenario), {
+          settings,
+          environment: process.env,
+        });
   try {
     return await command.run(commandArguments, contextWith(settings, stub, stubScenario));
   } finally {

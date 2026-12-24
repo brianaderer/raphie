@@ -20,7 +20,14 @@ export const KNOWN_PREFIXES: readonly string[] = [
   "St.",
 ];
 
-const PREFIXES_IN_LOWER_CASE = new Set(KNOWN_PREFIXES.map((prefix) => prefix.toLowerCase()));
+const FULL_STOP = ".";
+// Each prefix as it is listed and as people also type it, without its full stop.
+const PREFIXES_IN_LOWER_CASE = new Set(
+  KNOWN_PREFIXES.map((prefix) => prefix.toLowerCase()).flatMap((prefix) => [
+    prefix,
+    prefix.replace(FULL_STOP, ""),
+  ]),
+);
 const PUNCTUATION_THEN_SPACE = /[.?!]["'\u201d\u2019)\]]*(?=\s|$)/g;
 const NEW_LINE = /\r?\n/;
 const SPACES = /\s+/;
@@ -37,7 +44,7 @@ export function wordsOf(sentence: string): string[] {
   return sentence.split(SPACES).filter((word) => word !== "");
 }
 
-/** Whether a word is one of the titles written before a name, in any capitals. */
+/** Whether a word is a title written before a name, in any capitals, with its full stop or without. */
 export function isKnownPrefix(word: string): boolean {
   return PREFIXES_IN_LOWER_CASE.has(word.toLowerCase());
 }

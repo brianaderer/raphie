@@ -80,6 +80,28 @@ describe("the greeting, for a name typed with a title", () => {
     expect(greetingFor("And Then Some")).toBe("Hi And,");
   });
 
+  test.each([
+    ["Dr Sarah Chen", "Hi Sarah,"],
+    ["Ms Lee", "Hi Ms Lee,"],
+    ["Prof Dr. Hans Müller", "Hi Hans,"],
+    ["Mr and Mrs Smith", "Hi Mr and Mrs Smith,"],
+    ["Dr", "Hi Dr,"],
+  ])('knows a title typed without its full stop: "%s" is "%s"', (recipientName, greeting) => {
+    expect(greetingFor(recipientName)).toBe(greeting);
+  });
+
+  test.each([
+    ["Drew Barry", "Hi Drew,"],
+    ["Missy Elliott", "Hi Missy,"],
+    ["Sir Ian McKellen", "Hi Sir,"],
+    ["Major Tom", "Hi Major,"],
+  ])(
+    'takes a first word that is not a known title for the first name: "%s" is "%s"',
+    (recipientName, greeting) => {
+      expect(greetingFor(recipientName)).toBe(greeting);
+    },
+  );
+
   test("is the run of titles when nothing follows it", () => {
     expect(greetingFor("Prof. Dr.")).toBe("Hi Prof. Dr.,");
   });

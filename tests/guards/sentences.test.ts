@@ -56,6 +56,13 @@ describe("splitting an email into sentences", () => {
     ]);
   });
 
+  test("ends a sentence at a question mark after a title typed without its full stop", () => {
+    expect(sentencesOf("Did you see the Dr? She answered.")).toEqual([
+      "Did you see the Dr?",
+      "She answered.",
+    ]);
+  });
+
   test("holds exactly the prefixes that were decided", () => {
     expect(KNOWN_PREFIXES).toEqual(["Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "Sr.", "Jr.", "St."]);
   });
@@ -117,7 +124,15 @@ describe("telling a title written before a name", () => {
     expect(isKnownPrefix(prefix)).toBe(true);
   });
 
-  test.each(["Sarah", "Inc.", "Sir", "Major", "Drew", "Missy", ""])(
+  test.each(KNOWN_PREFIXES.map((prefix) => prefix.slice(0, -1)))(
+    "knows %s, typed without its full stop",
+    (prefix) => {
+      expect(isKnownPrefix(prefix)).toBe(true);
+      expect(isKnownPrefix(prefix.toUpperCase())).toBe(true);
+    },
+  );
+
+  test.each(["Sarah", "Inc.", "Sir", "Major", "Drew", "Missy", "Dr..", "Dr?", "D", ""])(
     'does not take "%s" for one',
     (word) => {
       expect(isKnownPrefix(word)).toBe(false);

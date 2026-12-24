@@ -327,6 +327,9 @@ test bodies and subject lines (the brief's emails have no subject line yet, so I
 one), and write modules to track open and engagement rates, allowing us to further leverage the
 existing machinery to dial in our accuracy over time.
 
+I think there is still more first-paragraph alignment that can be done to make the model feel
+more human.
+
 ### Tone
 
 The tool only has the two tones from the brief, direct and warm. At the moment it switches

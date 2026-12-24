@@ -81,7 +81,11 @@ its own job:
 | the compiler in watch mode, writing nothing | re-checks types across the whole project | `vitest` and `tsx` both run TypeScript without checking its types; only the compiler does |
 | Biome | is run by the editor on save, and again in the full check | style and common mistakes |
 
-`npm run dev` starts the first two together in one terminal. Nothing is compiled to disk while
+`npm run dev` starts the first two together in one terminal (decided), each told to watch, and
+keeps them running until Ctrl-C. A prompt is a Markdown file the program reads at run time, not a
+module a test imports, so saving one under `src/` re-runs every test *(proposed)*;
+`vitest.config.ts` says so. `npm run dev` does not run the tool itself: that is `npm run cli`.
+Nothing is compiled to disk while
 developing: `tsx` and `vitest` each turn the TypeScript into JavaScript in memory, so there is no
 second copy of the code to go stale, and enums and every other feature work.
 
@@ -144,6 +148,9 @@ Written first, with `vitest`.
   non-zero, proving the check is real and not a script that always passes; `npm run build`
   followed by `npm start` runs the compiled tool; `npm start` with no `dist/` builds first. These
   work in a temporary copy of the project, so they cannot disturb other tests or `npm run dev`.
+- `tests/groundwork/dev-script.test.ts`: in such a copy, `npm run dev` runs the tests again when a
+  source file is saved and when a prompt's Markdown file is saved, checks the types again when a
+  source file is saved, and, when npm alone is told to stop, the tests' Postgres stops too.
 - The `test-boot` skill, on a fresh clone, once for each start-up: every command in the README
   does what it says.
 
@@ -157,10 +164,12 @@ Written first, with `vitest`.
 
 ## Open in this plan
 
-OPEN-18: `npm run dev` runs the tests once and stops; it does not watch. The choices marked *(proposed)* follow from the decisions below and await sign-off.
+The choices marked *(proposed)* follow from the decisions below and await sign-off.
 
 ## Decided
 
+- 2026-12-23: `npm run dev` watches: it runs the tests and the type check again on every save
+  until it is stopped. This closes OPEN-18.
 - 2026-12-23: Node 24 or later is required. This replaces "22.18 or later": the test tool does not support
   Node 23 or 25, and npm on Node 23 failed to install this project's packages at all.
 - 2026-12-23: Two start-ups are documented, one for developing and one for a live install; they are written
@@ -177,6 +186,12 @@ OPEN-18: `npm run dev` runs the tests once and stops; it does not watch. The cho
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Built: `npm run dev` watches. The `dev` script tells the test tool to watch
+  (`vitest --watch`), which it did not do when started by `concurrently` without a terminal, and
+  `vitest.config.ts` re-runs every test when a Markdown file under `src/` is saved. The README
+  says what `npm run dev` shows and how to stop it, and no longer gives two separate watch
+  commands. The tests are in `tests/groundwork/dev-script.test.ts`; the copy of the project they
+  share with `tests/groundwork/scripts.test.ts` moved to `tests/support/project-copy.ts`.
 - 2026-12-23: The settings that are whole numbers read only when set (the requester's limits, a
   provider's, the helper mock's hold) go through one function, `readWholeNumbersThatAreSet` in
   `src/config/config.ts`, where the same code stood twice (`0a2b514`). No behaviour changed;

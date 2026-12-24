@@ -108,11 +108,18 @@ export interface HelperResponder {
   answer(company: CompanyInRequest): HelperAnswer | Promise<HelperAnswer>;
 }
 
+const ANSWERED_STATUS = 200;
+const REFUSED_STATUS = 400;
+const NOT_FOUND_STATUS = 404;
+const BROKEN_ANSWER_STATUS = 500;
+const UNAVAILABLE_STATUS = 503;
+
 const NAME_REQUIRED_BODY = {
   success: false,
   error: 'Field "name" is required and cannot be empty',
 };
-const BROKEN_ANSWER_STATUS = 500;
+
+const UNAVAILABLE_ANSWER: HelperAnswer = { status: UNAVAILABLE_STATUS, body: UNAVAILABLE_BODY };
 
 export function startHelperStub(
   scenario: StubScenario,
@@ -164,10 +171,11 @@ async function answerTo(
   responder: HelperResponder,
 ): Promise<HelperAnswer> {
   if (request.method !== "POST" || request.url !== HELPER_PATH)
-    return { status: 404, body: "404 Not Found" };
+    return { status: NOT_FOUND_STATUS, body: "404 Not Found" };
   const company = companyIn(body);
-  if (company === undefined) return { status: 400, body: "Malformed JSON in request body" };
-  if (!responder.canAnswer(company)) return { status: 400, body: NAME_REQUIRED_BODY };
+  if (company === undefined)
+    return { status: REFUSED_STATUS, body: "Malformed JSON in request body" };
+  if (!responder.canAnswer(company)) return { status: REFUSED_STATUS, body: NAME_REQUIRED_BODY };
   return responder.answer(company);
 }
 
@@ -199,17 +207,16 @@ function stubResponder(scenario: StubScenario, options: StubOptions): HelperResp
 function answererFor(scenario: StubScenario, options: StubOptions): (name: string) => HelperAnswer {
   const answerers: Record<StubScenario, (name: string) => HelperAnswer> = {
     [StubScenario.AsSpecified]: asSpecified(options),
-    [StubScenario.AlwaysUnavailable]: () => ({ status: 503, body: UNAVAILABLE_BODY }),
-    [StubScenario.HighConfidence]: (name) => ({
-      status: 200,
-      body: { ...hintsFor(name), confidence: HIGH_CONFIDENCE },
-    }),
-    [StubScenario.LowConfidence]: (name) => ({
-      status: 200,
-      body: { ...hintsFor(name), confidence: LOW_CONFIDENCE },
-    }),
+    [StubScenario.AlwaysUnavailable]: () => UNAVAILABLE_ANSWER,
+    [StubScenario.HighConfidence]: answerWithConfidence(HIGH_CONFIDENCE),
+    [StubScenario.LowConfidence]: answerWithConfidence(LOW_CONFIDENCE),
   };
   return answerers[scenario];
+}
+
+/** The company's hints, whoever it is, stated with the confidence given. */
+function answerWithConfidence(confidence: number): (name: string) => HelperAnswer {
+  return (name) => ({ status: ANSWERED_STATUS, body: { ...hintsFor(name), confidence } });
 }
 
 function asSpecified(options: StubOptions): (name: string) => HelperAnswer {
@@ -217,10 +224,10 @@ function asSpecified(options: StubOptions): (name: string) => HelperAnswer {
   const quickestSlowMs = options.quickestSlowMs ?? DEFAULT_QUICKEST_SLOW_MS;
   const slowestMs = options.slowestMs ?? DEFAULT_SLOWEST_MS;
   return (name) => {
-    if (random() < SHARE_UNAVAILABLE) return { status: 503, body: UNAVAILABLE_BODY };
+    if (random() < SHARE_UNAVAILABLE) return UNAVAILABLE_ANSWER;
     const isSlow = random() < SHARE_SLOW;
     const delayMs = isSlow ? quickestSlowMs + random() * (slowestMs - quickestSlowMs) : 0;
-    return { status: 200, body: hintsFor(name), delayMs };
+    return { status: ANSWERED_STATUS, body: hintsFor(name), delayMs };
   };
 }
 

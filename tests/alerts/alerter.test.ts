@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { type AlertChannel, Alerter, AlertKind } from "../../src/alerts/alerter.ts";
 import { LogLevel } from "../../src/config/config.ts";
-import { createLogger, LogEvent, type Logger } from "../../src/logger/logger.ts";
+import { EventName } from "../../src/events/events.ts";
+import { createLogger, type Logger } from "../../src/logger/logger.ts";
 import { logLinesIn } from "../support/log-lines.ts";
 import { RememberingChannel } from "../support/remembering-channel.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
@@ -89,13 +90,13 @@ describe("delivering an alert", () => {
 
   test("a channel that throws is in the log", () => {
     new Alerter([new BrokenChannel()], logger).reportCall(call(10, true), SLOW_LIMIT_MS);
-    const failure = loggedLines().find((line) => line.event === LogEvent.AlertNotDelivered);
+    const failure = loggedLines().find((line) => line.event === EventName.AlertNotDelivered);
     expect(failure).toMatchObject({ level: "error", error: "the pager is unplugged" });
   });
 
   test("the alert is in the log at warn", () => {
     new Alerter([channel], logger).reportCall(call(10, true), SLOW_LIMIT_MS);
-    const raised = loggedLines().find((line) => line.event === LogEvent.AlertRaised);
+    const raised = loggedLines().find((line) => line.event === EventName.AlertRaised);
     expect(raised).toMatchObject({
       level: "warn",
       kind: AlertKind.Failed,
@@ -107,7 +108,7 @@ describe("delivering an alert", () => {
 describe("the record of an alert", () => {
   test("holds the time it was raised, as an ISO time", () => {
     new Alerter([channel], logger).reportCall(call(10, true), SLOW_LIMIT_MS);
-    const raised = loggedLines().find((line) => line.event === LogEvent.AlertRaised);
+    const raised = loggedLines().find((line) => line.event === EventName.AlertRaised);
     expect(String(raised?.at)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 });

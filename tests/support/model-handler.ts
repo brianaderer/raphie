@@ -1,4 +1,4 @@
-import { type Alert, type AlertChannel, Alerter } from "../../src/alerts/alerter.ts";
+import { Alerter } from "../../src/alerts/alerter.ts";
 import { LogLevel } from "../../src/config/config.ts";
 import { createLogger, type Logger } from "../../src/logger/logger.ts";
 import { FirstCandidateChooser, type ModelChooser } from "../../src/model/chooser.ts";
@@ -6,6 +6,7 @@ import { ModelRequestHandler } from "../../src/model/handler.ts";
 import { OpenAiProvider } from "../../src/model/providers/openai.ts";
 import { ModelCallTally } from "../../src/model/tally.ts";
 import { createRequester } from "../../src/requester/requester.ts";
+import { RememberingChannel } from "./remembering-channel.ts";
 
 export const TEST_KEY = "test-key-that-must-not-be-stored";
 const QUICK_POLICY = {
@@ -16,13 +17,6 @@ const QUICK_POLICY = {
 };
 // Quick enough that no test's answer is slow, so an alert in a test means a failed attempt.
 const SLOW_ALERT_MS = 2_000;
-
-export class RememberingChannel implements AlertChannel {
-  readonly delivered: Alert[] = [];
-  deliver(alert: Alert): void {
-    this.delivered.push(alert);
-  }
-}
 
 export interface HandlerAndItsRecords {
   handler: ModelRequestHandler;

@@ -1,5 +1,5 @@
 import type { ServerResponse } from "node:http";
-import { LocalServer, type ReceivedRequest, type Reply } from "./local-server.ts";
+import { LocalServer, nextReplyFrom, type ReceivedRequest, type Reply } from "./local-server.ts";
 
 /**
  * One local server in OpenAI's place, as a command reaches it through OPENAI_BASE_URL: it
@@ -55,9 +55,7 @@ export class OpenAiStandIn {
     const request = this.local.received.at(-1);
     const list =
       request && isEmbeddings(request) ? this.replies.embeddings : this.replies.responses;
-    const reply = list.length > 1 ? list.shift() : list[0];
-    if (!reply) throw new Error("OpenAiStandIn was given no reply for this path");
-    reply(response);
+    nextReplyFrom(list, "OpenAiStandIn")(response);
   }
 }
 

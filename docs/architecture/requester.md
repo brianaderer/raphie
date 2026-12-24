@@ -29,7 +29,8 @@ Each attempt is kept as an `AttemptRecord`: its outcome, its number, the request
 idempotency key it went out with, `sentAt` and `answeredAt` (when it began and when it was
 answered or given up on, to the millisecond) and `durationMs`, the difference of the two.
 
-A failure is one of three errors. Each carries every attempt, in `attempts`:
+A failure is one of three errors, each a `RequestFailure`. Each carries every attempt, in
+`attempts`:
 
 | Error | Meaning |
 |---|---|
@@ -37,13 +38,29 @@ A failure is one of three errors. Each carries every attempt, in `attempts`:
 | `RequestBudgetSpentError` | The attempts or the total time were used up. |
 | `RequestStreamBrokenError` | The answer stopped after part of it had been handed on. It was not repeated. |
 
-`src/requester/attempt.ts` holds the HTTP exchange (`httpExchange`), and two helpers for other
-operations: `kindOfFailedStatus` and `describeError`.
+`attemptsCarriedBy(failure)` answers with the attempts any error carries, a `RequestFailure` or
+another error that kept them, and with none for an error that came before the first attempt. The
+model handler, the helper's client and the command line's printing of a failure all read them
+through it.
+
+`src/requester/attempt.ts` holds the HTTP exchange (`httpExchange`), the `AttemptRecord` type, and
+three helpers for other operations: `kindOfFailedStatus`, `describeError` and `markHeadersOf`.
+
+The module has four files, each with one reason to change:
+
+| File | What it holds |
+|---|---|
+| `src/requester/requester.ts` | `createRequester`, the failures, and the course of one request: its attempts, what ended each, whether to retry and how long to wait. |
+| `src/requester/attempt.ts` | The HTTP exchange and what an attempt is. |
+| `src/requester/limits.ts` | `limitsOf(policy, rules)`: the time limits and retries, the only use of `cockatiel`. |
+| `src/requester/request-record.ts` | `RequestRecord`: what is written to the log and told to the listener about one request, one method per event. |
 
 ## How it works
 
-**Three layers**, from `cockatiel`: the total time limit, the retries inside it, and the time limit
-on each attempt. Both time limits work by aborting the signal; the attempt then reports how it
+**Three layers**, from `cockatiel` and kept behind `limitsOf` in `src/requester/limits.ts`: the
+total time limit, the retries inside it, and the time limit on each attempt. The request hands the
+limits its own rules: which failures are worth a retry, the wait each one carries, and whom to tell
+that a retry is scheduled. Both time limits work by aborting the signal; the attempt then reports how it
 ended.
 
 **What is retried.** No answer in time, a failed connection, 408, 429, any 5xx, and a 2xx whose
@@ -63,9 +80,10 @@ piece of text. A model still writing when it runs out is cut off, and the reques
 retry (OPEN-12 in `plans/90-open-questions.md`).
 
 **Marks.** Each request gets a random `X-Request-Id` and `Idempotency-Key`, the same on every
-attempt. The HTTP exchange sends both as headers.
+attempt. `markHeadersOf(marks)`, in `src/requester/attempt.ts`, is the one place the two headers
+are named: the HTTP exchange sends them, and so does the OpenAI provider.
 
-**The record.** Every event goes to the log; an attempt's line also holds the whole answer, its
+**The record.** `RequestRecord` writes every event to the log; an attempt's line also holds the whole answer, its
 marks and its two times, and the
 first line holds what was sent and the limits in force. Successes are `info` or `debug`, a failed
 attempt is `warn`, a failed request is `error`. Each piece of text is logged at `trace`, which the
@@ -77,7 +95,8 @@ in its response, which the attempt's line holds.
 
 ## Uses
 
-- `cockatiel`, for the limits and retries, and Node's `fetch`, for the exchange.
+- `cockatiel`, for the limits and retries (only in `src/requester/limits.ts`), and Node's `fetch`,
+  for the exchange.
 - [Events](events.md), [the request log](logger.md), and the `RequestPolicy` type of
   [configuration](config.md).
 
@@ -86,7 +105,8 @@ in its response, which the attempt's line holds.
 - [The command line](cli.md): `test-endpoint` calls `send`; `src/cli/model-handler.ts` creates the
   requester for the model request handler, for `test-model`, `write-email`, `resume` and the helper
   mock; `src/cli/email-run.ts` creates the one the helper's client uses; `src/cli/attempts.ts`
-  prints the attempts of a failure.
+  prints the attempts of a failure, read with `attemptsCarriedBy`; `test-endpoint` recognises a
+  failure as a `RequestFailure`.
 - [Model requests](model.md): the handler calls `run`, and the OpenAI provider supplies the
   operation.
 - [The helper client](helper.md): runs `httpExchange` with `run`.

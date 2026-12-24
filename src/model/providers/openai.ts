@@ -11,8 +11,8 @@ import {
   type AttemptOutcome,
   describeError,
   kindOfFailedStatus,
+  markHeadersOf,
   type Operation,
-  type RequestMarks,
 } from "../../requester/requester.ts";
 import type { ModelProvider, ModelRequest } from "../provider.ts";
 
@@ -90,7 +90,7 @@ export class OpenAiProvider implements ModelProvider {
         provider: PROVIDER_NAME,
         model,
         body: this.bodyFor(model, request),
-        headers: headersFor(marks),
+        headers: markHeadersOf(marks),
       }),
       attempt: (context) => this.attempt(model, request, context),
     };
@@ -106,7 +106,7 @@ export class OpenAiProvider implements ModelProvider {
         provider: PROVIDER_NAME,
         model,
         body: embeddingsBodyFor(model, texts),
-        headers: headersFor(marks),
+        headers: markHeadersOf(marks),
       }),
       attempt: (context) => this.embeddingAttempt(model, texts, context),
     };
@@ -127,7 +127,7 @@ export class OpenAiProvider implements ModelProvider {
       const { data, response } = await this.client.embeddings
         .create(embeddingsBodyFor(model, texts), {
           signal: context.signal,
-          headers: headersFor(context),
+          headers: markHeadersOf(context),
         })
         .withResponse();
       return { kind: AttemptOutcomeKind.Answered, status: response.status, body: data };
@@ -173,7 +173,8 @@ export class OpenAiProvider implements ModelProvider {
   ): Promise<AttemptOutcome> {
     const stream = await this.client.responses.create(this.bodyFor(model, request), {
       signal: context.signal,
-      headers: headersFor(context),
+      // The package sends no idempotency key of its own for this client, so the marks go as headers.
+      headers: markHeadersOf(context),
     });
     for await (const event of stream) {
       if (event.type === TEXT_DELTA_EVENT) context.handOnToken(event.delta);
@@ -185,11 +186,6 @@ export class OpenAiProvider implements ModelProvider {
       error: "The stream ended before the response completed.",
     };
   }
-}
-
-// The package sends no idempotency key of its own for this client, so the marks go as headers.
-function headersFor(marks: RequestMarks): Record<string, string> {
-  return { "X-Request-Id": marks.requestId, "Idempotency-Key": marks.idempotencyKey };
 }
 
 /** The outcome a stream's last event carries; undefined for every event before it. */

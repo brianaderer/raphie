@@ -1,6 +1,6 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { ReceivedRequest, Reply } from "./local-server.ts";
+import { nextReplyFrom, type ReceivedRequest, type Reply } from "./local-server.ts";
 import { embeddingsAnswer } from "./openai-embeddings.ts";
 
 /**
@@ -76,24 +76,17 @@ export class ModelStandIn {
 
   private reply(received: ReceivedRequest, response: ServerResponse): void {
     if (received.path !== EMBEDDING_PATH) {
-      nextOf(this.replies.writing)(response);
+      nextReplyFrom(this.replies.writing, "ModelStandIn")(response);
       return;
     }
     if (this.replies.embedding !== undefined) {
-      nextOf(this.replies.embedding)(response);
+      nextReplyFrom(this.replies.embedding, "ModelStandIn")(response);
       return;
     }
     const texts: string[] = JSON.parse(received.body).input;
     response.writeHead(200, { "Content-Type": "application/json" });
     response.end(JSON.stringify(embeddingsAnswer(EMBEDDING_MODEL, texts.map(vectorOfText))));
   }
-}
-
-/** The next reply, keeping the last for every request after the list is used up. */
-function nextOf(replies: Reply[]): Reply {
-  const reply = replies.length > 1 ? replies.shift() : replies[0];
-  if (reply === undefined) throw new Error("ModelStandIn was given no reply");
-  return reply;
 }
 
 /** How often each letter appears, and a constant, so that no text has a vector of zero length. */

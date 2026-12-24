@@ -311,12 +311,20 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The two entries below joined on one branch: `complete` and `embed` both hand over
+  their finished call through the one private method, which uses the function of its own from
+  the clean-code fixes and reads a failure's attempts with `attemptsCarriedBy`.
+- 2026-12-23: Clean-code fixes, no change in behaviour. In `64c34da` the handler reports an ended
+  attempt to the alerter and the tally in two methods, builds its candidates in one function, and
+  hands over a finished call from a function of its own; a new test in
+  `tests/model/handler.test.ts` holds that a request that ends before its first attempt hands over
+  no call. In `0eb6592` the OpenAI provider takes its mark headers from the requester, and in
+  `a4f54b1` the handler reads a failure's attempts with the requester's `attemptsCarriedBy`.
 - 2026-12-23: Built, in the commit that adds this entry: `embed(texts, listeners)` hands its
   finished call, with the texts, to `listeners.onCallFinished` before it answers or raises, by the
   same private method as `complete`, so an embeddings request can be stored in the database as a
   completion is (OPEN-50). This closes the "Not built" of the entry that added `embed`. Tests in
   `tests/model/handler-embeddings.test.ts`.
-
 - 2026-12-23: Built for resuming a run (`plans/11-checkpointer.md`). In ba39dfb, `callFor` says
   what a completion would send, without sending it. In d7b1b8d, `chosenModel` names the model a
   completion would go to now, and `keptTo` gives the same handler with its completions kept to a

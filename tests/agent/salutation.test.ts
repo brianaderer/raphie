@@ -27,6 +27,14 @@ describe("the greeting", () => {
     const inputs = { ...DIRECT, recipientName: "  Maria  de la Cruz " };
     expect(linesOf(withSalutation(BODY, inputs))[0]).toBe("Hi Maria,");
   });
+
+  test.each([
+    ["Jane Doe", "Hi Jane,"],
+    ["Mary Ann Smith", "Hi Mary,"],
+    ["Jane", "Hi Jane,"],
+  ])('for "%s" is "%s"', (recipientName, greeting) => {
+    expect(linesOf(withSalutation(BODY, { ...DIRECT, recipientName }))[0]).toBe(greeting);
+  });
 });
 
 describe("the greeting, for a name typed with a title", () => {
@@ -47,6 +55,18 @@ describe("the greeting, for a name typed with a title", () => {
 
   test("is the title when nothing follows it", () => {
     expect(greetingFor("Dr.")).toBe("Hi Dr.,");
+  });
+
+  test("skips a run of titles when a first name and more follow it", () => {
+    expect(greetingFor("Prof. Dr. Hans Müller")).toBe("Hi Hans,");
+  });
+
+  test("keeps a run of titles when one word follows it", () => {
+    expect(greetingFor("Prof. Dr. Müller")).toBe("Hi Prof. Dr. Müller,");
+  });
+
+  test("is the run of titles when nothing follows it", () => {
+    expect(greetingFor("Prof. Dr.")).toBe("Hi Prof. Dr.,");
   });
 });
 

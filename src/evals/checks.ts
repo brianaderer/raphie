@@ -1,5 +1,6 @@
 import type { EmailInputs } from "../agent/email-state.ts";
 import { EmailStep } from "../agent/email-steps.ts";
+import { firstNameOf } from "../agent/salutation.ts";
 import { AttemptOutcomeKind } from "../events/events.ts";
 import { paragraphsOf } from "./paragraphs.ts";
 
@@ -46,7 +47,7 @@ export function checksOf(email: EmailToCheck): CheckResult[] {
 }
 
 function recipientNameCheck({ email, inputs }: EmailToCheck): CheckResult {
-  const firstName = inputs.recipientName.trim().split(/\s+/)[0] ?? "";
+  const firstName = firstNameOf(inputs.recipientName);
   const greeting = email.split("\n")[0] ?? "";
   const passed = containsWord(greeting, firstName);
   return {

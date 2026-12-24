@@ -463,6 +463,22 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: A hot run of every case, by hand, after the recordings below were made:
+  `npm run test:e2e:hot` at `b6209d9`, with the real model and the stand-in helper. All nine
+  cases passed (`Tests  9 passed (9)`, 43 seconds): `test-model says hello`; the three resumes of
+  a `test-model` run; `write-email riverline direct high confidence`; `write-email apexpay warm
+  low confidence`; `write-email riverline direct helper unavailable`; `resume a write-email run
+  from its last checkpoint and from earlier ones`; and the resume of a key no run has. On that
+  path each email case checked its run row and email row in the database and what `show-email`
+  printed. This is rollout step 7 for the cases that exist; `rewrite-after-rejection` is still
+  not built, so the plate keeps its draft mark.
+- 2026-12-24: The four email recordings were made again, one case at a time, from `586eb81`
+  (`bfe0576`): the three `write-email` cases and the email-resume case. Each was read before it
+  was committed. The cold path then passed all nine cases without a key, and still did after
+  `prompt/closing-paragraph` at `62ebbc0` was merged, which made none of them stale. With the
+  `store` step made to store nothing, in a scratch change, the cold path failed the two cases
+  that write an email on "exactly one email row is expected for the run" and the resume case on
+  "the stored bodies, oldest first", with the recordings unchanged.
 - 2026-12-24: Built, in the commit that adds this entry: `checkOnEveryPath`, a check each case
   may give that runs on all three paths after its commands
   (`tests/e2e/support/end-to-end-case.ts`); the email cases' checks of the database and of

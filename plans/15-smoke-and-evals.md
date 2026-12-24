@@ -557,8 +557,10 @@ Written first, under `tests/evals/`, offline: no live model, played back from re
 
 ## Open in this plan
 
-Nothing is logged as open (OPEN-51 is resolved: see Decided). The items marked *(proposed)*
-await sign-off.
+- OPEN-54 *(gap, not an owner call)*: the spending limit does not count the email graph's own
+  alignment embeddings request, one per pass.
+
+The items marked *(proposed)* await sign-off.
 
 ## Decided
 
@@ -622,6 +624,10 @@ await sign-off.
   `src/similarity/cosine.ts`, with the test (`tests/similarity/cosine.test.ts`), so the guards
   no longer import this module. The suite takes `startHelperStandIn` and the scenario names
   from `src/helper-stand-in/` and no longer imports `src/cli/`.
+- 2026-12-23: In the commit that adds this entry, the email graph's alignment score stores its
+  embeddings request under the run (OPEN-50). The suite's record check and its spending read
+  only the rows of the steps `hints` and `write`, so neither changes; the graph's own embeddings
+  request is still not counted in the spending, logged as OPEN-54.
 - 2026-12-23: Three runs kept in `performance/` (`64a1e0c`), the first with the helper answering:
   five passes each on `brief-operator`, `brief-payments` and `thin-description`, one run for each
   of three versions of the prompt's background section (`performance/index.md`).

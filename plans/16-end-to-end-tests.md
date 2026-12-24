@@ -463,6 +463,13 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: `main` at `621871a` joined the branch that gathers four fixes, in the merge commit
+  that adds this entry. Main's four email recordings were taken whole, and the expected
+  `alignment` rows were added again to the three runs that make the embeddings request, where
+  the cold run stores them: one after the `write` row in `write-email riverline direct high
+  confidence` and in `write-email apexpay warm low confidence`, and three in the `write-email`
+  resume case. Only `outcome.storedRun.attempts` changed; the stored email rows and the
+  exchanges are main's, and nothing was recorded again. The nine cases pass cold.
 - 2026-12-24: A hot run of every case, by hand, after the recordings below were made:
   `npm run test:e2e:hot` at `b6209d9`, with the real model and the stand-in helper. All nine
   cases passed (`Tests  9 passed (9)`, 43 seconds): `test-model says hello`; the three resumes of
@@ -491,6 +498,19 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   commit and are made again in the next, since a recording names the commit it was made from.
 - 2026-12-24: Wording brought into line with the tool as built (`10e9c33`), with no change in behaviour: the fuller version is said to add a check against a helper at an address of a person's own, in place of "the real helper".
 - 2026-12-24: Checked on the owner's instruction to mark the plates that are built; this one keeps its draft mark, because it is built in part. Not built: the case `rewrite-after-rejection` is not built (rollout step 5), and no hot run by hand of every case is recorded (rollout step 7). The three paths, the replay and recording servers, the email, `test-model` and resume cases, and the step in `npm run check` are built.
+- 2026-12-23: `main` at `81dcb43` joined this line, in the merge commit that adds this entry.
+  Main's recordings, made again, were taken whole, and the expected `alignment` rows were added
+  again to the three runs that make the embeddings request: one in `write-email riverline direct
+  high confidence`, one in `write-email apexpay warm low confidence`, three in the `write-email`
+  resume case. `write-email riverline direct helper unavailable` now ends with no email at the
+  helper's step, makes no embeddings request, and gains none. Only `outcome.storedRun.attempts`
+  changed; nothing was recorded again. The nine cases pass cold.
+- 2026-12-23: In the commit that adds this entry, the alignment score's embeddings request is
+  stored under the run (OPEN-50), so the expected stored run of the four email recordings gained
+  its rows: one `alignment` row in each `write-email` recording, three in the resume recording, one
+  per embeddings request it replays. Only `outcome.storedRun.attempts` changed, written from what
+  the cold run stored; the exchanges are untouched and nothing was recorded again. The nine cases
+  pass cold.
 - 2026-12-23: Recordings made again twice more. The Riverline high-confidence and ApexPay cases,
   for the condensed background section (`3a60fef`); then the three email cases and the
   `write-email` resume case, because the program now prints that the helper's stand-in is

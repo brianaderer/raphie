@@ -2,11 +2,8 @@ import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
 import { type Logger as Pino, pino } from "pino";
 import { LogLevel, type LogSettings } from "../config/config.ts";
-import { EventName } from "../events/events.ts";
+import type { EventName } from "../events/events.ts";
 import { withSecretsHidden, withSecretValuesRemoved } from "./secrets.ts";
-
-/** The log's event names are the shared ones, so one event has one name everywhere. */
-export { EventName as LogEvent };
 
 export type LogFields = Record<string, unknown>;
 
@@ -80,8 +77,7 @@ function openLogFile(filePath: string, settings: LogSettings, runId: string): Pi
     // Every finished line passes through here, so no secret of ours reaches the file
     // whatever carried it.
     {
-      write: (line: string) =>
-        file.write(withSecretValuesRemoved(line, settings.secretValues ?? [])),
+      write: (line: string) => file.write(withSecretValuesRemoved(line, settings.secretValues)),
     },
   );
 }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { LogLevel, type RequestPolicy } from "../../src/config/config.ts";
 import { EventName, type RequestEvent } from "../../src/events/events.ts";
-import { createLogger, LogEvent, type Logger } from "../../src/logger/logger.ts";
+import { createLogger, type Logger } from "../../src/logger/logger.ts";
 import {
   type AttemptOutcome,
   AttemptOutcomeKind,
@@ -33,7 +33,7 @@ const servers = new LocalServers();
 
 beforeEach(() => {
   scratch = createScratchFolder("requester");
-  logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace });
+  logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace, secretValues: [] });
 });
 
 afterEach(async () => {
@@ -190,7 +190,7 @@ describe("the waits between attempts", () => {
     const local = await servers.answering(UNAVAILABLE);
     await failureOf(send(local.url, { firstBackoffMs: 40 }));
     const waits = loggedEvents()
-      .filter((line) => line.event === LogEvent.RetryScheduled)
+      .filter((line) => line.event === EventName.RetryScheduled)
       .map((line) => Number(line.waitMs));
     expect(waits).toHaveLength(2);
     expect(waits[0]).toBeGreaterThanOrEqual(30);
@@ -210,7 +210,7 @@ describe("the waits between attempts", () => {
     const asADate = { "Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT" };
     const local = await servers.answering(replyWith(503, {}, asADate), OK);
     await send(local.url, { firstBackoffMs: 40 });
-    const scheduled = loggedEvents().find((line) => line.event === LogEvent.RetryScheduled);
+    const scheduled = loggedEvents().find((line) => line.event === EventName.RetryScheduled);
     expect(scheduled?.waitMs).toBeGreaterThanOrEqual(30);
     expect(scheduled?.waitMs).toBeLessThanOrEqual(50);
   });
@@ -277,13 +277,13 @@ describe("the record of a request", () => {
     const local = await servers.answering(UNAVAILABLE, OK);
     await send(local.url);
     expect(loggedEvents().map((line) => line.event)).toEqual([
-      LogEvent.RequestStarted,
-      LogEvent.AttemptStarted,
-      LogEvent.AttemptAnswered,
-      LogEvent.RetryScheduled,
-      LogEvent.AttemptStarted,
-      LogEvent.AttemptAnswered,
-      LogEvent.RequestSucceeded,
+      EventName.RequestStarted,
+      EventName.AttemptStarted,
+      EventName.AttemptAnswered,
+      EventName.RetryScheduled,
+      EventName.AttemptStarted,
+      EventName.AttemptAnswered,
+      EventName.RequestSucceeded,
     ]);
   });
 
@@ -296,7 +296,7 @@ describe("the record of a request", () => {
   test("holds a failed answer's status and its whole body", async () => {
     const local = await servers.answering(UNAVAILABLE, OK);
     await send(local.url);
-    const answered = loggedEvents().find((line) => line.event === LogEvent.AttemptAnswered);
+    const answered = loggedEvents().find((line) => line.event === EventName.AttemptAnswered);
     expect(answered).toMatchObject({ level: "warn", status: 503, body: { error: "unavailable" } });
   });
 
@@ -305,7 +305,7 @@ describe("the record of a request", () => {
     await failureOf(send(local.url));
     expect(loggedEvents().at(-1)).toMatchObject({
       level: "error",
-      event: LogEvent.RequestFailed,
+      event: EventName.RequestFailed,
       attempts: 3,
     });
   });
@@ -354,10 +354,10 @@ describe("an operation handed to the requester", () => {
     const requester = createRequester({ logger, policy: QUICK_POLICY });
     await requester.run(operationPlaying({ outcome: ANSWERED }));
     expect(loggedEvents()[0]).toMatchObject({
-      event: LogEvent.RequestStarted,
+      event: EventName.RequestStarted,
       operation: "scripted",
     });
-    expect(loggedEvents().map((line) => line.event)).toContain(LogEvent.AttemptAnswered);
+    expect(loggedEvents().map((line) => line.event)).toContain(EventName.AttemptAnswered);
   });
 
   test("is not retried once part of its answer has been handed on", async () => {
@@ -372,6 +372,39 @@ describe("an operation handed to the requester", () => {
     expect(failure).toBeInstanceOf(RequestStreamBrokenError);
     expect(failure.attempts).toHaveLength(1);
     expect(failure.attempts[0]?.kind).toBe(AttemptOutcomeKind.StreamBroken);
+  });
+});
+
+describe("the pieces of an answer, in the log", () => {
+  test("each piece's line carries its length, not its text", async () => {
+    const requester = createRequester({ logger, policy: QUICK_POLICY });
+    await requester.run(operationPlaying({ tokens: ["Dear ", "Jane"], outcome: ANSWERED }));
+    const pieces = loggedEvents().filter((line) => line.event === EventName.Token);
+    expect(pieces.map((line) => line.length)).toEqual([5, 4]);
+    expect(pieces.some((line) => "text" in line)).toBe(false);
+  });
+
+  test("the text handed on before an answer broke off is in that attempt's line", async () => {
+    const requester = createRequester({ logger, policy: QUICK_POLICY });
+    const broken = {
+      tokens: ["Dear ", "Ja"],
+      outcome: { kind: AttemptOutcomeKind.ConnectionFailed, error: "reset" },
+    };
+    await failureOf(requester.run(operationPlaying(broken)));
+    const failed = loggedEvents().find((line) => line.event === EventName.AttemptFailed);
+    expect(failed).toMatchObject({
+      kind: AttemptOutcomeKind.StreamBroken,
+      textHandedOn: "Dear Ja",
+    });
+  });
+
+  test("an attempt that handed nothing on carries no such text", async () => {
+    const requester = createRequester({ logger, policy: QUICK_POLICY });
+    const refused = { kind: AttemptOutcomeKind.ConnectionFailed, error: "refused" };
+    await requester.run(operationPlaying({ outcome: refused }, { outcome: ANSWERED }));
+    const failed = loggedEvents().find((line) => line.event === EventName.AttemptFailed);
+    expect(failed).toBeDefined();
+    expect(failed).not.toHaveProperty("textHandedOn");
   });
 });
 
@@ -445,7 +478,7 @@ describe("the events of a request", () => {
       },
     });
     await expect(run).resolves.toMatchObject({ answer: { body: "done" } });
-    const failed = loggedEvents().find((line) => line.event === LogEvent.ListenerFailed);
+    const failed = loggedEvents().find((line) => line.event === EventName.ListenerFailed);
     expect(String(failed?.error)).toContain("the screen is gone");
   });
 });

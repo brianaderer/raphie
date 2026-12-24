@@ -2,6 +2,7 @@ import { checkpointerFor } from "../agent/checkpointer.ts";
 import type { HelloAnswer, HelloParts } from "../agent/hello.ts";
 import type { Database } from "../database/database.ts";
 import { RunRecorder } from "../database/recorder.ts";
+import { withSecretValuesRemoved } from "../logger/secrets.ts";
 import { printRequestFailure } from "./attempts.ts";
 import { type CommandContext, EXIT_FAILED, EXIT_OK, isForThePersonToFix } from "./command.ts";
 import { RequestStatusPrinter, RunLine, RunOutput } from "./run-output.ts";
@@ -40,23 +41,24 @@ export class HelloRunPrinter {
    * arrives as it is written.
    */
   private async printedRun(database: Database, runKey: string, start: HelloStart) {
+    const { secretValues } = this.context.settings.log;
     const runLine = new RunLine(runKey);
-    const printer = new RequestStatusPrinter(runLine);
+    const printer = new RequestStatusPrinter(runLine, secretValues);
     try {
       const answer = await start({
         handler: this.output.handler,
-        recorder: new RunRecorder(database, this.context.settings.log.secretValues ?? []),
+        recorder: new RunRecorder(database, secretValues),
         checkpointer: await checkpointerFor(database),
         onEvent: printer.print,
       });
       runLine.printOnce();
-      if (!printer.hasPrintedText) console.log(answer.text);
+      if (!printer.hasPrintedText) console.log(withSecretValuesRemoved(answer.text, secretValues));
       printAnswer(answer);
       return EXIT_OK;
     } catch (error) {
       if (isForThePersonToFix(error)) throw error;
       runLine.printOnce();
-      printFailure(error);
+      printFailure(error, secretValues);
       return EXIT_FAILED;
     }
   }
@@ -68,7 +70,7 @@ function printAnswer(answer: HelloAnswer): void {
   console.log(`Attempts: ${answer.attempts}`);
 }
 
-function printFailure(error: unknown): void {
+function printFailure(error: unknown, secretValues: readonly string[]): void {
   if (!(error instanceof Error)) throw error;
-  printRequestFailure(error);
+  printRequestFailure(error, secretValues);
 }

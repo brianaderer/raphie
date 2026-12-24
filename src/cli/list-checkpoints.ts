@@ -16,9 +16,7 @@ export const listCheckpoints: Command = {
   async run(commandArguments, context) {
     const runKey = runKeyGiven(commandArguments);
     const checkpoints = await context.withDatabase(async (database) => {
-      const run = await new RunRecorder(database, context.settings.log.secretValues ?? []).runOf(
-        runKey,
-      );
+      const run = await new RunRecorder(database, context.settings.log.secretValues).runOf(runKey);
       return savedRun(run, savedCheckpointsIn(database)).history();
     });
     console.log(`Run: ${runKey}`);

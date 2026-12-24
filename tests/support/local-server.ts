@@ -97,10 +97,18 @@ export class LocalServer {
   }
 
   private nextReply(): Reply {
-    const reply = this.replies.length > 1 ? this.replies.shift() : this.replies[0];
-    if (!reply) throw new Error("LocalServer was given no reply");
-    return reply;
+    return nextReplyFrom(this.replies, "LocalServer");
   }
+}
+
+/**
+ * Takes the next reply off the list, keeping the last for every request after the list is used
+ * up. Raises, naming the server, when the list is empty.
+ */
+export function nextReplyFrom(replies: Reply[], server: string): Reply {
+  const reply = replies.length > 1 ? replies.shift() : replies[0];
+  if (reply === undefined) throw new Error(`${server} was given no reply`);
+  return reply;
 }
 
 /** Starts local servers for a test and closes every one of them when the test is over. */

@@ -203,7 +203,7 @@ policy, so the tests use milliseconds, not seconds.
 ## Open in this plan
 
 - OPEN-12 is resolved: see Decided.
-- OPEN-13: the text of an answer that breaks off part-way is not in the log.
+- OPEN-13 is resolved: the text of an answer that breaks off part-way is on its attempt's line.
 
 The helper fails on every request today (resolved as OPEN-1: the
 build proceeds against the stand-in in `plans/06-helper-stub.md`), so the success path is
@@ -246,6 +246,18 @@ tested against a local server.
 
 - 2026-12-24: Marked as built on the owner's instruction. Checked: `src/requester/` holds the time limit per attempt, the retries with backoff, the total budget and the idempotency key, and `tests/requester/` passes. OPEN-13, a gap in what is logged of an answer that breaks off, stays open. Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-24: Wording brought into line with the tool as built, in the commit that adds this entry, with no change in behaviour: the rollout's second step says the helper, not the real helper. The outside endpoint is described in `docs/helper-endpoint-outage.md`.
+- 2026-12-23: The two entries below joined on one branch: the piece-by-length logging now lives in
+  `src/requester/request-record.ts`, the module the clean-code fixes gave the log and the
+  listener.
+- 2026-12-23: In the commit that adds this entry: each piece of a streamed answer is logged by its
+  length, not its text, and the text handed on before an answer broke off is kept on that
+  attempt's line as `textHandedOn` (OPEN-13 resolved). Tests in `tests/requester/requester.test.ts`.
+- 2026-12-23: Clean-code fixes, no change in behaviour. In `8703185` the run of one request was
+  split: `src/requester/request-record.ts` writes the log and tells the listener, and
+  `src/requester/limits.ts` is the only use of `cockatiel`. In `0eb6592` the two mark headers are
+  named once, in `markHeadersOf`. In `a4f54b1` the failures' base class, `RequestFailure`, is
+  exported, and `attemptsCarriedBy` is the one reader of the attempts a failure carries. The tests
+  in `tests/requester/requester.test.ts` pass unchanged.
 - 2026-12-23: The commits of the entries below that name only their own commit: the goal's
   wording on a helper that fails is `04c386e`.
 - 2026-12-23: The goal no longer says the email is still written when the helper fails: the

@@ -1,5 +1,5 @@
 import type { RunRecorder } from "../database/recorder.ts";
-import type { FinishedModelCall } from "../model/handler.ts";
+import type { FinishedCall } from "../model/handler.ts";
 import type { AttemptRecord } from "../requester/requester.ts";
 
 /**
@@ -23,7 +23,7 @@ export interface WhereACallWasMade {
 export async function storeModelCall(
   recorder: RunRecorder,
   where: WhereACallWasMade,
-  call: FinishedModelCall,
+  call: FinishedCall,
 ): Promise<void> {
   const { provider, model, sent, attempts } = call;
   await storeServiceCall(recorder, where, { service: `${provider} ${model}`, sent, attempts });

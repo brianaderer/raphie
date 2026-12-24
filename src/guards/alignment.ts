@@ -1,4 +1,4 @@
-import type { ModelEmbeddings } from "../model/embeddings.ts";
+import type { EmbeddingListeners, ModelEmbeddings } from "../model/embeddings.ts";
 import { cosineSimilarity } from "../similarity/cosine.ts";
 
 /**
@@ -8,7 +8,7 @@ import { cosineSimilarity } from "../similarity/cosine.ts";
 
 /** What the score needs of the model request handler: one embeddings request for many texts. */
 export interface Embedder {
-  embed(texts: readonly string[]): Promise<ModelEmbeddings>;
+  embed(texts: readonly string[], listeners?: EmbeddingListeners): Promise<ModelEmbeddings>;
 }
 
 /** A finished email, and the texts the model was given that it is measured against. */

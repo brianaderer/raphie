@@ -26,10 +26,9 @@ export const resume: Command = {
   async run(commandArguments, context) {
     const from = runToResumeGiven(commandArguments);
     return context.withDatabase(async (database) => {
-      const { graph } = await new RunRecorder(
-        database,
-        context.settings.log.secretValues ?? [],
-      ).runOf(from.runKey);
+      const { graph } = await new RunRecorder(database, context.settings.log.secretValues).runOf(
+        from.runKey,
+      );
       const resumeWithItsGraph = RESUME_OF_EACH_GRAPH[graph];
       if (resumeWithItsGraph === undefined) throw new UnknownGraphError({ ...from, graph });
       return resumeWithItsGraph(context, database, from);

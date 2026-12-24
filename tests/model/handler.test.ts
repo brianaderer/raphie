@@ -61,7 +61,7 @@ const servers = new LocalServers();
 
 beforeEach(() => {
   scratch = createScratchFolder("handler");
-  logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace });
+  logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace, secretValues: [] });
   tally = new ModelCallTally({ directory: scratch });
   alerts = new RememberingChannel();
 });
@@ -424,6 +424,26 @@ describe("a finished model call", () => {
     const failure = await failureOf(handler.complete(REQUEST, { onCallFinished }));
     expect(failure).toBeInstanceOf(RequestBudgetSpentError);
     expect(finished[0]?.attempts.map((attempt) => attempt.status)).toEqual([503, 503, 503]);
+  });
+
+  test("is not handed over when the request ended before its first attempt, and the failure is its own", async () => {
+    const { provider } = await handlerAnswering(HELLO);
+    const endedBeforeAnyAttempt = new Error("the request ended before its first attempt");
+    const handler = new ModelRequestHandler({
+      providers: [provider],
+      chooser: new FirstCandidateChooser(),
+      tally,
+      alerter: new Alerter([alerts], logger),
+      requester: {
+        run: () => Promise.reject(endedBeforeAnyAttempt),
+        send: () => Promise.reject(endedBeforeAnyAttempt),
+      },
+    });
+    const { finished, onCallFinished } = remembering();
+    expect(await failureOf(handler.complete(REQUEST, { onCallFinished }))).toBe(
+      endedBeforeAnyAttempt,
+    );
+    expect(finished).toHaveLength(0);
   });
 
   test("is handed over with its attempt when the answer holds no text", async () => {

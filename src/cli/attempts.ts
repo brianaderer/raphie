@@ -1,10 +1,15 @@
-import type { AttemptRecord } from "../requester/requester.ts";
+import { withSecretValuesRemoved } from "../logger/secrets.ts";
+import { type AttemptRecord, attemptsCarriedBy } from "../requester/requester.ts";
 
-/** Prints why a request failed and what became of each attempt, on standard error. */
-export function printRequestFailure(failure: Error & { attempts?: unknown }): void {
-  console.error(failure.message);
-  const attempts: AttemptRecord[] = Array.isArray(failure.attempts) ? failure.attempts : [];
-  for (const attempt of attempts) console.error(describeAttempt(attempt));
+/**
+ * Prints why a request failed and what became of each attempt it carries, on standard error,
+ * with the program's secret values removed: a service may repeat a key back in the body of its
+ * error.
+ */
+export function printRequestFailure(failure: Error, secretValues: readonly string[]): void {
+  const shown = (line: string) => console.error(withSecretValuesRemoved(line, secretValues));
+  shown(failure.message);
+  for (const attempt of attemptsCarriedBy(failure)) shown(describeAttempt(attempt));
 }
 
 function describeAttempt(attempt: AttemptRecord): string {

@@ -97,7 +97,7 @@ Nothing.
 ## Used by
 
 - [The requester](requester.md) emits the events and builds the outcomes.
-- [The request log](logger.md) takes its event names from here, and re-exports them as `LogEvent`.
+- [The request log](logger.md) takes its event names from here.
 - [Alerts](alerts.md) uses the names of its two log events.
 - [Model requests](model.md) reads each attempt's event for the tally and the alerts, and passes
   every event on. The OpenAI provider uses the outcomes.

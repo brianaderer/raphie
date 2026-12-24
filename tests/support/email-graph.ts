@@ -86,15 +86,13 @@ export const EMBEDDING_MODEL = "text-embedding-3-small";
  * tone, the company's details. The body is (3, 4): 3/5 of the way to the first tone, 4/5 to the
  * other, and 24/25 to the company's details at (4, 3).
  */
-export const EMBEDDINGS_ANSWERING = replyWith(
-  200,
-  embeddingsAnswer(EMBEDDING_MODEL, [
-    [3, 4],
-    [1, 0],
-    [0, 1],
-    [4, 3],
-  ]),
-);
+export const EMBEDDINGS_ANSWER = embeddingsAnswer(EMBEDDING_MODEL, [
+  [3, 4],
+  [1, 0],
+  [0, 1],
+  [4, 3],
+]);
+export const EMBEDDINGS_ANSWERING = replyWith(200, EMBEDDINGS_ANSWER);
 export const TONE_ALIGNMENT = 3 / 5 - 4 / 5;
 export const INPUT_OUTPUT_CORRELATION = 24 / 25;
 export const EMBEDDINGS_UNAVAILABLE = replyWith(503, { error: { message: "overloaded" } });

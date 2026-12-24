@@ -12,9 +12,9 @@ make the request, and keeps figures on how each model does.
 
 | Name | File | What it does |
 |---|---|---|
-| `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, listeners?)` answers with the text, the provider, the model, the request's id and the attempts. `listeners.onEvent` is told of each event; `listeners.onCallFinished` is handed the `FinishedModelCall` once the request has ended, answered or not, before `complete` answers or fails. `embed(texts, listeners?)` answers with `ModelEmbeddings`. `figures()` gives the tally's figures for every model that writes. `callFor(request)` says what `complete` would send now, without sending it: the provider and model it would choose, and the body. `chosenModel()` names the provider and model a completion would go to now. `keptTo(choice)` answers with a copy of the handler whose completions and `callFor` all go to the model named, whatever the chooser would choose; its embeddings are chosen as before. |
-| `ModelEmbeddings`, `EmbeddingListeners`, `ModelEmbeddingsMissingError` | `src/model/embeddings.ts` | One vector per text, in the order of the texts, with the provider, the model, the request's id, the duration and the attempts; the one listener an embedding request takes (`onEvent`); and the failure for an answer that does not hold one vector per text, which carries the attempts. |
-| `FinishedModelCall` | `src/model/handler.ts` | The provider, the model, the request, exactly what was sent (`sent`, as the provider describes it) and every attempt. |
+| `ModelRequestHandler` | `src/model/handler.ts` | `complete(request, listeners?)` answers with the text, the provider, the model, the request's id and the attempts. `listeners.onEvent` is told of each event; `listeners.onCallFinished` is handed the `FinishedModelCall` once the request has ended, answered or not, before `complete` answers or fails. `embed(texts, listeners?)` answers with `ModelEmbeddings`; its `listeners.onCallFinished` is handed the `FinishedEmbeddingCall` in the same way. `figures()` gives the tally's figures for every model that writes. `callFor(request)` says what `complete` would send now, without sending it: the provider and model it would choose, and the body. `chosenModel()` names the provider and model a completion would go to now. `keptTo(choice)` answers with a copy of the handler whose completions and `callFor` all go to the model named, whatever the chooser would choose; its embeddings are chosen as before. |
+| `ModelEmbeddings`, `EmbeddingListeners`, `FinishedEmbeddingCall`, `ModelEmbeddingsMissingError` | `src/model/embeddings.ts` | One vector per text, in the order of the texts, with the provider, the model, the request's id, the duration and the attempts; the listeners an embedding request takes (`onEvent`, and `onCallFinished`, handed the finished call with the texts asked about); and the failure for an answer that does not hold one vector per text, which carries the attempts. |
+| `FinishedCall`, `FinishedModelCall` | `src/model/handler.ts` | A finished request to a model: the provider, the model, exactly what was sent (`sent`, as the provider describes it) and every attempt; a finished completion adds the request. |
 | `ModelRequest`, `ModelProvider` | `src/model/provider.ts` | What is asked (`kind`, `instructions` and `input`), and what a provider must supply: its name, models that write, limits, the body a call sends (`bodyFor`), the operation for one call, and how to read the text out of an answer; and its embedding models, the operation for one embeddings request, and how to read the vectors out of its answer. |
 | `OpenAiProvider`, `OPENAI_LIMIT_SETTINGS` | `src/model/providers/openai.ts` | The one provider, made with its key, limits, address and caching switch; and the variables that set its limits. |
 | `OPENAI_EMBEDDING_MODEL_SETTING` | `src/model/providers/openai.ts` | The variable that sets the embedding model, and its default. |
@@ -69,8 +69,10 @@ other kind of model. `embed` then runs exactly as `complete` does: the same limi
 provider, the same requester, every attempt passed to the caller, the alerter and the tally. The
 answer is not streamed, so the caller sees status events and no tokens. When the answer does not hold
 one vector per text, `embed` raises `ModelEmbeddingsMissingError` with the attempts. The duration is
-from the first attempt sent to the last answered. An embedding request has no `onCallFinished`: it is
-in the request log whole but is not handed over to be stored in the database.
+from the first attempt sent to the last answered. A finished embeddings request is handed to
+`onCallFinished` exactly as a completion is, by the same private method, `runHandingOver`: on an
+answer, on a failure after the retries, and on an answer that holds too few vectors, before
+`embed` answers or raises; a failure to keep it fails the request.
 
 **The OpenAI provider's embeddings** go to the embeddings endpoint through the `openai` package,
 with every text in one request. It asks for the vectors as numbers (`encoding_format: "float"`),
@@ -151,7 +153,8 @@ proves that rule bites.
   company analysis's calls are in the request log and the tally, and not in the database.
   `src/cli/email-outcome.ts` names `ModelAnswerEmptyError`.
 - [The guards](guards.md): the alignment score (`src/guards/alignment.ts`) asks `embed(texts)`
-  for its vectors, through a small interface of its own; the email graph calls it.
+  for its vectors, through a small interface of its own; the email graph calls it, and its
+  `alignment` step passes an `onCallFinished` that stores the finished call under the run.
 - [The smoke suite](evals.md) makes a provider and a handler of its own, for writing and embedding.
 
 ## Configuration and data

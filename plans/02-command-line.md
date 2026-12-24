@@ -386,8 +386,14 @@ its options, the program with no command running it, and its exit codes.
 
 - 2026-12-24: Wording brought into line with the tool as built (`10e9c33`), with no change in behaviour: the tests section says no test calls a helper off this machine, in place of "the real helper".
 - 2026-12-24: Marked as built on the owner's instruction. Checked: `src/cli.ts` lists `write-email` (run when no command is named), `test-endpoint`, `test-model`, `show-log` and `help`, and `tests/cli/` passes. Two things in the text are not built and stay as noted there: the named message when a checkpoint cannot be saved (OPEN-26), and rollout step 8, which is the owner's own run. Items marked proposed in this plate were built as written and stand as built.
+- 2026-12-23: In the commit that adds this entry: every print of a model's text removes the
+  program's secret values (`plans/03-request-log.md`, Decided, proposed): `test-model` as the text
+  streams, `resume`, and the email and last rejected draft of `write-email`.
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Clean-code fix, no change in behaviour (`a4f54b1`): `test-endpoint` recognises a
+  failed request as the requester's `RequestFailure` and prints it, and rethrows anything else;
+  `src/cli/attempts.ts` reads the attempts with the requester's `attemptsCarriedBy`.
 - 2026-12-23: The commits of the entries below that name only their own commit: `--help`, `-h` and
   the line saying the stand-in is answering are `02eb6da`; the joining of the release line is
   `b86d87c`; the stand-in as the default helper and the line for an answer that cannot be read

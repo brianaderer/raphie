@@ -1,18 +1,20 @@
 import { type Alerter, alertDetailOf } from "../alerts/alerter.ts";
 import {
   AttemptOutcomeKind,
+  type AttemptSummary,
   EventName,
   type RequestEvent,
   type RequestEventListener,
 } from "../events/events.ts";
 import { keepingTheFirstFailure } from "../failures/first-failure.ts";
-import type {
-  AttemptContext,
-  AttemptOutcome,
-  AttemptRecord,
-  Operation,
-  Requester,
-  RequestMarks,
+import {
+  type AttemptContext,
+  type AttemptOutcome,
+  type AttemptRecord,
+  attemptsCarriedBy,
+  type Operation,
+  type Requester,
+  type RequestMarks,
 } from "../requester/requester.ts";
 import {
   type ModelCandidate,
@@ -62,14 +64,24 @@ export interface DescribedCall {
   body: unknown;
 }
 
-/** One model request once it has ended, answered or not, with every attempt it made. */
-export interface FinishedModelCall {
+/** A request to a model once it has ended, answered or not, with every attempt it made. */
+export interface FinishedCall {
   provider: string;
   model: string;
-  request: ModelRequest;
   /** Exactly what the provider sent, as it describes it; the same on every attempt. */
   sent: Record<string, unknown>;
   attempts: AttemptRecord[];
+}
+
+/** One completion once it has ended. */
+export interface FinishedModelCall extends FinishedCall {
+  request: ModelRequest;
+}
+
+/** What a request is told while it runs, and once it has ended. */
+interface CallListeners {
+  onEvent?: RequestEventListener;
+  onCallFinished?: (call: FinishedCall) => Promise<void>;
 }
 
 /** What the caller of a completion is told while it runs and once it has ended. */
@@ -125,19 +137,10 @@ export class ModelRequestHandler {
     const chosen = this.chosenCandidate();
     const { provider, model } = chosen;
     const operation = new OperationKeepingItsLastOutcome(provider.operationFor(model, request));
-    const finished = async (attempts: AttemptRecord[]) => {
-      const [first] = attempts;
-      if (first === undefined) return;
-      const sent = operation.describe(first);
-      await listeners.onCallFinished?.({ provider: provider.name, model, request, sent, attempts });
-    };
-    const { requestId, answer, attempts } = await this.run(chosen, operation, listeners).catch(
-      async (failure: unknown) => {
-        await keepingTheFirstFailure(failure, () => finished(attemptsOf(failure)));
-        throw failure;
-      },
-    );
-    await finished(attempts);
+    const { requestId, answer, attempts } = await this.runHandingOver(chosen, operation, {
+      onEvent: listeners.onEvent,
+      onCallFinished: async (call) => listeners.onCallFinished?.({ ...call, request }),
+    });
     const text = provider.textOf(answer.body);
     if (text === "") throw new ModelAnswerEmptyError(chosen);
     return { text, provider: provider.name, model, requestId, attempts };
@@ -174,7 +177,10 @@ export class ModelRequestHandler {
     const operation = new OperationKeepingItsLastOutcome(
       provider.embeddingOperationFor(model, texts),
     );
-    const { requestId, answer, attempts } = await this.run(chosen, operation, listeners);
+    const { requestId, answer, attempts } = await this.runHandingOver(chosen, operation, {
+      onEvent: listeners.onEvent,
+      onCallFinished: async (call) => listeners.onCallFinished?.({ ...call, texts }),
+    });
     const vectors = provider.vectorsOf(answer.body);
     if (vectors.length !== texts.length) {
       const counts = { vectorCount: vectors.length, textCount: texts.length };
@@ -184,10 +190,29 @@ export class ModelRequestHandler {
     return { vectors, provider: provider.name, model, requestId, durationMs, attempts };
   }
 
+  /**
+   * Runs the request, then hands the finished call, with every attempt, to the listener before
+   * answering or raising; a request that made no attempt has no call to hand over.
+   */
+  private async runHandingOver(
+    chosen: ModelCandidate,
+    operation: OperationKeepingItsLastOutcome,
+    listeners: CallListeners,
+  ) {
+    const handOver = (attempts: AttemptRecord[]) =>
+      handOverFinishedCall(listeners, { chosen, operation, attempts });
+    const ran = await this.run(chosen, operation, listeners).catch(async (failure: unknown) => {
+      await keepingTheFirstFailure(failure, () => handOver(attemptsCarriedBy(failure)));
+      throw failure;
+    });
+    await handOver(ran.attempts);
+    return ran;
+  }
+
   private run(
     chosen: ModelCandidate,
     operation: OperationKeepingItsLastOutcome,
-    listeners: EmbeddingListeners,
+    listeners: RequestListeners,
   ) {
     return this.parts.requester.run(operation, {
       limits: chosen.provider.limits.requestPolicy,
@@ -197,7 +222,7 @@ export class ModelRequestHandler {
         try {
           listeners.onEvent?.(event);
         } finally {
-          this.keep(event, chosen, operation.lastOutcome);
+          this.keepIfAttemptEnded(event, chosen, operation.lastOutcome);
         }
       },
     });
@@ -208,39 +233,77 @@ export class ModelRequestHandler {
   }
 
   private candidates(): ModelCandidate[] {
-    return this.parts.providers.flatMap((provider) =>
-      provider.models.map((model) => ({ provider, model })),
-    );
+    return candidatesOffering(this.parts.providers, (provider) => provider.models);
   }
 
   private embeddingCandidates(): ModelCandidate[] {
-    return this.parts.providers.flatMap((provider) =>
-      provider.embeddingModels.map((model) => ({ provider, model })),
-    );
+    return candidatesOffering(this.parts.providers, (provider) => provider.embeddingModels);
   }
 
-  /** Each finished attempt goes into the tally and is reported to the alerter. */
-  private keep(event: RequestEvent, candidate: ModelCandidate, outcome?: AttemptOutcome): void {
+  /** Each ended attempt is reported to the alerter and goes into the tally. */
+  private keepIfAttemptEnded(
+    event: RequestEvent,
+    candidate: ModelCandidate,
+    outcome?: AttemptOutcome,
+  ): void {
     if (event.name !== EventName.AttemptAnswered && event.name !== EventName.AttemptFailed) return;
-    const { provider, model } = candidate;
-    this.parts.alerter.reportCall(
-      {
-        source: ALERT_SOURCE,
-        subject: nameOf(candidate),
-        durationMs: event.durationMs,
-        failed: event.outcome !== AttemptOutcomeKind.Answered,
-        detail: alertDetailOf(event),
-      },
-      provider.limits.slowAlertMs,
-    );
+    this.reportToAlerter(event, candidate);
+    this.recordInTally(event, candidate, outcome);
+  }
+
+  private reportToAlerter(attempt: AttemptSummary, candidate: ModelCandidate): void {
+    const call = {
+      source: ALERT_SOURCE,
+      subject: nameOf(candidate),
+      durationMs: attempt.durationMs,
+      failed: attempt.outcome !== AttemptOutcomeKind.Answered,
+      detail: alertDetailOf(attempt),
+    };
+    this.parts.alerter.reportCall(call, candidate.provider.limits.slowAlertMs);
+  }
+
+  private recordInTally(
+    attempt: AttemptSummary,
+    { provider, model }: ModelCandidate,
+    outcome?: AttemptOutcome,
+  ): void {
     this.parts.tally.record({
       provider: provider.name,
       model,
-      durationMs: event.durationMs,
-      outcome: event.outcome,
+      durationMs: attempt.durationMs,
+      outcome: attempt.outcome,
       ...cachedTokensFigure(provider, outcome),
     });
   }
+}
+
+/** What the caller of any request is told while it runs. */
+type RequestListeners = Pick<CallListeners, "onEvent">;
+
+/** A request's call once it has ended, with the operation that can say exactly what it sent. */
+interface EndedCall {
+  chosen: ModelCandidate;
+  operation: Operation;
+  attempts: AttemptRecord[];
+}
+
+/** Tells the caller of the ended call, with exactly what was sent; not when nothing was. */
+async function handOverFinishedCall(
+  listeners: CallListeners,
+  { chosen, operation, attempts }: EndedCall,
+): Promise<void> {
+  const [first] = attempts;
+  if (first === undefined) return;
+  const { provider, model } = chosen;
+  const sent = operation.describe(first);
+  await listeners.onCallFinished?.({ provider: provider.name, model, sent, attempts });
+}
+
+function candidatesOffering(
+  providers: readonly ModelProvider[],
+  modelsOf: (provider: ModelProvider) => readonly string[],
+): ModelCandidate[] {
+  return providers.flatMap((provider) => modelsOf(provider).map((model) => ({ provider, model })));
 }
 
 /**
@@ -271,12 +334,6 @@ function cachedTokensFigure(
   if (!provider.promptCaching) return {};
   const cachedInputTokens = provider.cachedInputTokensOf(outcome?.body);
   return cachedInputTokens === undefined ? {} : { cachedInputTokens };
-}
-
-/** The attempts a failed request carries; none when it failed before its first attempt. */
-function attemptsOf(failure: unknown): AttemptRecord[] {
-  const attempts = (failure as { attempts?: unknown } | undefined)?.attempts;
-  return Array.isArray(attempts) ? attempts : [];
 }
 
 function nameOf(candidate: ModelCandidate): string {

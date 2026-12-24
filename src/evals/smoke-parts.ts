@@ -61,7 +61,7 @@ export async function passPartsFrom(inputs: RunPartsInputs): Promise<PassParts> 
   return {
     handler,
     helperPlaying: (scenario) => standInPlaying(scenario, inputs, { logger, alerter }),
-    recorder: new RunRecorder(database, settings.log.secretValues ?? []),
+    recorder: new RunRecorder(database, settings.log.secretValues),
     checkpointer: await checkpointerFor(database),
     settings: {
       maxDrafts: settings.maxDrafts,

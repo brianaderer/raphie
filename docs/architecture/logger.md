@@ -15,7 +15,9 @@ that outlives the run. It also turns those lines into text a person can read.
 | `todaysLogFile(settings)` | `src/logger/logger.ts` | The full path of the file a logger with these settings writes to today. |
 | `renderLogLine(rawLine)` | `src/logger/render.ts` | One JSON line as readable text. |
 | `withSecretsHidden(value)` | `src/logger/secrets.ts` | A copy of the value in which every field named as a secret has its value replaced by its length. |
-| `withSecretValuesRemoved(line, secretValues)` | `src/logger/secrets.ts` | The line with each of the given values replaced by its length. |
+| `withSecretValuesRemoved(text, secretValues)` | `src/logger/secrets.ts` | The text, a log line or text to be printed, with each of the given values replaced by a mark of its length. |
+| `SecretValueStream(secretValues, passOn)` | `src/logger/secrets.ts` | Text arriving in pieces, such as a streamed answer, passed on with the values removed. `write(piece)` passes on at once all that cannot be the start of a secret and holds back an end that could be; `end()` passes on what is held. |
+| `SHORTEST_SECRET`, `DEEPEST_SEARCHED` | `src/logger/secrets.ts` | The shortest value searched for (8 characters) and the deepest nesting searched by name (100 objects). |
 
 ## How it works
 
@@ -34,7 +36,11 @@ still leaves everything up to that point.
 - *By value.* The settings carry the values of the program's own secrets (`secretValues`, worked out
   by [configuration](config.md); today the OpenAI key, and `DATABASE_URL` with its password). Each finished line is searched for them just
   before it is written, and each one found becomes `[hidden, <n> characters]`. It does not matter
-  what carried the value: a header, an error's text or an answer that repeats it.
+  what carried the value: a header, an error's text or an answer that repeats it. Each value is
+  looked for as it is and as JSON writes it (a quote as `\"`). Every place any of them occurs is
+  found first; places that overlap, or one secret inside another such as the password inside the
+  database's address, are covered by one mark as long as the stretch they cover, so removing
+  one can never leave part of another in place, whatever order the values are given in.
 - *By name.* A secret that is not ours cannot be known in advance, so the value of any field named
   `authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`, `api-key` or
   `openai_api_key`, however it is capitalised, is replaced in the same way. Lists and objects of
@@ -51,10 +57,12 @@ value that raises an error when it is read as `[Unreadable: <the error's name>]`
 **What the hiding does not catch**
 
 - A secret of the program's own that is shorter than eight characters is not searched for, because it
-  could be an ordinary word. It is hidden only under one of the names above.
-- A secret split across separate lines is not recognised. The pieces of a model's answer are logged
-  one to a line at `trace`, which the default level leaves out (OPEN-21 in
-  `plans/90-open-questions.md`).
+  could be an ordinary word. [Configuration](config.md) refuses an OpenAI key that short at start-up,
+  so this applies only to a short database password, which is accepted; the whole database address
+  is still searched for.
+- A secret split across separate lines is not recognised (OPEN-21 in `plans/90-open-questions.md`).
+  The pieces of a model's answer are no longer such lines: each is logged by its length only, and
+  the whole answer, or the text of one that broke off, is in its attempt's line.
 - A secret written in another form, such as base64, is not recognised (OPEN-21).
 - A URL is written with its query, so a token in it that is not one of the program's own secrets is
   logged.
@@ -87,6 +95,9 @@ run's id is left out. A line that is not a log event is shown as it is, after
 - [The smoke suite](evals.md) creates a logger for its runs.
 - [The database](database.md) hides secrets in what it stores, by name and by value, with both
   functions in `src/logger/secrets.ts`.
+- [Configuration](config.md) refuses a key shorter than `SHORTEST_SECRET`.
+- [The command line](cli.md) prints every text a model wrote through `withSecretValuesRemoved`, and
+  `test-model`'s streamed text through `SecretValueStream`.
 - [The helper mock](helper-mock.md) hides secrets in the 503 bodies it sends, with both functions
   in `src/logger/secrets.ts`.
 

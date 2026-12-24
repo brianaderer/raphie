@@ -162,6 +162,41 @@ describe("a finished run, resumed", () => {
   });
 });
 
+describe("a run resumed round the alignment score", () => {
+  async function alignmentRowsOf(runKey: string) {
+    return runQuery(
+      databaseUrl,
+      "select request_key from api_responses where run_key = $1 and step = 'alignment'",
+      [runKey],
+    );
+  }
+
+  async function writtenThenResumedAfter(step: EmailStep) {
+    const run = newRun();
+    const first = await rigWith([modelWriting(PASSING_BODY)]);
+    const parts = partsAgainst(first).parts;
+    await writeEmail(run, parts);
+    const history = await emailHistory(run.runKey, parts);
+    const checkpoint = history.find((each) => each.after === step);
+    const again = await rigWith([]);
+    await resumeEmail({ ...run, checkpointId: checkpoint?.id }, partsAgainst(again).parts);
+    return { run, again };
+  }
+
+  test("from the checkpoint before it, sends the embeddings request again and stores it under the run", async () => {
+    const { run, again } = await writtenThenResumedAfter(EmailStep.Guards);
+    expect(again.embeddings.received).toHaveLength(1);
+    const rows = await alignmentRowsOf(run.runKey);
+    expect(new Set(rows.map((row) => row.request_key)).size).toBe(2);
+  });
+
+  test("from the checkpoint after it, sends nothing and stores nothing more", async () => {
+    const { run, again } = await writtenThenResumedAfter(EmailStep.Alignment);
+    expect(again.embeddings.received).toHaveLength(0);
+    expect(await alignmentRowsOf(run.runKey)).toHaveLength(1);
+  });
+});
+
 describe("the run's checkpoints", () => {
   test("follow the steps in order, round the loop once per rejection", async () => {
     const rig = await rigWith([modelWriting(FANTASTIC_BODY), modelWriting(PASSING_BODY)]);

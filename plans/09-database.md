@@ -233,6 +233,10 @@ The items marked *(proposed)* await sign-off.
   stopped `write-email` in the main checkout on the shared port. Nothing was built. `README.md`
   and `docs/architecture/database.md` now say how the server comes to be left, how to find it
   and the two ways past it.
+- 2026-12-24: `main` at `621871a` joined the branch that gathers four fixes, in the merge commit
+  that adds this entry. With it the email graph both stores its email (`store`) and stores its
+  alignment score's embeddings request under the run, so OPEN-50, listed as open in main's entry
+  below that marks this plate as built, is closed; OPEN-43 and OPEN-44 stay open.
 - 2026-12-24: Marked as built, in the commit that adds this entry, now that the email graph
   writes the `emails` table, which was what kept the draft mark. Checked: `src/database/` brings
   the tool's Postgres up or reaches the one named, applies the migrations, and records runs,
@@ -263,6 +267,10 @@ The items marked *(proposed)* await sign-off.
   test seen to fail with its line undone. Not built yet: no command calls it, so OPEN-47 stays
   open until `write-email` does. `tests/e2e/support/stored-email.ts` is the end-to-end cases'
   check of the run row and the email row from the database itself, not yet called by a case.
+- 2026-12-23: OPEN-50 closed, in the commit that adds this entry: an email run's alignment score
+  stores its embeddings request under the run, one row in `api_responses` per attempt with the
+  step `alignment`, the body as sent and the answer whole, four vectors of 1,536 numbers, about
+  118 KB of JSON a row. Failed attempts are stored too. Tests in `tests/agent/email-graph.test.ts`.
 - 2026-12-23: The commits of the entries below that name only their own commit: the change to the
   `emails` columns' descriptions is `04c386e`.
 - 2026-12-23: Two known gaps closed, each from a test seen to fail without its code. When the

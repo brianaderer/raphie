@@ -17,7 +17,8 @@ full account for a person to read; the database is for the program.
 |---|---|---|
 | `openDatabase(settings, logDirectory)` | `src/database/open-database.ts` | The start-up hook. Brings the tool's own Postgres up, or reaches the one `DATABASE_URL` names, applies the migrations not yet applied, and returns the `Database` with a `close()` that also stops the server if this process started it. |
 | `Database` | `src/database/database.ts` | One pool of connections. `Database.connect(url, onConnectionLost)` proves the connection with one query, and calls the listener (`ConnectionLostListener`) with the error when a connection is lost while unused; `close()` resolves once every connection has closed. `pool` is handed to a package that needs a `pg` pool of its own. |
-| `RunRecorder` | `src/database/recorder.ts` | Made with the database and the program's secret values (`log.secretValues`). `startRun({ runKey, graph, input })`, `restartRun(runKey)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`. `startRun` raises `RunKeyTakenError` for a key a run already has, writing nothing. |
+| `RunRecorder` | `src/database/recorder.ts` | Made with the database and the program's secret values (`log.secretValues`). `startRun({ runKey, graph, input })`, `restartRun(runKey)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`, `storeEmail(email)`. `startRun` raises `RunKeyTakenError` for a key a run already has, writing nothing. |
+| `storeEmail(email: ProducedEmail): Promise<void>`, `ProducedEmail`, `HelperPartOfEmail` | `src/database/recorder.ts` | A method of `RunRecorder`, and the one writer of the `emails` table: stores one email a run produced as one new row. `ProducedEmail` is a plain value of the database's own, not the graph's state: the run's key, the recipient's name, the company's name, the tone (`direct` or `warm`), the company's description, the body as the person was shown it, the provider and the model, and `helper`, which is either `{ kind: "no answer" }` or `{ kind: "answered", hints, used, confidence? }`. The word count is counted here from the body as stored. Never updates: storing again adds a row. Raises `UnknownRunError` for a run never started. |
 | `bringUpEmbeddedDatabase(options)` | `src/database/embedded-postgres.ts` | Starts the Postgres the `embedded-postgres` package installed, in a folder and on a port, or finds it already running there. |
 | `applyMigrations(database, folder?)`, `MIGRATIONS_FOLDER` | `src/database/migrations.ts` | Applies the SQL files in `migrations/` that are not yet applied. |
 | `pipelineRuns`, `apiResponses`, `emails` | `src/database/schema.ts` | The data model, declared once with `drizzle-orm`. |
@@ -27,7 +28,7 @@ full account for a person to read; the database is for the program.
 | `MigrationFailedError` | `src/database/migrations.ts` | A migration failed; the message names it. |
 | `recordedPrompts(database)` | `src/database/recorded-prompts.ts` | Every run's prompt, newest first: its key, the graph that ran it, when it was asked (the run's start), its state (`unfinished`, `succeeded`, `failed`) and its input as recorded. Reads only. |
 | `resultOf(database, runKey)` | `src/database/recorded-prompts.ts` | The run's prompt and what became of it: the last email it wrote, with the brief's answers it was written from, or `no email`, `failed` with the reason, or `unfinished`. `RunNotFoundError` for a key no run has. Reads only. |
-| `RunNotFoundError`, `UnknownRunError`, `RunKeyTakenError` | `src/database/recorder.ts` | No run under that key, when one is read, finished or failed; a response offered for a run that was never started; a new run given a key a run already has. |
+| `RunNotFoundError`, `UnknownRunError`, `RunKeyTakenError` | `src/database/recorder.ts` | No run under that key, when one is read, finished or failed; a response or an email offered for a run that was never started; a new run given a key a run already has. |
 
 ## How it works
 
@@ -81,8 +82,15 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
 - `emails`: one row per email the tool writes: the brief's four answers (the recipient's name,
   the company's name, its description and the tone), the helper's hints and whether they were
   used, the body, its word count, the provider and model. No sender, since every email is from
-  Raphie, and no subject, since the brief's emails are a body only. The table exists; nothing
-  writes to it yet.
+  Raphie, and no subject, since the brief's emails are a body only. `RunRecorder.storeEmail`
+  writes a row and nothing updates one, so a run resumed or run again adds another, and the
+  viewer reads the one written last. With no answer from the helper, `hints` and
+  `hints_confidence` are null and `hints_used` is false; a helper that answered without a
+  confidence leaves `hints_confidence` null too. `word_count` is the number of words in the body
+  as stored, a word being whatever stands between spaces, as the guards count one (`wordsOf` in
+  `src/guards/sentences.ts`). `created_at` is the database's clock at the insert. No command
+  calls `storeEmail` yet, so `write-email` still leaves the table empty (OPEN-47 in
+  `plans/90-open-questions.md`).
 - The checkpointer's tables (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`,
   `checkpoint_migrations`) are in the same database, but made and kept by LangGraph's own
   package, not by these migrations ([agent.md](agent.md)).
@@ -93,7 +101,9 @@ prompt, so the recorder applies the request log's two guards (`src/logger/secret
 `input` and to each request and response: the value of any field named as a secret is replaced by its
 length, and so is each of the program's secret values (the OpenAI key, `DATABASE_URL` and its
 password) wherever it appears. A run's `failure` is plain
-text, so only the second applies to it. What the search by value misses in the log it misses here too:
+text, so only the second applies to it. An email's hints get both guards, and its body, the
+company's description and the two names, being plain text, get the second: a body that held a
+secret value is stored without it, and so differs from what was printed. What the search by value misses in the log it misses here too:
 a secret shorter than eight characters, or one written in another form ([logger.md](logger.md)). The checkpointer's tables are not
 covered, a known limit accepted by the owner (OPEN-27 in `plans/90-open-questions.md`): LangGraph
 writes them itself, and its serializer is left as it is, so a checkpoint stays exactly what was
@@ -128,6 +138,8 @@ or the start has failed.
 - `drizzle-kit`, as a command, to write migrations.
 - [The logger](logger.md)'s hiding of secrets, by field name and by value (`withSecretsHidden` and
   `withSecretValuesRemoved`), and types from [configuration](config.md).
+- [The guards](guards.md)' `wordsOf` (`src/guards/sentences.ts`), so an email's word count is
+  counted as the guards count words.
 
 ## Used by
 
@@ -143,6 +155,8 @@ or the start has failed.
   ([failures.md](failures.md)). `src/agent/call-record.ts` stores each attempt, and
   `src/agent/checkpointer.ts` uses the pool.
 - [The smoke suite](evals.md) opens the database, records its runs and reads their responses back.
+- `RunRecorder.storeEmail` is used by nothing in `src/` yet: only its own test,
+  `tests/database/stored-email.test.ts`, calls it.
 - `tests/support/database-cluster.ts`: the tests' one Postgres, started before the tests run.
 
 ## Configuration and data

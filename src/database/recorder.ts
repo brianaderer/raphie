@@ -1,11 +1,13 @@
 import { asc, eq } from "drizzle-orm";
+import { wordsOf } from "../guards/sentences.ts";
 import { withSecretsHidden, withSecretValuesRemoved } from "../logger/secrets.ts";
 import type { Database } from "./database.ts";
-import { apiResponses, pipelineRuns } from "./schema.ts";
+import { apiResponses, emails, pipelineRuns } from "./schema.ts";
 
 /**
  * What the program itself reads back about a run of the pipeline: that it started, with what,
- * how it ended, and every response an outside service gave it (plans/09-database.md).
+ * how it ended, every response an outside service gave it, and each email it produced
+ * (plans/09-database.md).
  */
 
 export interface RunRecord {
@@ -39,6 +41,34 @@ export interface StoredResponse {
   answeredAt: Date;
 }
 
+/** What the helper gave towards an email: no answer, or its hints and what was made of them. */
+export type HelperPartOfEmail =
+  | { kind: "no answer" }
+  | {
+      kind: "answered";
+      /** The helper's answer as it was used. */
+      hints: unknown;
+      /** Whether the hints shaped the email. */
+      used: boolean;
+      /** The confidence that decided it. Absent when the helper answered without one. */
+      confidence?: number;
+    };
+
+/** One email a run produced, with the brief's four answers it was written from. */
+export interface ProducedEmail {
+  runKey: string;
+  recipientName: string;
+  companyName: string;
+  tone: (typeof emails.$inferInsert)["tone"];
+  companyDescription: string;
+  helper: HelperPartOfEmail;
+  /** The email as the person was shown it. */
+  body: string;
+  /** The provider and the model that wrote the body. */
+  provider: string;
+  model: string;
+}
+
 /** A new run, as it is first recorded: its key, the graph that runs it, and what it was asked. */
 export interface RunStart {
   runKey: string;
@@ -61,10 +91,10 @@ export class RunNotFoundError extends Error {
   }
 }
 
-/** A response was offered for a run that was never started, so it would belong to nothing. */
+/** A response or an email was offered for a run that was never started, so it would belong to nothing. */
 export class UnknownRunError extends Error {
   constructor(runKey: string, cause: unknown) {
-    super(`A response cannot be stored for the run ${runKey}: no such run was started.`, {
+    super(`Nothing can be stored for the run ${runKey}: no such run was started.`, {
       cause,
     });
     this.name = "UnknownRunError";
@@ -118,7 +148,7 @@ export class RunRecorder {
   }
 
   async failRun(runKey: string, failure: string): Promise<void> {
-    const failureWithoutSecrets = withSecretValuesRemoved(failure, this.secretValues);
+    const failureWithoutSecrets = this.withoutSecretValues(failure);
     await this.markEnded(runKey, { status: "failed", failure: failureWithoutSecrets });
   }
 
@@ -155,6 +185,20 @@ export class RunRecorder {
     return rows.map(responseOf);
   }
 
+  /**
+   * Stores one email the run produced, with every secret removed, as a row of its own: an email
+   * is never updated, so a run resumed or run again adds another. A run that was never started
+   * raises UnknownRunError.
+   */
+  async storeEmail(email: ProducedEmail): Promise<void> {
+    try {
+      await this.database.orm.insert(emails).values(this.emailRowOf(email));
+    } catch (error) {
+      if (codeOf(error) === FOREIGN_KEY_VIOLATION) throw new UnknownRunError(email.runKey, error);
+      throw error;
+    }
+  }
+
   private async markEnded(
     runKey: string,
     ending: { status: RunRecord["status"]; failure: string | null },
@@ -174,6 +218,36 @@ export class RunRecorder {
       status: response.status ?? null,
       response: response.response === undefined ? null : this.withoutSecrets(response.response),
     };
+  }
+
+  private emailRowOf(email: ProducedEmail): typeof emails.$inferInsert {
+    const { helper, ...asGiven } = email;
+    const body = this.withoutSecretValues(email.body);
+    return {
+      ...asGiven,
+      recipientName: this.withoutSecretValues(email.recipientName),
+      companyName: this.withoutSecretValues(email.companyName),
+      companyDescription: this.withoutSecretValues(email.companyDescription),
+      ...this.hintColumnsOf(helper),
+      body,
+      wordCount: wordsOf(body).length,
+    };
+  }
+
+  private hintColumnsOf(
+    helper: HelperPartOfEmail,
+  ): Pick<typeof emails.$inferInsert, "hints" | "hintsUsed" | "hintsConfidence"> {
+    if (helper.kind === "no answer")
+      return { hints: null, hintsUsed: false, hintsConfidence: null };
+    return {
+      hints: this.withoutSecrets(helper.hints),
+      hintsUsed: helper.used,
+      hintsConfidence: helper.confidence ?? null,
+    };
+  }
+
+  private withoutSecretValues(text: string): string {
+    return withSecretValuesRemoved(text, this.secretValues);
   }
 
   // The same two guards the request log applies: by the name of the field, then by the value.

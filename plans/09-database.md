@@ -197,6 +197,13 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry: the one writer of the `emails` table,
+  `RunRecorder.storeEmail` in `src/database/recorder.ts`, storing one produced email as one new
+  row with every secret value removed, the word count counted from the stored body, and
+  `UnknownRunError` for a run never started. Held by `tests/database/stored-email.test.ts`, each
+  test seen to fail with its line undone. Not built yet: no command calls it, so OPEN-47 stays
+  open until `write-email` does. `tests/e2e/support/stored-email.ts` is the end-to-end cases'
+  check of the run row and the email row from the database itself, not yet called by a case.
 - 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry. Its
   `migrations/0002_emails_without_a_subject.sql` is still unchanged, and this line's 0003 and
   0004 still follow it. The recording of a failed run raises main's `AggregateError` on a

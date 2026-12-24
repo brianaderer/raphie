@@ -107,6 +107,7 @@ A condition imports no model package and makes no request.
   `src/agent/salutation.ts` refuses a body with `salutationsIn`, and tells a title before the
   recipient's name with `KNOWN_PREFIXES` and `wordsOf` (`src/guards/sentences.ts`).
 - [The command line](cli.md): `src/cli/email-outcome.ts` prints the score and a condition's failure.
+- [The database](database.md): `src/database/recorder.ts` counts a stored email's words with `wordsOf`.
 - [The smoke suite](evals.md) runs the conditions and `scoreAlignment` on every pass.
 
 ## Configuration and data

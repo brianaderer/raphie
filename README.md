@@ -447,12 +447,22 @@ it, so the files can run side by side. It never touches the tool's own data in `
 
 | Command | What it runs |
 |---|---|
+| `npm run dev` | The tests and the type check, side by side in one terminal, again on every save. Ctrl-C to stop. |
 | `npm test` | The tests once, with coverage. A browsable report is written to `coverage/index.html`. |
-| `npx vitest` | The tests again on every save. Press `q` to stop. |
-| `npx tsc --noEmit --watch` | The type check again on every save. Ctrl-C to stop. |
 | `npm run typecheck` | The type check once |
 | `npm run lint` | The linter once |
 | `npm run format` | Rewrites files to the project's style and fixes what the linter can |
+
+`npm run dev` is for working on the code; it does not run the tool, and it takes no command. Run
+the tool with `npm run cli -- <command>` in a second terminal. Each line it prints starts with
+`[test]` or `[types]`, for the test tool and the type checker. Once both have started you should
+see `PASS  Waiting for file changes...` from the tests and
+`Found 0 errors. Watching for file changes.` from the type check. Saving a file under `src/` or
+`tests/` re-runs the tests that reach it and checks the types again; saving a prompt's Markdown
+file under `src/` re-runs every test, because no test imports a prompt, it reads it. Saving
+`.env` re-runs nothing, since the tests do not read it. The tests' Postgres starts once, when
+`npm run dev` starts, and is stopped when you press Ctrl-C. The test tool's own keys, such as
+`q`, do not reach it here; Ctrl-C is the way to stop.
 
 ### End-to-end tests
 
@@ -492,9 +502,6 @@ The nearest recording, exchange 1 of tests/e2e/recordings/test-model-says-hello.
   sent:     "Answer plainly and kindly."
   npm run test:e2e:record -- -t "test-model says hello"
 ```
-
-`npm run dev` is meant to run both watchers in one terminal. At present it runs the tests once and
-then stops, so use the two watch commands above in two terminals.
 
 GitHub runs the same checks on every push and pull request (`.github/workflows/checks.yml`). How the
 code is built is described in `docs/architecture/README.md`.

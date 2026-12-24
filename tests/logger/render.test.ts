@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { LogEvent } from "../../src/logger/logger.ts";
+import { EventName } from "../../src/events/events.ts";
 import { renderLogLine } from "../../src/logger/render.ts";
 
 function line(fields: Record<string, unknown>): string {
@@ -7,7 +7,7 @@ function line(fields: Record<string, unknown>): string {
     level: "info",
     time: "2026-12-23T19:35:40.123Z",
     runId: "9f1c2d3e-0000-4000-8000-000000000000",
-    event: LogEvent.RequestStarted,
+    event: EventName.RequestStarted,
     ...fields,
   });
 }
@@ -20,8 +20,8 @@ describe("one log line, rendered for a person", () => {
   });
 
   test("pads the level so that events line up", () => {
-    const warning = renderLogLine(line({ level: "warn", event: LogEvent.AttemptFailed }));
-    const failure = renderLogLine(line({ level: "error", event: LogEvent.RequestFailed }));
+    const warning = renderLogLine(line({ level: "warn", event: EventName.AttemptFailed }));
+    const failure = renderLogLine(line({ level: "error", event: EventName.RequestFailed }));
     expect(warning.indexOf("attempt failed")).toBe(failure.indexOf("request failed"));
   });
 

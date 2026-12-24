@@ -1,7 +1,9 @@
 // The parts of what a command prints that differ on every run, each with its placeholder.
 const PARTS_THAT_VARY: readonly [RegExp, string][] = [
   [/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<id>"],
-  [/\b\d+ ms\b/g, "<n> ms"],
+  [/\b\d+(?:\.\d+)? ms\b/g, "<n> ms"],
+  // A checkpoint is listed with the moment it was saved (src/cli/list-checkpoints.ts).
+  [/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, "<time>"],
   [/^Log: .*$/, "Log: <path>"],
   // A server on this machine, such as the helper's stand-in, listens on a free port.
   [/http:\/\/127\.0\.0\.1:\d+/g, "http://127.0.0.1:<port>"],

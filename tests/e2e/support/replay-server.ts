@@ -29,10 +29,11 @@ const NO_RECORDING_STATUS = 404;
  * that matches no recording is answered 404 and kept, never sent onward.
  */
 export class ReplayServer {
+  /** Every request received, matched or not, in the order they came. */
+  readonly requests: RecordedRequest[] = [];
   private readonly server: Server;
   private readonly served = new Set<number>();
   private readonly unmatched: RecordedRequest[] = [];
-  private received = 0;
 
   private constructor(private readonly parts: ReplayParts) {
     this.server = createServer((request, response) => {
@@ -51,7 +52,7 @@ export class ReplayServer {
   }
 
   get requestsReceived(): number {
-    return this.received;
+    return this.requests.length;
   }
 
   /** Throws, saying what changed, unless every request matched and every exchange was asked for. */
@@ -68,12 +69,12 @@ export class ReplayServer {
   }
 
   private answer(request: IncomingMessage, body: string, response: ServerResponse): void {
-    this.received++;
     const sent = {
       method: request.method ?? "",
       path: request.url ?? "",
       body: parsedOrAsIs(body),
     };
+    this.requests.push(sent);
     const index = this.parts.exchanges.findIndex(
       (exchange, at) => !this.served.has(at) && isSameRequest(exchange.request, sent),
     );

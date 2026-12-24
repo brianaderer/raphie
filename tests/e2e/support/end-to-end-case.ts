@@ -6,7 +6,7 @@ import { readSettings } from "../../../src/config/config.ts";
 import { type CliResult, runCli } from "../../support/run-cli.ts";
 import { EndToEndMode, type EndToEndPath } from "./mode.ts";
 import { outcomeLines, placeholdersIn } from "./outcome.ts";
-import type { RecordedOutcome } from "./recording.ts";
+import type { PrintedOutcome, RecordedOutcome, RecordedRequest } from "./recording.ts";
 import { type NamedSecret, readRecording, writeRecording } from "./recording-file.ts";
 import { RecordingServer } from "./recording-server.ts";
 import { ReplayServer } from "./replay-server.ts";
@@ -19,18 +19,40 @@ const REAL_OPENAI_ADDRESS = "https://api.openai.com/v1";
 // the replay server could not be answered.
 const NOT_A_KEY = "cold-path-replays-recordings-and-holds-no-key";
 
-/** One end-to-end case: a command line, run as the program, on whichever path was chosen. */
+/** A command run after a case's first, made from what each command before it printed. */
+export type FollowingCommand = (earlier: CliResult[]) => string[];
+
+/**
+ * One end-to-end case: a command line, run as the program, on whichever path was chosen; or
+ * several, one after another, as a person continues a run they started.
+ */
 export interface EndToEndCase {
   /** Also the test's name, and, in lower case with dashes, the recording's file name. */
   name: string;
   commandLine: string[];
-  /** What must hold of every run with a real model, whatever words it wrote. */
-  checkLiveRun(result: CliResult): void | Promise<void>;
+  /** The commands run after the first, in order, each against the same model provider. */
+  followedBy?: readonly FollowingCommand[];
+  /**
+   * What must hold of every run with a real model, whatever words it wrote: of the last
+   * command's result, with every command's result, the first first, beside it.
+   */
+  checkLiveRun(result: CliResult, everyResult: CliResult[]): void | Promise<void>;
+  /**
+   * What must hold of the requests each command sent the model provider, in the order of the
+   * commands. Checked where a server on this machine sees them: on the cold and record paths.
+   */
+  checkRequests?(sentByEachCommand: RecordedRequest[][]): void;
   /**
    * What the database holds of the run, without what differs on every run. Given, it joins the
    * outcome the cold path compares.
    */
   readStoredRun?(result: CliResult, environment: Record<string, string>): Promise<unknown>;
+}
+
+/** What every command of a case printed, and what each sent the model provider. */
+interface CaseRun {
+  results: CliResult[];
+  sentByEachCommand: RecordedRequest[][];
 }
 
 /**
@@ -60,14 +82,14 @@ async function runFromTheRecording(
     exchanges: recording.exchanges,
   });
   try {
-    const result = await runCli(endToEndCase.commandLine, {
-      environment: { ...environment, OPENAI_API_KEY: NOT_A_KEY, OPENAI_BASE_URL: replay.url },
-    });
+    const replayed = { ...environment, OPENAI_API_KEY: NOT_A_KEY, OPENAI_BASE_URL: replay.url };
+    const run = await runEveryCommand(endToEndCase, replayed, () => replay.requests);
     replay.checkTheRunMatchedTheRecording();
-    expect(await outcomeOf(endToEndCase, result, environment)).toEqual(
+    endToEndCase.checkRequests?.(run.sentByEachCommand);
+    expect(await outcomeOf(endToEndCase, run, environment)).toEqual(
       expectedOutcomeOf(recording.outcome),
     );
-    return result;
+    return lastResultOf(run);
   } finally {
     await replay.close();
   }
@@ -77,11 +99,11 @@ async function runAgainstTheRealModel(
   endToEndCase: EndToEndCase,
   environment: Record<string, string>,
 ): Promise<CliResult> {
-  const result = await runCli(endToEndCase.commandLine, {
-    environment: { ...environment, OPENAI_BASE_URL: REAL_OPENAI_ADDRESS },
-  });
-  await endToEndCase.checkLiveRun(result);
-  return result;
+  const live = { ...environment, OPENAI_BASE_URL: REAL_OPENAI_ADDRESS };
+  // The program calls the provider itself, so no server here sees its requests.
+  const run = await runEveryCommand(endToEndCase, live, () => []);
+  await endToEndCase.checkLiveRun(lastResultOf(run), run.results);
+  return lastResultOf(run);
 }
 
 /** A hot run through the recording server; its file is written only when the run's checks hold. */
@@ -91,44 +113,87 @@ async function runAndRecord(
 ): Promise<CliResult> {
   const recorder = await RecordingServer.forwardingTo(REAL_OPENAI_ADDRESS);
   try {
-    const result = await runCli(endToEndCase.commandLine, {
-      environment: { ...environment, OPENAI_BASE_URL: recorder.url },
-    });
-    await endToEndCase.checkLiveRun(result);
+    const throughTheRecorder = { ...environment, OPENAI_BASE_URL: recorder.url };
+    const run = await runEveryCommand(endToEndCase, throughTheRecorder, () =>
+      recorder.exchanges.map((exchange) => exchange.request),
+    );
+    await endToEndCase.checkLiveRun(lastResultOf(run), run.results);
+    endToEndCase.checkRequests?.(run.sentByEachCommand);
     const recording = {
       caseName: endToEndCase.name,
       recordedAt: new Date().toISOString(),
       commit: currentCommit(),
       exchanges: recorder.exchanges,
-      outcome: await outcomeOf(endToEndCase, result, environment),
+      outcome: await outcomeOf(endToEndCase, run, environment),
     };
     writeRecording(recordingFileOf(endToEndCase), recording, namedSecretsOf(environment));
-    return result;
+    return lastResultOf(run);
   } finally {
     await recorder.close();
   }
 }
 
+/**
+ * Runs the case's commands one after another with the settings given, and keeps, for each, the
+ * requests that `requestsSeen` gained while it ran.
+ */
+async function runEveryCommand(
+  endToEndCase: EndToEndCase,
+  environment: Record<string, string>,
+  requestsSeen: () => RecordedRequest[],
+): Promise<CaseRun> {
+  const run: CaseRun = { results: [], sentByEachCommand: [] };
+  const commands = [() => endToEndCase.commandLine, ...(endToEndCase.followedBy ?? [])];
+  for (const commandLineAfter of commands) {
+    const seenBefore = requestsSeen().length;
+    run.results.push(await runCli(commandLineAfter(run.results), { environment }));
+    run.sentByEachCommand.push(requestsSeen().slice(seenBefore));
+  }
+  return run;
+}
+
+function lastResultOf(run: CaseRun): CliResult {
+  const last = run.results.at(-1);
+  if (last === undefined) throw new Error("A case runs at least one command.");
+  return last;
+}
+
 async function outcomeOf(
   endToEndCase: EndToEndCase,
-  result: CliResult,
+  run: CaseRun,
   environment: Record<string, string>,
 ): Promise<RecordedOutcome> {
-  const printed = {
+  const last = lastResultOf(run);
+  const outcome: RecordedOutcome = printedOutcomeOf(last);
+  if (endToEndCase.followedBy !== undefined) {
+    outcome.commandsBefore = run.results.slice(0, -1).map(printedOutcomeOf);
+  }
+  if (endToEndCase.readStoredRun === undefined) return outcome;
+  return { ...outcome, storedRun: await endToEndCase.readStoredRun(last, environment) };
+}
+
+function printedOutcomeOf(result: CliResult): PrintedOutcome {
+  return {
     exitCode: result.exitCode,
     stdout: outcomeLines(result.stdout),
     stderr: outcomeLines(result.stderr),
   };
-  if (endToEndCase.readStoredRun === undefined) return printed;
-  return { ...printed, storedRun: await endToEndCase.readStoredRun(result, environment) };
 }
 
 /** The recorded outcome with today's placeholders, which a recording made earlier may lack. */
 function expectedOutcomeOf(recorded: RecordedOutcome): RecordedOutcome {
+  const expected: RecordedOutcome = { ...recorded, ...printedWithPlaceholders(recorded) };
+  if (recorded.commandsBefore !== undefined) {
+    expected.commandsBefore = recorded.commandsBefore.map(printedWithPlaceholders);
+  }
+  return expected;
+}
+
+function printedWithPlaceholders(printed: PrintedOutcome): PrintedOutcome {
   return {
-    ...recorded,
-    stdout: placeholdersIn(recorded.stdout),
-    stderr: placeholdersIn(recorded.stderr),
+    exitCode: printed.exitCode,
+    stdout: placeholdersIn(printed.stdout),
+    stderr: placeholdersIn(printed.stderr),
   };
 }
 

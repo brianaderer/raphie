@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
 import { type Logger as Pino, pino } from "pino";
 import { LogLevel, type LogSettings } from "../config/config.ts";
-import { EventName } from "../events/events.ts";
+import type { EventName } from "../events/events.ts";
 import { withSecretsHidden, withSecretValuesRemoved } from "./secrets.ts";
 
 export type LogFields = Record<string, unknown>;

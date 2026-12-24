@@ -438,7 +438,8 @@ OpenAI key is replaced by its length wherever it appears in a line; what this do
 in `docs/architecture/logger.md`. The database holds the full text of what `write-email`, `test-model` and the
 smoke suite sent and got back, with the key replaced by its length in the same way. What a model
 wrote is printed the same way, by `test-model` as it streams in, by `write-email`, by `resume` and
-by `show-email`: a key it repeated is shown as `[hidden, <n> characters]`. While the text streams,
+by `show-email`, and so is a service's error printed when a request fails: a key repeated in
+either is shown as `[hidden, <n> characters]`. While the text streams,
 an end that could be the start of the key waits until the next piece shows whether it is.
 
 ## Working on the code

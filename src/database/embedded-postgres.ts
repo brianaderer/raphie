@@ -83,8 +83,21 @@ export async function bringUpEmbeddedDatabase(
     if (isServerRunningIn(options.directory)) return foundRunning(url);
     throw error;
   }
-  await createDatabaseIfMissing(options.port);
+  await createDatabaseOrStop(server, options);
   return { url, stop: () => server.stop() };
+}
+
+/** A server that started and cannot be given its database is of no use, so it is not left running. */
+async function createDatabaseOrStop(
+  server: EmbeddedServer,
+  options: EmbeddedDatabaseOptions,
+): Promise<void> {
+  try {
+    await createDatabaseIfMissing(options.port);
+  } catch (error) {
+    await server.stop();
+    throw new DatabaseStartError(options, error instanceof Error ? error.message : String(error));
+  }
 }
 
 function urlOf(port: number, databaseName = DATABASE_NAME): string {

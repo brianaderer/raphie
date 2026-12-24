@@ -137,6 +137,27 @@ describe("bringing up the embedded Postgres", () => {
   );
 
   test(
+    "when its database cannot be made once it has started, it is stopped and the failure is a start failure",
+    STARTS_POSTGRES,
+    async () => {
+      const directory = join(folder, "data");
+      const first = await bringUp(directory);
+      await runQuery(first.url, "alter role raphie password 'not the one the tool uses'");
+      await first.stop();
+      try {
+        const failure = await bringUpEmbeddedDatabase(optionsIn(directory)).catch(
+          (error: unknown) => error,
+        );
+        expect(failure).toBeInstanceOf(DatabaseStartError);
+        expect(String(failure)).toContain("password authentication failed");
+        expect(existsSync(join(directory, "postmaster.pid"))).toBe(false);
+      } finally {
+        await stopPostgresLeftIn(directory);
+      }
+    },
+  );
+
+  test(
     "when it is not ready within the wait, it says so and where its log is, and leaves nothing running",
     STARTS_POSTGRES,
     async () => {
@@ -259,6 +280,14 @@ function holdNodesWorkerThreads(inFolder: string) {
       await Promise.all(reads);
     },
   };
+}
+
+/** Only a failing run leaves one: the server is asked to stop, and waited for, so the folder can go. */
+async function stopPostgresLeftIn(directory: string): Promise<void> {
+  const lockFile = join(directory, "postmaster.pid");
+  if (!existsSync(lockFile)) return;
+  process.kill(Number(readFileSync(lockFile, "utf8").split("\n")[0]), "SIGINT");
+  await expect.poll(() => existsSync(lockFile), { timeout: 10_000 }).toBe(false);
 }
 
 async function listenOn(portToTake: number): Promise<Server> {

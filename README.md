@@ -95,8 +95,9 @@ Log: /path/to/raphie/logs/2026-12-23.log
 
 A draft that breaks one of the brief's rules shows `Draft 1: rejected` and each rule it broke, and
 the model is asked again, three drafts at most. Only the email goes to standard output, so
-`npm run cli -- --helper-stub high-confidence > email.txt` saves the email alone, with the
-questions and the progress still on the screen. The four answers can be given as options instead:
+`npm run --silent cli -- --helper-stub high-confidence > email.txt` saves the email alone, with the
+questions and the progress still on the screen. Without `--silent`, npm's own banner is written to
+the file too. The four answers can be given as options instead:
 
 ```bash
 npm run cli -- --helper-stub high-confidence write-email --recipient 'Jordan Quill' --company 'Riverline Sportsbook' --description 'A sportsbook with many settlement questions on weekend fixtures' --tone direct
@@ -187,7 +188,7 @@ Run `npm run cli -- help` to see this list. `npm run cli` with nothing after it 
 
 | Command | What it does |
 |---|---|
-| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions, leaving out any an option answered, writes the email through the agent, and prints it alone on standard output; the questions, the progress, the alignment score, the run's key and the log's path go to standard error. Ends with 1 when no email could be written, and 2 when an option is wrong or input ends before the four are answered. |
+| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions, leaving out any an option answered, writes the email through the agent, and prints it alone on standard output (to save it to a file, use `npm run --silent cli`, or npm's own banner is written to the file too); the questions, the progress, the alignment score, the run's key and the log's path go to standard error. Ends with 1 when no email could be written, and 2 when an option is wrong or input ends before the four are answered. |
 | `write-email --resume <run key>` | Continues a run that stopped part-way from its last checkpoint, or prints a finished run's saved email and score (or its failure) without calling anything. A key with nothing saved under it starts a new run under that key. |
 | `help` | Prints this list. |
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
@@ -651,17 +652,9 @@ draft, aren't pinned and tested yet. We also don't have any cost benchmarking.
 These came out of code review during the build. None of them blocked a release, and each is
 written down so it isn't lost.
 
-- The test that guards the Postgres shutdown fix depends on timing. It would usually pass even
-  with the fix removed. I would replace it with one that holds the server's start back on
-  purpose, so the stop always arrives before the process exists.
-- When the tool loses a database connection it prints a message and carries on. That message
-  has no test of its own.
 - Two runs of the tool share one Postgres, and the first to finish stops it under the second.
   The second run no longer crashes, but its later queries fail. I would have each run count
   itself in and out, and stop the server only when the last one leaves.
-- If recording a failure to the database also fails, the second error hides the first. I would
-  raise both together.
-- If creating the database fails right after Postgres starts, Postgres is left running.
 - The code that reads whole-number settings exists twice in the config module.
 - Only `test-endpoint` says when the helper's stand-in is answering. `write-email` uses the
   stand-in when it is started with `--helper-stub` and does not say so, and a resumed run
@@ -670,16 +663,16 @@ written down so it isn't lost.
 
 From the review of the email command:
 
-- A recipient typed with a title gets the title as a first name: `Dr. Sarah Chen` is greeted
-  `Hi Dr.,`. The greeting takes the first word. I would skip a leading title, and keep it when
-  only a surname follows. This is the first thing I would fix.
+- A title typed without its full stop is still taken for the first name, so `Dr Sarah Chen` is
+  greeted `Hi Dr,`; I would recognise titles with or without the full stop.
+- The smoke suite's own greeting check looks for the first word typed, so it would fail a
+  correctly greeted `Dr. Sarah Chen`; I would have it use the same rule as the greeting.
 - The brief says the email must include the company's name, why its space suits automation, a
   value proposition and a suggestion of a call. The prompt asks for all four, but no check on
   the finished draft looks for them, so a draft missing one would still be printed. Every
   stored smoke email and recorded run has them. I would add a check for each.
 - No stored run shows the same input written in both tones side by side.
 - A mistyped `--resume` key silently starts a new run.
-- An empty answer from the model is shown as a stack trace, with no hint to resume.
 - A malformed embedding fails a run whose email had already passed, and a passed email waits
   on its alignment score, up to 60 seconds.
 - The alignment score's embeddings call is not stored in the database, the checkpoint tables

@@ -37,7 +37,8 @@ gives the attempt's outcome, and its status and error text when it has them.
 **A finished call.** When the request ends, whether it was answered, failed, or answered with no
 text, `onCallFinished` is awaited with every attempt, so a caller that keeps a record of the call
 has it whole before it is told the outcome. If keeping that record fails, the completion fails
-with that error. A request that failed before its first attempt has nothing to hand over.
+with that error; when the request itself had failed, both errors are raised together, the
+request's first ([failures.md](failures.md)). A request that failed before its first attempt has nothing to hand over.
 
 **The limits.** The OpenAI provider states none of the requester's four limits. Each one whose
 variable is set is passed with the request; the others are the requester's own.
@@ -129,6 +130,7 @@ proves that rule bites.
 - `openai`, only in `src/model/providers/openai.ts`, held there by the linter.
 - [The requester](requester.md), [alerts](alerts.md), [events](events.md), and types from
   [configuration](config.md).
+- [Failures](failures.md): `keepingTheFirstFailure`, in `src/model/handler.ts`.
 
 ## Used by
 
@@ -136,7 +138,7 @@ proves that rule bites.
   `test-model`, `write-email` and the helper mock, and hands it to [the agent](agent.md): to the
   hello graph and the email graph, whose chat model calls it and stores each finished call in
   [the database](database.md), and to the company analysis, whose calls are in the request log
-  and the tally, and not in the database.
+  and the tally, and not in the database. `src/cli/email-outcome.ts` names `ModelAnswerEmptyError`.
 - [The guards](guards.md): the alignment score (`src/guards/alignment.ts`) asks `embed(texts)`
   for its vectors, through a small interface of its own; the email graph calls it.
 - [The smoke suite](evals.md) makes a provider and a handler of its own, for writing and embedding.

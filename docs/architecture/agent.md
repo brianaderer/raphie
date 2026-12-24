@@ -60,7 +60,9 @@ of a provider's package outside `src/model/providers/` ([model.md](model.md)).
 
 **The record.** The chat model is given the handler's listeners when it is made. The graph's step
 gives it one that stores the finished call with `storeModelCall`, so the call is in the database,
-whole, before the step goes on, and a failure to store it fails the step.
+whole, before the step goes on, and a failure to store it fails the step. When a run fails and
+marking it failed in the database fails too, both errors are raised together, the run's own first
+([failures.md](failures.md)).
 
 **The prompt's segments.** Each segment is one file under `src/agent/prompt/`, a function from
 the email graph's state to its text. Fixed texts and layouts live under `src/agent/prompts/`, so
@@ -218,7 +220,9 @@ linter, so the text a model reads changes only when a person changes it.
   [Events](events.md): the listeners' types, the event names and the hints events.
 - [The helper client](helper.md): `GoToMarketHelper`, `HelperUnavailableError`, `CompanyHints`.
 - [The guards](guards.md): `Guards`, `BRIEF_CONDITIONS`, `noSalutationInBody` and `salutationsIn`,
-  `EmailFrame`, `ConditionCouldNotRunError`, and `scoreAlignment` with its `Embedder`.
+  `EmailFrame`, `ConditionCouldNotRunError`, and `scoreAlignment` with its `Embedder`; and
+  `KNOWN_PREFIXES` and `wordsOf`, by which the greeting tells a title from a name.
+- [Failures](failures.md): `keepingTheFirstFailure`, in `src/agent/checkpointed-run.ts`.
 - [The requester](requester.md): the three request failures, which the write step names as the
   model's.
 

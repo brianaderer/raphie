@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 function loggerIn(directory: string, leastLevel = LogLevel.Trace) {
-  return createLogger({ directory, leastLevel });
+  return createLogger({ directory, leastLevel, secretValues: [] });
 }
 
 describe("where the log is written", () => {
@@ -239,11 +239,23 @@ describe("the program's own secrets, wherever they turn up in a line", () => {
   });
 });
 
+describe("the settings a logger is made with", () => {
+  test("must say what the program's secrets are: a logger cannot be made without them", () => {
+    // @ts-expect-error: settings without secret values are refused when the program is compiled.
+    const made = () => createLogger({ directory: scratch, leastLevel: LogLevel.Trace });
+    expect(made).toBeTypeOf("function");
+  });
+});
+
 describe("headers that carry a secret, by name", () => {
   test.each(["set-cookie", "Cookie", "proxy-authorization", "x-api-key", "api-key"])(
     "the value of %s is hidden",
     (name) => {
-      const logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace });
+      const logger = createLogger({
+        directory: scratch,
+        leastLevel: LogLevel.Trace,
+        secretValues: [],
+      });
       logger.info(LogEvent.AttemptAnswered, { headers: { [name]: "session=abcdef0123456789" } });
       expect(readFileSync(logger.filePath, "utf8")).not.toContain("abcdef0123456789");
     },
@@ -252,7 +264,11 @@ describe("headers that carry a secret, by name", () => {
 
 describe("a value the search cannot get through", () => {
   function lineFor(fields: Record<string, unknown>): string {
-    const logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace });
+    const logger = createLogger({
+      directory: scratch,
+      leastLevel: LogLevel.Trace,
+      secretValues: [],
+    });
     logger.info(LogEvent.AttemptAnswered, { ...fields, attempt: 7 });
     return readFileSync(logger.filePath, "utf8");
   }

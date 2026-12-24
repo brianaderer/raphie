@@ -80,8 +80,7 @@ function openLogFile(filePath: string, settings: LogSettings, runId: string): Pi
     // Every finished line passes through here, so no secret of ours reaches the file
     // whatever carried it.
     {
-      write: (line: string) =>
-        file.write(withSecretValuesRemoved(line, settings.secretValues ?? [])),
+      write: (line: string) => file.write(withSecretValuesRemoved(line, settings.secretValues)),
     },
   );
 }

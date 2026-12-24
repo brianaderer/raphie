@@ -65,7 +65,7 @@ export class EmailRunPrinter {
       handler: this.handler,
       embedder: this.handler,
       helper: this.helper(),
-      recorder: new RunRecorder(database, settings.log.secretValues ?? []),
+      recorder: new RunRecorder(database, settings.log.secretValues),
       checkpointer: await checkpointerFor(database),
       settings: {
         maxDrafts: settings.maxDrafts,

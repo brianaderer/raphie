@@ -38,8 +38,11 @@ export interface ProviderLimitSettings {
 export interface LogSettings {
   directory: string;
   leastLevel: LogLevel;
-  /** The values of the program's own secrets. None of them is ever written to the log. */
-  secretValues?: readonly string[];
+  /**
+   * The values of the program's own secrets. None of them is ever written to the log. Required,
+   * so that no logger is made without saying what its secrets are; empty when none is set.
+   */
+  secretValues: readonly string[];
 }
 
 /** Where the tool's own Postgres keeps its data, and the port it listens on (plans/09-database.md). */
@@ -101,7 +104,7 @@ const REQUEST_POLICY_VARIABLES: Record<keyof RequestPolicy, string> = {
   firstBackoffMs: "HELPER_FIRST_BACKOFF_MS",
 };
 
-const DEFAULT_LOG_SETTINGS: LogSettings = { directory: "logs", leastLevel: LogLevel.Debug };
+const DEFAULT_LOG_SETTINGS = { directory: "logs", leastLevel: LogLevel.Debug } as const;
 const LOG_DIRECTORY_VARIABLE = "LOG_DIRECTORY";
 const LOG_LEVEL_VARIABLE = "LOG_LEVEL";
 const OPENAI_KEY_VARIABLE = "OPENAI_API_KEY";

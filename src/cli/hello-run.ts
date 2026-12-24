@@ -45,7 +45,7 @@ export class HelloRunPrinter {
     try {
       const answer = await start({
         handler: this.output.handler,
-        recorder: new RunRecorder(database, this.context.settings.log.secretValues ?? []),
+        recorder: new RunRecorder(database, this.context.settings.log.secretValues),
         checkpointer: await checkpointerFor(database),
         onEvent: printer.print,
       });

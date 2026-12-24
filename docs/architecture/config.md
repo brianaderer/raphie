@@ -33,7 +33,9 @@ form, so a command that makes no model request runs without a key, or with a mal
 
 **The log and the database are told what to hide.** `readSettings` puts the value of every variable in
 `SECRET_VARIABLES` that is set into `log.secretValues`, and [the request log](logger.md) removes those
-values from what it writes. A new service's key is added to that list. `DATABASE_URL` is not a secret
+values from what it writes. The list is required on `LogSettings`, so no logger can be made
+without saying what its secrets are; it is empty when none is set. A new service's key is added to
+`SECRET_VARIABLES`. `DATABASE_URL` is not a secret
 as a whole but carries one, so the whole address and its password go in too: the password as the
 address writes it and, when it is percent-encoded, as it reads decoded. `test-model` and `write-email` hand the same values to [the database's
 recorder](database.md), which removes them from what it stores.

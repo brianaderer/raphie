@@ -148,6 +148,9 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry: a logger's settings must carry the program's
+  secret values; leaving them out no longer compiles, where before it built a logger that
+  searched for nothing. Every command already passed them; the fallbacks to an empty list are gone.
 - 2026-12-23: In the commit that adds this entry: the search by value finds every place each
   secret occurs before it replaces any, and covers overlapping places with one mark. Before,
   it replaced the values one at a time, so a password given before the address that holds it

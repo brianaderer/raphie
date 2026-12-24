@@ -33,7 +33,7 @@ const servers = new LocalServers();
 
 beforeEach(() => {
   scratch = createScratchFolder("requester");
-  logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace });
+  logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace, secretValues: [] });
 });
 
 afterEach(async () => {

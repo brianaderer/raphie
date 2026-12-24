@@ -50,7 +50,7 @@ const servers = new LocalServers();
 
 beforeEach(() => {
   scratch = createScratchFolder("handler-embeddings");
-  logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace });
+  logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace, secretValues: [] });
   tally = new ModelCallTally({ directory: scratch });
   alerts = new RememberingChannel();
 });

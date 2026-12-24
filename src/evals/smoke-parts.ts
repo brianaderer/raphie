@@ -58,7 +58,7 @@ export async function passPartsFrom({
   return {
     handler,
     helper: helperFrom(settings, { logger, alerter }),
-    recorder: new RunRecorder(database, settings.log.secretValues ?? []),
+    recorder: new RunRecorder(database, settings.log.secretValues),
     checkpointer: await checkpointerFor(database),
     settings: {
       maxDrafts: settings.maxDrafts,

@@ -46,7 +46,7 @@ const servers = new LocalServers();
 
 beforeEach(() => {
   scratch = createScratchFolder("helper-client");
-  logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace });
+  logger = createLogger({ directory: scratch, leastLevel: LogLevel.Trace, secretValues: [] });
   alerts = new RememberingChannel();
 });
 

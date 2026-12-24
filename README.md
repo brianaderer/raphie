@@ -908,6 +908,15 @@ From the review of the stored email row:
 - With no key set, `resume` with an unknown run key prints the missing-key line, and that line
   never says that the default stand-in is what needs the key.
 
+From the review of the merge setting for plates and the decision log:
+
+- The setting keeps both sides' lines and so can put back a line one branch deleted: a question
+  one branch resolved can reappear in the Open table, and a line two branches both edited
+  appears twice. I would have the push chain look, after gathering, for a number in both
+  tables and for doubled lines, and leave `plans/TEMPLATE.md` out of the setting.
+- A run that is killed leaves the tool's own Postgres holding the shared port, which blocks
+  every other clone and worktree (OPEN-53 in `plans/90-open-questions.md`).
+
 ### Infrastructure
 
 This is a dev level stub, built as a modular monolith. In a basic deploy, I would hoist it to

@@ -1063,7 +1063,7 @@ To run every test of these checks and scripts, from the root of the clone:
 tests/run-all.sh
 ```
 
-It runs three test files, takes up to a minute, and needs no network. You should see:
+It runs four test files, takes up to a minute, and needs no network. You should see:
 
 - one `ok` line for each check on what runs before a push and on the push chain's scripts, ending in `all tests passed`;
 - then, for the check on each reply and again for the script that reads other sessions, a row of

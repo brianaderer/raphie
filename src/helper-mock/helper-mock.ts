@@ -10,8 +10,7 @@ import { withSecretsHidden, withSecretValuesRemoved } from "../logger/secrets.ts
 import { CompanyAnswerMisfitError } from "./company-answer-misfit.ts";
 
 /**
- * A mock of the go-to-market helper endpoint that behaves as the real one was built to behave
- * (plans/14-helper-mock.md): some requests are refused at once, some answers are held back, and
+ * A mock of the go-to-market helper endpoint (plans/14-helper-mock.md): some requests are refused at once, some answers are held back, and
  * the rest are worked out by asking a model about the company. It decides; the analysis asks.
  * The model makes up six facts; the mock draws the confidence, since the mock is only for testing
  * and both sides of the confidence line must be reachable with any company's name.
@@ -20,9 +19,9 @@ import { CompanyAnswerMisfitError } from "./company-answer-misfit.ts";
  * it holds; the confidence, when the answer is 200.
  */
 
-/** 2 of 33 valid requests to the real endpoint were refused before any work was done. */
+/** The share of valid requests refused before any work is done: 2 of the 33 measured (plans/14-helper-mock.md, Chance). */
 export const REFUSAL_SHARE = 0.06;
-/** 8 of 33 answers from the real endpoint took far longer than its model could have. */
+/** The share of answers held back: 8 of the same 33. */
 export const HOLD_SHARE = 0.24;
 /** The shortest and longest of those 8 answers. */
 export const HOLD_RANGE: HoldRange = { shortestMs: 5_700, longestMs: 14_900 };

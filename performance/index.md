@@ -21,7 +21,7 @@ How to read them, and what they cannot tell, is in [README.md](README.md).
 
 These are the first runs kept with the helper answering: every pass asked the program's own
 stand-in. Six earlier runs were removed on 2026-12-23, because every pass of each had found the
-outside helper endpoint unavailable; they remain in git history up to commit `881df1c`. The
+helper unavailable; they remain in git history up to commit `881df1c`. The
 three below were made together to compare three versions of the background section on the same
 tree. `thin-description` has no sample, so it has no similarity to one.
 

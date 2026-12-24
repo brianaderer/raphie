@@ -126,8 +126,8 @@ const DEFAULT_EMBEDDED_DATABASE: EmbeddedDatabaseSettings = {
   directory: "data/postgres",
   port: 54329,
 };
-// A judgement, not a measurement: the brief gives only 0.85 and 0.15 as anchors, and the real
-// helper answered nothing but errors while this was built (README.md, "Where the lines sit").
+// A judgement, not a measurement: the brief gives only 0.85 and 0.15 as anchors (README.md,
+// "Where the lines sit").
 const DEFAULT_CONFIDENCE_LINES: ConfidenceLines = { high: 0.7, low: 0.4 };
 const CONFIDENCE_HIGH_VARIABLE = "HELPER_CONFIDENCE_HIGH";
 const CONFIDENCE_LOW_VARIABLE = "HELPER_CONFIDENCE_LOW";

@@ -129,8 +129,7 @@ specific hint into a general remark.
 | low confidence, or a confidence that is missing or outside 0 to 1 | nothing beyond the description | from the description, with what it leaves out filled from `background`: what Raphie sees across businesses of that kind, never as a claim about this one |
 
 *(Proposed: the two lines are 0.7 and 0.4, each an environment variable with that default.
-They are judgement: the brief gives only the two anchors, and the real helper has answered
-nothing but errors.)* The reasoning is written in `README.md`, under "How the tool handles confidence", and is
+They are judgement: the brief gives only the two anchors.)* The reasoning is written in `README.md`, under "How the tool handles confidence", and is
 to be written at the head of the code that draws the lines (`docs/challenge-criteria.md`, rows C16 and C17).
 
 **Where the background comes from.** Read on 2026-12-23:

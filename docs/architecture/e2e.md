@@ -4,7 +4,7 @@
 
 This is a first version: the framework and the basic cases. It is expected to be improved on. A
 fuller version adds a case that resumes a run, once the `resume` command exists; a check against
-the real helper, which no case calls; a case whose recording holds a rejected draft and its
+a helper at an address of a person's own, which no case calls; a case whose recording holds a rejected draft and its
 rewrite; and more cases than the basics. What should be built is
 `plans/16-end-to-end-tests.md`.
 

@@ -197,7 +197,7 @@ policy, so the tests use milliseconds, not seconds.
 ## Rollout
 
 1. The module and its tests, against the local server only.
-2. The `test-endpoint` command of plate 02 pointed at the real helper. The check: the printed
+2. The `test-endpoint` command of plate 02 pointed at the helper. The check: the printed
    result and the log agree with what `curl` shows for the same request.
 
 ## Open in this plan
@@ -244,6 +244,7 @@ tested against a local server.
 
 ## Change log
 
+- 2026-12-24: Wording brought into line with the tool as built, in the commit that adds this entry, with no change in behaviour: the rollout's second step says the helper, not the real helper. The outside endpoint is described in `docs/helper-endpoint-outage.md`.
 - 2026-12-23: The goal no longer says the email is still written when the helper fails: the
   requester's failure, after its retries, now ends the run of the email (`plans/10-agent.md`),
   in the commit that adds this entry. Nothing in `src/requester/` changed: the budget, the

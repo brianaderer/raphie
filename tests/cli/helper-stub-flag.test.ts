@@ -89,7 +89,7 @@ describe("the --helper-stub flag", () => {
     expect(result.stderr).toContain("always-unavailable");
   });
 
-  test("always-unavailable makes test-endpoint fail as the real endpoint does today", async () => {
+  test("always-unavailable makes test-endpoint fail after its retries, with exit 1", async () => {
     const result = await run(
       ["--helper-stub=always-unavailable", "test-endpoint", "--body", '{"name":"x"}'],
       {

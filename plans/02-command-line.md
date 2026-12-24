@@ -268,7 +268,7 @@ server, with the log folder set to a temporary one so no test writes into the re
 `tests/support/run-cli.ts`, against a local server speaking the provider's wire format
 (`tests/support/openai-stream.ts`), the helper's stand-in of `plans/06-helper-stub.md` or a
 local server for the helper, and the test database (`tests/support/database.ts`). No test calls
-a live model or the real helper.
+a live model or a helper off this machine.
 
 `tests/cli/write-email.test.ts`:
 

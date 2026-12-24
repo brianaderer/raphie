@@ -5,8 +5,7 @@
 ## Purpose
 
 `src/helper-mock/helper-mock.ts` answers in place of the go-to-market helper endpoint by asking a
-real model about the company. The real endpoint has answered 503 to every valid request since its
-model was retired (`docs/helper-endpoint-outage.md`), and the helper stub
+real model about the company. The helper stub
 ([helper-stub.md](helper-stub.md)) has no model, so the mock is what gives any company a person
 types hints of its own. It exists only to test the tool against: the model makes up a plausible
 answer for six of the hints whether or not it knows the company, and the mock draws the seventh,
@@ -26,7 +25,7 @@ for each helper request it works on, and needs `OPENAI_API_KEY`.
 | `HelperMockParts` | `analyse`, the company analysis to ask; `random`, a source of numbers from 0 up to 1 (`Math.random` unless given); `holdRange`, the shortest and longest hold (`HOLD_RANGE` unless given); `secretsToHide`, values that must never reach an answer's body, such as the key. |
 | `CompanyAnalysis` | `(company) => Promise<object>`: what the mock asks, answering with the six facts. The program gives it `analyseCompany` from the agent package ([agent.md](agent.md)). |
 | `CompanyAnswerMisfitError` | In `src/helper-mock/company-answer-misfit.ts`: the analysis answered, and its answer was not the six facts. The message says what did not fit. |
-| `REFUSAL_SHARE`, `HOLD_SHARE`, `HOLD_RANGE` | 0.06, 0.24, and 5,700 to 14,900 ms: the figures the real endpoint was seen to show. |
+| `REFUSAL_SHARE`, `HOLD_SHARE`, `HOLD_RANGE` | 0.06, 0.24, and 5,700 to 14,900 ms: the shares of requests refused and of answers held, and the range of a hold (measured; `plans/14-helper-mock.md`, Chance). |
 | `CONFIDENCE_DECIMAL_PLACES` | 2: the drawn confidence is rounded to this many places. |
 
 ## How it works
@@ -45,7 +44,7 @@ For each valid request it draws from `random`, in this order:
 The hold is a floor measured from the request's arrival, not a wait added to the model's time: the
 answer is given to the server with a delay of whatever is left of the hold once the analysis has
 ended, and none when the model took longer. Adding it on top would push answers past the
-requester's limit of 20 seconds an attempt, which the real endpoint never did.
+requester's limit of 20 seconds an attempt.
 
 A failed analysis becomes a 503 with the same `error`:
 

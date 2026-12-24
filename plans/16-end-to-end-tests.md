@@ -27,7 +27,7 @@ The module has three paths, named by the owner:
 
 **A first version.** This module is the framework and the basic cases, and is expected to be
 improved on. A fuller version adds a case that resumes a run, once the `resume` command exists;
-a check against the real helper, which no path calls today; a case whose recording holds a
+a check against a helper at an address of a person's own, which no path calls today; a case whose recording holds a
 rejected draft and its rewrite; and more cases than the basics.
 
 **What each path proves, and what it cannot** *(proposed)*:

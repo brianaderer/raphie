@@ -417,6 +417,10 @@ working mock is enough.
 
 ## Change log
 
+- 2026-12-23: `README.md` now says, where it lists the two hold settings, that the shortest may
+  not be above the longest (added in the documentation commit that adds this entry; the refusal
+  itself is `0a2b514`). The comment on the stand-in test's 20-second limit now says what was
+  seen (`0ee924d`).
 - 2026-12-23: A hold range whose shortest end is above its longest, once the mock's defaults
   have filled the ends not set, is refused: the mock is not made, and the program stops with
   exit code 2 and a message naming `HELPER_MOCK_SHORTEST_HOLD_MS` and

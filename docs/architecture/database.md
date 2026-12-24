@@ -136,6 +136,7 @@ or the start has failed.
 - `drizzle-kit`, as a command, to write migrations.
 - [The logger](logger.md)'s hiding of secrets, by field name and by value (`withSecretsHidden` and
   `withSecretValuesRemoved`), and types from [configuration](config.md).
+- [Failures](failures.md): `keepingTheFirstFailure`, in `src/database/embedded-postgres.ts`.
 
 ## Used by
 

@@ -67,10 +67,9 @@ The mock imports nothing from LangChain and no provider. It names `CompanyAnswer
 - [The helper stand-in](helper-stub.md): the `HelperResponder` and `CompanyInRequest` types, the
   503 body and its `error` text.
 - `src/agent/company-hints.ts` ([agent.md](agent.md)): `CompanyAnswerMisfitError`.
-- [Settings](config.md): the `HoldRange` type and `checkedHoldRange`.
 - [The request log](logger.md): `withSecretsHidden` and `withSecretValuesRemoved` from
   `src/logger/secrets.ts`.
-- [Configuration](config.md): the `HoldRange` type.
+- [Configuration](config.md): the `HoldRange` type and `checkedHoldRange`.
 
 ## Used by
 

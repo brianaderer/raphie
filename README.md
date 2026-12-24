@@ -178,13 +178,16 @@ npm run cli -- show-email
 It needs no key and calls no model. You should see `Recorded prompts, newest first:`, then one
 numbered line per run (when it was asked, in UTC, whether it `succeeded`, `failed` or is
 `unfinished`, and the start of its prompt), then `Which one? (1-2)`. Type a number and press Return.
+With nothing recorded yet, it prints
+`Nothing has been recorded yet: no prompt has been given to the tool.` and exits.
 For a run that wrote an email you see `To:`, `Tone:` and `Description:`, a blank line and the body as
 it was stored. For a run of `test-model` you see `Prompt:`, a blank line and the model's saved
 answer. Name a run instead,
 `npm run cli -- show-email <run key>`, and it is shown with nothing asked. A failed run prints the
 step it failed at and why, and ends with exit code 1; a key no run has ends with exit code 2.
 
-To see a run's checkpoints, and to resume it:
+To see a run's checkpoints, and to resume it (in these commands and the one above, replace
+`<run key>` with a run's key, which `show-email` prints after `Run:`):
 
 ```bash
 npm run cli -- list-checkpoints <run key>
@@ -409,7 +412,7 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | `SMOKE_PRICES` | the smoke suite will not start | Each model's price in dollars per million tokens, as `model=input/output` separated by commas; an embedding model has only an input price |
 | `SMOKE_PASSES_PER_CASE` | `5` | How many passes the smoke suite runs on each case; `--passes` wins |
 | `SMOKE_RESULTS_DIRECTORY` | `evals/results` | Where the smoke suite makes one results folder per suite run |
-| `HELPER_MOCK_SHORTEST_HOLD_MS`, `HELPER_MOCK_LONGEST_HOLD_MS` | `5700`, `14900` | Under `--helper-stub modelled`, the shortest and longest time a held answer is held, from the request's arrival |
+| `HELPER_MOCK_SHORTEST_HOLD_MS`, `HELPER_MOCK_LONGEST_HOLD_MS` | `5700`, `14900` | Under `--helper-stub modelled`, the shortest and longest time a held answer is held, from the request's arrival. The shortest may not be above the longest; if it is, the command stops with exit code 2. With only one set, the other's default counts. |
 | `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. It may carry a name and password; the address and its password are kept out of the log and out of every stored record of a run. |
 | `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
 | `DATABASE_PORT` | `54329` | The port the tool's own Postgres listens on |

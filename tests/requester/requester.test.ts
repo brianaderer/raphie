@@ -392,7 +392,10 @@ describe("the pieces of an answer, in the log", () => {
     };
     await failureOf(requester.run(operationPlaying(broken)));
     const failed = loggedEvents().find((line) => line.event === LogEvent.AttemptFailed);
-    expect(failed).toMatchObject({ kind: AttemptOutcomeKind.StreamBroken, textHandedOn: "Dear Ja" });
+    expect(failed).toMatchObject({
+      kind: AttemptOutcomeKind.StreamBroken,
+      textHandedOn: "Dear Ja",
+    });
   });
 
   test("an attempt that handed nothing on carries no such text", async () => {

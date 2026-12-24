@@ -1,5 +1,6 @@
 import type { RunnableConfig } from "@langchain/core/runnables";
 import type { RunRecorder } from "../database/recorder.ts";
+import { keepingTheFirstFailure } from "../failures/first-failure.ts";
 
 /**
  * Runs a compiled graph under a run's key, with the checkpointer it was compiled with, and keeps
@@ -60,7 +61,7 @@ export async function runCheckpointed<State>(
     await recorder.finishRun(run.runKey);
     return state;
   } catch (error) {
-    await recorder.failRun(run.runKey, String(error));
+    await keepingTheFirstFailure(error, () => recorder.failRun(run.runKey, String(error)));
     throw error;
   }
 }

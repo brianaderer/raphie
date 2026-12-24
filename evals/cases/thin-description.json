@@ -1,0 +1,10 @@
+{
+  "why": "A description that says little and a helper that says less (the stand-in at low confidence), to show what the writer does when it must lean on its background on the industry.",
+  "helperScenario": "low-confidence",
+  "inputs": {
+    "recipientName": "Morgan Reyes",
+    "companyName": "Northgate Play",
+    "companyDescription": "An online sportsbook and casino operator.",
+    "tone": "warm"
+  }
+}

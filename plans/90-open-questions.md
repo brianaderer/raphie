@@ -3,7 +3,7 @@
 [← Index](00-index.md)
 
 Every question is written in full: its plate, what happens today with a real case, each option
-and its cost, and a recommendation (`AGENTS.md`, rules 1 and 5). The next ID is `OPEN-51`;
+and its cost, and a recommendation (`AGENTS.md`, rules 1 and 5). The next ID is `OPEN-53`;
 `OPEN-9` to `OPEN-23` and `OPEN-29` are left for branches not yet merged.
 
 | ID | Question | Raised on |
@@ -25,10 +25,17 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 10: the industry knowledge in the background section stays, condensed; the choice among none, full and condensed was left to the agent on the measured results, which did not separate them. | 2026-12-23 |
 | — | Plate 11: requests' keys are not derived from the run's key. Each request keeps a fresh key shared by its retries; a run's calls are already tied to it by being stored under its key, and a resume from an earlier checkpoint is meant to ask the model again. | 2026-12-23 |
 | OPEN-13 | Plates 01 and 07 *(gap)*: the text of a model's answer that broke off part-way was not in the request log. Fixed on the branch `fix/should-fix-secrets-and-config`, in the commit that moves this row: the requester keeps the text it handed on during an attempt and puts it on that attempt's line as `textHandedOn` when the answer breaks off, and each piece's own line now carries only its length. The stored response of such an attempt in Postgres still holds only the error. | 2026-12-23 |
 | — | Plate 05: findings that do not hold a release go on a laundry list in `README.md` under "Known gaps"; after each release subagents clear it in one batch, each on its own branch, and the next release gathers what they finished. | 2026-12-23 |
 | — | Plate 05: the push chain has a fast mode, `/push-chain --fast`, with one review pass in which only a critical finding is fixed before the push. | 2026-12-23 |
+| — | Plates 06 and 14: the stand-in is the helper the tool uses by default, in the modelled scenario; `HELPER_STUB` chooses another scenario and the flag wins for one run. This replaces the flag being the only switch. The program holds no built-in address for any other helper; one is asked only when a person sets `HELPER_URL` themselves and names no scenario. | 2026-12-23 |
+| OPEN-51 | Plate 15: the smoke suite asks only the program's own stand-in helper; each case plays a named answer through it, a fixed one by default, with the modelled scenario allowed. The brief's operator example plays the fixed high-confidence answer and its payments example the fixed low-confidence one. Runs kept before this ruling were all written with no hints and are not comparable with later runs. | 2026-12-23 |
+| OPEN-52 | Plate 10: a helper answer that cannot be read as an object of hints ends the run with no email, as built. The first line the command prints for it says that the helper's answer could not be read, so it is not mistaken for a helper that was unavailable. | 2026-12-23 |
+| — | Plates 01, 02, 09, 10 and 16: when the helper is unavailable after the requester's retries, no email is written; the command reports the failure and exits non-zero. This replaces the decision that the email is written without hints. | 2026-12-23 |
+| — | Plate 15: one case of the smoke suite has a thin description and runs with the helper's stand-in at low confidence, and a case may name a scenario of the stand-in. For the cases that name a scenario, this replaces the earlier decision to leave cases that set the helper's answer out for now. *(superseded the same day by OPEN-48: every case names a scenario)* | 2026-12-23 |
+| — | Plate 10: the background segment also holds working knowledge of the sports betting industry and its vocabulary: what players dispute with operators, when betting peaks, how regulation shapes support work, what suppliers do, and the trade's own words with their American and British forms, including the terms the brief's examples use. It comes from research, with its sources in `docs/betting-knowledge-sources.md`, not from a model's memory, and is never stated as known about the recipient's company. | 2026-12-23 |
 | OPEN-42 | Plates 09 and 10 *(gap)*: the `emails` table could not take an email as plate 10 decides it, having a subject and a sender's name. Fixed by the two migrations that drop them: `migrations/0002_emails_without_a_subject.sql` and `migrations/0003_emails_without_a_sender.sql`; held by `tests/database/migrations.test.ts`. | 2026-12-23 |
 | — | Plate 10: the closing paragraph asks whether the offer as a whole is worth the reader's time and repeats none of the email's details; the direct tone gives how long the call takes, the warm tone presents it as informal and names the result for the reader's team; no day or time for the call is named in either tone. | 2026-12-23 |
 | OPEN-48 | Plates 11, 13 and 17: the run's row keeps the `graph` column for now, and nothing is changed: which graph made a run is a fact about the run, said once, and the viewer stays out of LangGraph's own tables. LangGraph's checkpoint metadata holds no graph name of its own, so neither choice reused something the package already does. Whether to move it there is part of OPEN-49. | 2026-12-23 |

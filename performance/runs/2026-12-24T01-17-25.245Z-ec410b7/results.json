@@ -1,0 +1,2150 @@
+{
+  "suiteKey": "2026-12-24T01-17-25.245Z",
+  "startedAt": "2026-12-24T01:17:25.245Z",
+  "finishedAt": "2026-12-24T01:20:14.504Z",
+  "commit": "ec410b7edb8d4cd13c82ce965358c1c6fc4624ba",
+  "passesPerCase": 5,
+  "limitUsd": 4,
+  "maxDrafts": 3,
+  "models": {
+    "writing": [
+      "gpt-5.5"
+    ],
+    "embedding": [
+      "text-embedding-3-small"
+    ]
+  },
+  "cases": [
+    {
+      "name": "brief-operator",
+      "why": "The brief's first example (C32), compared with its output email.",
+      "inputs": {
+        "recipientName": "Jane Doe",
+        "companyName": "Riverline Sportsbook",
+        "companyDescription": "A sportsbook operator with high withdrawal volume, KYC questions, promo eligibility disputes, and periodic support spikes on big game days",
+        "tone": "direct"
+      },
+      "helperScenario": "high-confidence",
+      "sample": {
+        "name": "brief-example-1.txt",
+        "email": "Hi Jane,\n\nI'm reaching out from Raphie. We help support teams automate high-volume workflows like verification, withdrawals, promo eligibility, and account access, while keeping clean handoffs to human agents when a case needs review.\n\nGiven Riverline's customer-facing volume and the operational complexity that comes with US requirements, small reductions in handle time and repeat tickets can translate into a meaningful impact on cost and customer experience. Raphie focuses on fast containment for common questions, consistent policy aware replies, and escalation paths that preserve auditability for sensitive cases.\n\nWould you be open to a quick 15-minute call next week to see if this could be useful?\n\nBest,\nRaphie",
+        "body": "I'm reaching out from Raphie. We help support teams automate high-volume workflows like verification, withdrawals, promo eligibility, and account access, while keeping clean handoffs to human agents when a case needs review.\n\nGiven Riverline's customer-facing volume and the operational complexity that comes with US requirements, small reductions in handle time and repeat tickets can translate into a meaningful impact on cost and customer experience. Raphie focuses on fast containment for common questions, consistent policy aware replies, and escalation paths that preserve auditability for sensitive cases.\n\nWould you be open to a quick 15-minute call next week to see if this could be useful?"
+      },
+      "passes": [
+        {
+          "pass": 1,
+          "runKey": "a52ec22b-aa34-42b3-958b-60042a958fb2",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Jane,\nI’m writing from Raphie because we take on the support work that builds up around withdrawals, KYC, bet settlement, bonuses and account reviews. It can resolve approved player requests, guide agents while they work, and hand off sensitive cases with the context and audit trail intact.\n\nRiverline Sportsbook is a high-volume US operator with heavy KYC and AML checks, high withdrawal volume, promo eligibility disputes and big game day spikes. Raphie would connect to your account and ticketing systems, answer from the player’s real account, and keep agents focused on AML or complaint cases.\n\nWould you be open to a 15-minute call to see whether this would be useful?\nBest,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "igaming",
+              "companyType": "operator",
+              "supportMotion": "high_volume",
+              "kycAmlIntensity": "high",
+              "operatingRegions": [
+                "US"
+              ],
+              "isCryptoRelated": false,
+              "confidence": 0.85
+            },
+            "treatment": "known_facts"
+          },
+          "passed": true,
+          "email": "Hi Jane,\n\nI’m writing from Raphie because we take on the support work that builds up around withdrawals, KYC, bet settlement, bonuses and account reviews. It can resolve approved player requests, guide agents while they work, and hand off sensitive cases with the context and audit trail intact.\n\nRiverline Sportsbook is a high-volume US operator with heavy KYC and AML checks, high withdrawal volume, promo eligibility disputes and big game day spikes. Raphie would connect to your account and ticketing systems, answer from the player’s real account, and keep agents focused on AML or complaint cases.\n\nWould you be open to a 15-minute call to see whether this would be useful?\n\nBest,\nRaphie",
+          "body": "I’m writing from Raphie because we take on the support work that builds up around withdrawals, KYC, bet settlement, bonuses and account reviews. It can resolve approved player requests, guide agents while they work, and hand off sensitive cases with the context and audit trail intact.\n\nRiverline Sportsbook is a high-volume US operator with heavy KYC and AML checks, high withdrawal volume, promo eligibility disputes and big game day spikes. Raphie would connect to your account and ticketing systems, answer from the player’s real account, and keep agents focused on AML or complaint cases.\n\nWould you be open to a 15-minute call to see whether this would be useful?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Jane\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"Riverline Sportsbook\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": 0.026136729209108867,
+            "input-output correlation": 0.5830778039007224,
+            "tone alignment, paragraph 1": 0.052408550114886376,
+            "input-output correlation, paragraph 1": 0.5200000813516351,
+            "tone alignment, paragraph 2": 0.01885095008975632,
+            "input-output correlation, paragraph 2": 0.6365037885344084,
+            "tone alignment, paragraph 3": -0.019666447801533093,
+            "input-output correlation, paragraph 3": 0.15547276254528886,
+            "similarity to the sample": 0.8494481035668443,
+            "similarity to the sample, paragraph 1": 0.7808305820155037,
+            "similarity to the sample, paragraph 2": 0.6471167522411443,
+            "similarity to the sample, paragraph 3": 0.8986266618751417
+          },
+          "durationMs": 8182,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3500,
+            "outputTokens": 659,
+            "embeddingTokens": 390,
+            "spentUsd": 0.0613678
+          }
+        },
+        {
+          "pass": 2,
+          "runKey": "88c34f2c-c75d-464d-aacb-8c979e8b6e76",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Jane,\nI'm writing from Raphie because we take on support work for sportsbooks: withdrawal status, KYC questions, promo eligibility, bet settlement, and game-day spikes. The platform can resolve approved player requests itself, or guide an agent when a person should handle the case.\n\nRiverline Sportsbook is an operator with high volume, heavy identity and AML work, and periodic spikes around big game days. Those queues are a good fit for automation because many contacts need the same account checks, policy answer, and audit trail. Raphie would connect to the systems you already use, answer from the player's real account, and hand off sensitive cases with context.\n\nWould you be open to a 15-minute call to see whether this would be useful?\nBest,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "igaming",
+              "companyType": "operator",
+              "supportMotion": "high_volume",
+              "kycAmlIntensity": "high",
+              "operatingRegions": [
+                "US"
+              ],
+              "isCryptoRelated": false,
+              "confidence": 0.85
+            },
+            "treatment": "known_facts"
+          },
+          "passed": true,
+          "email": "Hi Jane,\n\nI'm writing from Raphie because we take on support work for sportsbooks: withdrawal status, KYC questions, promo eligibility, bet settlement, and game-day spikes. The platform can resolve approved player requests itself, or guide an agent when a person should handle the case.\n\nRiverline Sportsbook is an operator with high volume, heavy identity and AML work, and periodic spikes around big game days. Those queues are a good fit for automation because many contacts need the same account checks, policy answer, and audit trail. Raphie would connect to the systems you already use, answer from the player's real account, and hand off sensitive cases with context.\n\nWould you be open to a 15-minute call to see whether this would be useful?\n\nBest,\nRaphie",
+          "body": "I'm writing from Raphie because we take on support work for sportsbooks: withdrawal status, KYC questions, promo eligibility, bet settlement, and game-day spikes. The platform can resolve approved player requests itself, or guide an agent when a person should handle the case.\n\nRiverline Sportsbook is an operator with high volume, heavy identity and AML work, and periodic spikes around big game days. Those queues are a good fit for automation because many contacts need the same account checks, policy answer, and audit trail. Raphie would connect to the systems you already use, answer from the player's real account, and hand off sensitive cases with context.\n\nWould you be open to a 15-minute call to see whether this would be useful?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Jane\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"Riverline Sportsbook\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": 0.024193740092503913,
+            "input-output correlation": 0.597897484289419,
+            "tone alignment, paragraph 1": 0.06452765459098331,
+            "input-output correlation, paragraph 1": 0.5508959949079956,
+            "tone alignment, paragraph 2": -0.005627559763647427,
+            "input-output correlation, paragraph 2": 0.5950422628852062,
+            "tone alignment, paragraph 3": -0.019666447801533093,
+            "input-output correlation, paragraph 3": 0.15547276254528886,
+            "similarity to the sample": 0.8415150528694512,
+            "similarity to the sample, paragraph 1": 0.7413862590051278,
+            "similarity to the sample, paragraph 2": 0.6705609651306286,
+            "similarity to the sample, paragraph 3": 0.8986266618751417
+          },
+          "durationMs": 7839,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3500,
+            "outputTokens": 670,
+            "embeddingTokens": 286,
+            "spentUsd": 0.06180572000000001
+          }
+        },
+        {
+          "pass": 3,
+          "runKey": "3967127d-fb35-4f2a-a015-14da5ba77d05",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Jane,\nI’m writing from Raphie because we take on the sportsbook support work that slows queues down: withdrawals, KYC questions, bonus bet disputes, and game day spikes. The platform can resolve approved player requests itself, guide an agent during a case, or hand sensitive issues to specialist human agents.\n\nRiverline Sportsbook looks like a strong candidate for support automation because high withdrawal volume and heavy KYC create repeat contacts when players want account-specific answers. On promo eligibility and big game days, Raphie would give policy-aware replies from the player account, shorten handle time, and keep AML or complaint risks with people.\n\nWould you be open to a 15-minute call to see whether this would be of use?\nBest,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "igaming",
+              "companyType": "operator",
+              "supportMotion": "high_volume",
+              "kycAmlIntensity": "high",
+              "operatingRegions": [
+                "US"
+              ],
+              "isCryptoRelated": false,
+              "confidence": 0.85
+            },
+            "treatment": "known_facts"
+          },
+          "passed": true,
+          "email": "Hi Jane,\n\nI’m writing from Raphie because we take on the sportsbook support work that slows queues down: withdrawals, KYC questions, bonus bet disputes, and game day spikes. The platform can resolve approved player requests itself, guide an agent during a case, or hand sensitive issues to specialist human agents.\n\nRiverline Sportsbook looks like a strong candidate for support automation because high withdrawal volume and heavy KYC create repeat contacts when players want account-specific answers. On promo eligibility and big game days, Raphie would give policy-aware replies from the player account, shorten handle time, and keep AML or complaint risks with people.\n\nWould you be open to a 15-minute call to see whether this would be of use?\n\nBest,\nRaphie",
+          "body": "I’m writing from Raphie because we take on the sportsbook support work that slows queues down: withdrawals, KYC questions, bonus bet disputes, and game day spikes. The platform can resolve approved player requests itself, guide an agent during a case, or hand sensitive issues to specialist human agents.\n\nRiverline Sportsbook looks like a strong candidate for support automation because high withdrawal volume and heavy KYC create repeat contacts when players want account-specific answers. On promo eligibility and big game days, Raphie would give policy-aware replies from the player account, shorten handle time, and keep AML or complaint risks with people.\n\nWould you be open to a 15-minute call to see whether this would be of use?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Jane\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"Riverline Sportsbook\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": 0.03456119670732588,
+            "input-output correlation": 0.5610586542410883,
+            "tone alignment, paragraph 1": 0.061605343557674774,
+            "input-output correlation, paragraph 1": 0.5282987144350745,
+            "tone alignment, paragraph 2": 0.02349186924675023,
+            "input-output correlation, paragraph 2": 0.638062631194672,
+            "tone alignment, paragraph 3": -0.026586271653236793,
+            "input-output correlation, paragraph 3": 0.16624021171735787,
+            "similarity to the sample": 0.831391416884261,
+            "similarity to the sample, paragraph 1": 0.7335118766766417,
+            "similarity to the sample, paragraph 2": 0.6266595613682361,
+            "similarity to the sample, paragraph 3": 0.8820381825734304
+          },
+          "durationMs": 7517,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3500,
+            "outputTokens": 665,
+            "embeddingTokens": 290,
+            "spentUsd": 0.0616058
+          }
+        },
+        {
+          "pass": 4,
+          "runKey": "f26d1f8e-cafc-4ede-93a7-f8facee194b4",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Jane,\nI’m writing from Raphie because we take on the support work that fills a sportsbook queue: withdrawal status, KYC questions, promo eligibility, and bet settlement disputes. It connects to player account and ticketing systems, so answers use the real account record without replacing those tools.\n\nRiverline Sportsbook looks like a strong candidate for support automation because high-volume US books get repeat contacts when payouts sit behind verification and AML checks. Raphie would contain approved requests, give agents policy-aware guidance on edge cases, and hand off sensitive complaints with a clean audit trail. On big game days, it would keep simple withdrawal and promo questions out of the live queue while agents handle riskier contacts.\n\nWould you be open to a 15-minute call to see if this would be useful?\nBest,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "igaming",
+              "companyType": "operator",
+              "supportMotion": "high_volume",
+              "kycAmlIntensity": "high",
+              "operatingRegions": [
+                "US"
+              ],
+              "isCryptoRelated": false,
+              "confidence": 0.85
+            },
+            "treatment": "known_facts"
+          },
+          "passed": true,
+          "email": "Hi Jane,\n\nI’m writing from Raphie because we take on the support work that fills a sportsbook queue: withdrawal status, KYC questions, promo eligibility, and bet settlement disputes. It connects to player account and ticketing systems, so answers use the real account record without replacing those tools.\n\nRiverline Sportsbook looks like a strong candidate for support automation because high-volume US books get repeat contacts when payouts sit behind verification and AML checks. Raphie would contain approved requests, give agents policy-aware guidance on edge cases, and hand off sensitive complaints with a clean audit trail. On big game days, it would keep simple withdrawal and promo questions out of the live queue while agents handle riskier contacts.\n\nWould you be open to a 15-minute call to see if this would be useful?\n\nBest,\nRaphie",
+          "body": "I’m writing from Raphie because we take on the support work that fills a sportsbook queue: withdrawal status, KYC questions, promo eligibility, and bet settlement disputes. It connects to player account and ticketing systems, so answers use the real account record without replacing those tools.\n\nRiverline Sportsbook looks like a strong candidate for support automation because high-volume US books get repeat contacts when payouts sit behind verification and AML checks. Raphie would contain approved requests, give agents policy-aware guidance on edge cases, and hand off sensitive complaints with a clean audit trail. On big game days, it would keep simple withdrawal and promo questions out of the live queue while agents handle riskier contacts.\n\nWould you be open to a 15-minute call to see if this would be useful?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Jane\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"Riverline Sportsbook\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": 0.026708201102335793,
+            "input-output correlation": 0.5467810779050699,
+            "tone alignment, paragraph 1": 0.058795509833362736,
+            "input-output correlation, paragraph 1": 0.5453810547876738,
+            "tone alignment, paragraph 2": 0.0041355160715056405,
+            "input-output correlation, paragraph 2": 0.570169834664074,
+            "tone alignment, paragraph 3": -0.021452489317375145,
+            "input-output correlation, paragraph 3": 0.15198667286628964,
+            "similarity to the sample": 0.8512354490372266,
+            "similarity to the sample, paragraph 1": 0.7303255756164811,
+            "similarity to the sample, paragraph 2": 0.6599575659281697,
+            "similarity to the sample, paragraph 3": 0.9059708836382812
+          },
+          "durationMs": 10819,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3500,
+            "outputTokens": 983,
+            "embeddingTokens": 318,
+            "spentUsd": 0.07432636
+          }
+        },
+        {
+          "pass": 5,
+          "runKey": "5a16dcd5-e429-472f-a08b-d079b8a78edf",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Jane,\nI'm writing from Raphie because we take on the support work that slows US sportsbooks down: withdrawal questions, KYC holds, promo disputes, and game day spikes. The platform can resolve approved player requests itself, guide agents on the rest, and hand off sensitive cases with context and an audit trail.\n\nRiverline Sportsbook looks like a strong fit because high volume support and heavy identity and AML checks create repeat contacts and long handle times. We would connect to your account and ticketing systems, answer from the player's real account, and keep agents in control when a case needs judgment.\n\nWould you be open to a 15 minute call to see whether this support automation would be useful?\nBest,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "igaming",
+              "companyType": "operator",
+              "supportMotion": "high_volume",
+              "kycAmlIntensity": "high",
+              "operatingRegions": [
+                "US"
+              ],
+              "isCryptoRelated": false,
+              "confidence": 0.85
+            },
+            "treatment": "known_facts"
+          },
+          "passed": true,
+          "email": "Hi Jane,\n\nI'm writing from Raphie because we take on the support work that slows US sportsbooks down: withdrawal questions, KYC holds, promo disputes, and game day spikes. The platform can resolve approved player requests itself, guide agents on the rest, and hand off sensitive cases with context and an audit trail.\n\nRiverline Sportsbook looks like a strong fit because high volume support and heavy identity and AML checks create repeat contacts and long handle times. We would connect to your account and ticketing systems, answer from the player's real account, and keep agents in control when a case needs judgment.\n\nWould you be open to a 15 minute call to see whether this support automation would be useful?\n\nBest,\nRaphie",
+          "body": "I'm writing from Raphie because we take on the support work that slows US sportsbooks down: withdrawal questions, KYC holds, promo disputes, and game day spikes. The platform can resolve approved player requests itself, guide agents on the rest, and hand off sensitive cases with context and an audit trail.\n\nRiverline Sportsbook looks like a strong fit because high volume support and heavy identity and AML checks create repeat contacts and long handle times. We would connect to your account and ticketing systems, answer from the player's real account, and keep agents in control when a case needs judgment.\n\nWould you be open to a 15 minute call to see whether this support automation would be useful?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Jane\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"Riverline Sportsbook\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": 0.02620388618519881,
+            "input-output correlation": 0.6104383355381445,
+            "tone alignment, paragraph 1": 0.056819325821066025,
+            "input-output correlation, paragraph 1": 0.5663945487694485,
+            "tone alignment, paragraph 2": 0.00034311564730099553,
+            "input-output correlation, paragraph 2": 0.6126764029233024,
+            "tone alignment, paragraph 3": -0.002245311271506789,
+            "input-output correlation, paragraph 3": 0.2067725645428154,
+            "similarity to the sample": 0.828144700393587,
+            "similarity to the sample, paragraph 1": 0.7343773850835095,
+            "similarity to the sample, paragraph 2": 0.5874236511667376,
+            "similarity to the sample, paragraph 3": 0.7532302947499903
+          },
+          "durationMs": 7278,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3500,
+            "outputTokens": 517,
+            "embeddingTokens": 282,
+            "spentUsd": 0.05568564000000001
+          }
+        }
+      ],
+      "aggregate": {
+        "runs": 5,
+        "emailShare": 1,
+        "firstDraftPassShare": 1,
+        "scores": {
+          "tone alignment": {
+            "median": 0.02620388618519881,
+            "lowest": 0.024193740092503913,
+            "highest": 0.03456119670732588,
+            "interquartileRange": 0.0005714718932269269
+          },
+          "input-output correlation": {
+            "median": 0.5830778039007224,
+            "lowest": 0.5467810779050699,
+            "highest": 0.6104383355381445,
+            "interquartileRange": 0.03683883004833077
+          },
+          "tone alignment, paragraph 1": {
+            "median": 0.058795509833362736,
+            "lowest": 0.052408550114886376,
+            "highest": 0.06452765459098331,
+            "interquartileRange": 0.00478601773660875
+          },
+          "input-output correlation, paragraph 1": {
+            "median": 0.5453810547876738,
+            "lowest": 0.5200000813516351,
+            "highest": 0.5663945487694485,
+            "interquartileRange": 0.02259728047292109
+          },
+          "tone alignment, paragraph 2": {
+            "median": 0.0041355160715056405,
+            "lowest": -0.005627559763647427,
+            "highest": 0.02349186924675023,
+            "interquartileRange": 0.018507834442455323
+          },
+          "input-output correlation, paragraph 2": {
+            "median": 0.6126764029233024,
+            "lowest": 0.570169834664074,
+            "highest": 0.638062631194672,
+            "interquartileRange": 0.041461525649202136
+          },
+          "tone alignment, paragraph 3": {
+            "median": -0.019666447801533093,
+            "lowest": -0.026586271653236793,
+            "highest": -0.002245311271506789,
+            "interquartileRange": 0.0017860415158420517
+          },
+          "input-output correlation, paragraph 3": {
+            "median": 0.15547276254528886,
+            "lowest": 0.15198667286628964,
+            "highest": 0.2067725645428154,
+            "interquartileRange": 0.01076744917206901
+          },
+          "similarity to the sample": {
+            "median": 0.8415150528694512,
+            "lowest": 0.828144700393587,
+            "highest": 0.8512354490372266,
+            "interquartileRange": 0.01805668668258331
+          },
+          "similarity to the sample, paragraph 1": {
+            "median": 0.7343773850835095,
+            "lowest": 0.7303255756164811,
+            "highest": 0.7808305820155037,
+            "interquartileRange": 0.00787438232848603
+          },
+          "similarity to the sample, paragraph 2": {
+            "median": 0.6471167522411443,
+            "lowest": 0.5874236511667376,
+            "highest": 0.6705609651306286,
+            "interquartileRange": 0.03329800455993359
+          },
+          "similarity to the sample, paragraph 3": {
+            "median": 0.8986266618751417,
+            "lowest": 0.7532302947499903,
+            "highest": 0.9059708836382812,
+            "interquartileRange": 0.016588479301711367
+          }
+        },
+        "passShare": 1,
+        "threeParagraphShare": 1,
+        "checkShares": {
+          "C6: the recipient's first name is in the greeting": 1,
+          "C7: the company's name, or its first word, is in the body": 1,
+          "three paragraphs: introduction, the company's problems, the call to action": 1,
+          "C10, a hint only: the body ends with a question": 1,
+          "no salutation from the model: the body neither greets nor signs off": 1,
+          "the record is whole: every call the run made is stored under its run key": 1
+        },
+        "guardRejections": {
+          "no em dash": 0,
+          "no banned opener": 0,
+          "no fantastic": 0,
+          "one exclamation mark at most": 0,
+          "no repeated first word": 0,
+          "no long sentence": 0,
+          "no salutation in the body": 0
+        },
+        "medianDurationMs": 7839
+      }
+    },
+    {
+      "name": "brief-payments",
+      "why": "The brief's second example (C32), compared with its output email.",
+      "inputs": {
+        "recipientName": "Jane Doe",
+        "companyName": "ApexPay Gaming",
+        "companyDescription": "A payments provider for iGaming operators that supports card, ACH, and crypto on-ramps, and handles a high volume of payout status and fraud review tickets from operators and end users",
+        "tone": "warm"
+      },
+      "helperScenario": "low-confidence",
+      "sample": {
+        "name": "brief-example-2.txt",
+        "email": "Hi Jane,\n\nHope you're doing well. I'm reaching out from Raphie because we work with support teams in fast-moving, compliance-heavy environments where payouts, fraud reviews, and identity workflows create a steady stream of time-sensitive tickets.\n\nFrom the outside, ApexPay Gaming looks like the kind of business where support demand comes from multiple sides: operators needing fast answers, and players asking about payout status, settlement timing, or wallet-related issues. Raphie helps automate repetitive workflows, guide agents with suggested replies, and keep approvals and escalation paths in place for higher-risk cases so teams can move quickly without losing control of the process.\n\nWould you be open to a short conversation to see whether this could help reduce ticket volume and improve response times?\n\nWarm regards,\nRaphie",
+        "body": "Hope you're doing well. I'm reaching out from Raphie because we work with support teams in fast-moving, compliance-heavy environments where payouts, fraud reviews, and identity workflows create a steady stream of time-sensitive tickets.\n\nFrom the outside, ApexPay Gaming looks like the kind of business where support demand comes from multiple sides: operators needing fast answers, and players asking about payout status, settlement timing, or wallet-related issues. Raphie helps automate repetitive workflows, guide agents with suggested replies, and keep approvals and escalation paths in place for higher-risk cases so teams can move quickly without losing control of the process.\n\nWould you be open to a short conversation to see whether this could help reduce ticket volume and improve response times?"
+      },
+      "passes": [
+        {
+          "pass": 1,
+          "runKey": "27b7c276-da4f-45f1-97ab-aa821841dea5",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Jane,\nI know payment support in gaming can get noisy quickly. At Raphie, we take on the payout status, failed deposit, chargeback and fraud-review questions that otherwise bounce between agents, operators and payment systems.\n\nApexPay Gaming has operators and end users asking about card and ACH payments, crypto on-ramps, payout timing and fraud holds. That makes it a strong candidate for automation, because the same issue can create repeat tickets from both sides. We would connect to the systems your team already uses, answer approved status questions, guide agents through reviews, and hand off sensitive cases with context and an audit trail.\n\nWould you be open to a quick informal chat about whether this could reduce repeat tickets and response times for your team?\nWarm regards,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "igaming",
+              "companyType": "b2b_platform",
+              "supportMotion": "mixed",
+              "kycAmlIntensity": "high",
+              "operatingRegions": [
+                "US"
+              ],
+              "isCryptoRelated": true,
+              "confidence": 0.15
+            },
+            "treatment": "no_hints"
+          },
+          "passed": true,
+          "email": "Hi Jane,\n\nI know payment support in gaming can get noisy quickly. At Raphie, we take on the payout status, failed deposit, chargeback and fraud-review questions that otherwise bounce between agents, operators and payment systems.\n\nApexPay Gaming has operators and end users asking about card and ACH payments, crypto on-ramps, payout timing and fraud holds. That makes it a strong candidate for automation, because the same issue can create repeat tickets from both sides. We would connect to the systems your team already uses, answer approved status questions, guide agents through reviews, and hand off sensitive cases with context and an audit trail.\n\nWould you be open to a quick informal chat about whether this could reduce repeat tickets and response times for your team?\n\nWarm regards,\nRaphie",
+          "body": "I know payment support in gaming can get noisy quickly. At Raphie, we take on the payout status, failed deposit, chargeback and fraud-review questions that otherwise bounce between agents, operators and payment systems.\n\nApexPay Gaming has operators and end users asking about card and ACH payments, crypto on-ramps, payout timing and fraud holds. That makes it a strong candidate for automation, because the same issue can create repeat tickets from both sides. We would connect to the systems your team already uses, answer approved status questions, guide agents through reviews, and hand off sensitive cases with context and an audit trail.\n\nWould you be open to a quick informal chat about whether this could reduce repeat tickets and response times for your team?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Jane\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"ApexPay Gaming\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": -0.024166453893650075,
+            "input-output correlation": 0.5654303924288367,
+            "tone alignment, paragraph 1": -0.06691087323285169,
+            "input-output correlation, paragraph 1": 0.4943220994263952,
+            "tone alignment, paragraph 2": -0.023767873885185337,
+            "input-output correlation, paragraph 2": 0.6231773369208545,
+            "tone alignment, paragraph 3": 0.01927846210405393,
+            "input-output correlation, paragraph 3": 0.20163017601955371,
+            "similarity to the sample": 0.8853055346074202,
+            "similarity to the sample, paragraph 1": 0.638125181777825,
+            "similarity to the sample, paragraph 2": 0.8100383898835274,
+            "similarity to the sample, paragraph 3": 0.8464747143111282
+          },
+          "durationMs": 11867,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3483,
+            "outputTokens": 1014,
+            "embeddingTokens": 369,
+            "spentUsd": 0.07539738
+          }
+        },
+        {
+          "pass": 2,
+          "runKey": "08939cde-ea86-42d2-a1e5-65f8f4c5af54",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Jane,\nHope your week is going smoothly. I’m writing from Raphie, where we help betting and gaming support teams take on the payment questions that fill the queue: payout status, failed deposits, KYC holds and fraud checks.\n\nApexPay Gaming is a strong candidate for this because payout and fraud-review tickets tend to be repetitive, urgent and spread across operators and end users. We would connect to the systems your team already uses and answer what can be answered safely. For the rest, agents get the account context they need, and sensitive reviews hand off with a clear audit trail.\n\nWould you be open to a quick chat about whether this could ease the queue and improve response times for the team?\nWarm regards,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "igaming",
+              "companyType": "b2b_platform",
+              "supportMotion": "mixed",
+              "kycAmlIntensity": "high",
+              "operatingRegions": [
+                "US"
+              ],
+              "isCryptoRelated": true,
+              "confidence": 0.15
+            },
+            "treatment": "no_hints"
+          },
+          "passed": true,
+          "email": "Hi Jane,\n\nHope your week is going smoothly. I’m writing from Raphie, where we help betting and gaming support teams take on the payment questions that fill the queue: payout status, failed deposits, KYC holds and fraud checks.\n\nApexPay Gaming is a strong candidate for this because payout and fraud-review tickets tend to be repetitive, urgent and spread across operators and end users. We would connect to the systems your team already uses and answer what can be answered safely. For the rest, agents get the account context they need, and sensitive reviews hand off with a clear audit trail.\n\nWould you be open to a quick chat about whether this could ease the queue and improve response times for the team?\n\nWarm regards,\nRaphie",
+          "body": "Hope your week is going smoothly. I’m writing from Raphie, where we help betting and gaming support teams take on the payment questions that fill the queue: payout status, failed deposits, KYC holds and fraud checks.\n\nApexPay Gaming is a strong candidate for this because payout and fraud-review tickets tend to be repetitive, urgent and spread across operators and end users. We would connect to the systems your team already uses and answer what can be answered safely. For the rest, agents get the account context they need, and sensitive reviews hand off with a clear audit trail.\n\nWould you be open to a quick chat about whether this could ease the queue and improve response times for the team?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Jane\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"ApexPay Gaming\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": -0.021026938465218414,
+            "input-output correlation": 0.5588862231246485,
+            "tone alignment, paragraph 1": -0.029632874429577627,
+            "input-output correlation, paragraph 1": 0.44974405624498354,
+            "tone alignment, paragraph 2": -0.020087792860125298,
+            "input-output correlation, paragraph 2": 0.6139580413998084,
+            "tone alignment, paragraph 3": 0.005916456090838684,
+            "input-output correlation, paragraph 3": 0.2034009965535452,
+            "similarity to the sample": 0.8721088062103088,
+            "similarity to the sample, paragraph 1": 0.7155737185312591,
+            "similarity to the sample, paragraph 2": 0.7816623237542906,
+            "similarity to the sample, paragraph 3": 0.7824873224988528
+          },
+          "durationMs": 13317,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3483,
+            "outputTokens": 1180,
+            "embeddingTokens": 280,
+            "spentUsd": 0.0820356
+          }
+        },
+        {
+          "pass": 3,
+          "runKey": "f30daf57-3dd5-44d8-828a-b6d5135b2233",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Jane,\nI hope your week is going smoothly. At Raphie, I work on support that piles up around iGaming payments: payout status, declined deposits, fraud review, and chargebacks. The aim is to resolve the routine cases and keep the risky ones with people.\n\nApexPay Gaming sits across card, ACH and crypto on-ramps, so payout and fraud-review tickets can come from operators and end users at once. Raphie would answer approved status questions from the real case context, guide agents on fraud-review replies, and hand off sensitive cases with an audit trail.\n\nWould you be open to a quick, informal chat about whether this could take pressure off response times, repeat tickets, and agent handle time?\nWarm regards,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "igaming",
+              "companyType": "b2b_platform",
+              "supportMotion": "mixed",
+              "kycAmlIntensity": "high",
+              "operatingRegions": [
+                "US"
+              ],
+              "isCryptoRelated": true,
+              "confidence": 0.15
+            },
+            "treatment": "no_hints"
+          },
+          "passed": true,
+          "email": "Hi Jane,\n\nI hope your week is going smoothly. At Raphie, I work on support that piles up around iGaming payments: payout status, declined deposits, fraud review, and chargebacks. The aim is to resolve the routine cases and keep the risky ones with people.\n\nApexPay Gaming sits across card, ACH and crypto on-ramps, so payout and fraud-review tickets can come from operators and end users at once. Raphie would answer approved status questions from the real case context, guide agents on fraud-review replies, and hand off sensitive cases with an audit trail.\n\nWould you be open to a quick, informal chat about whether this could take pressure off response times, repeat tickets, and agent handle time?\n\nWarm regards,\nRaphie",
+          "body": "I hope your week is going smoothly. At Raphie, I work on support that piles up around iGaming payments: payout status, declined deposits, fraud review, and chargebacks. The aim is to resolve the routine cases and keep the risky ones with people.\n\nApexPay Gaming sits across card, ACH and crypto on-ramps, so payout and fraud-review tickets can come from operators and end users at once. Raphie would answer approved status questions from the real case context, guide agents on fraud-review replies, and hand off sensitive cases with an audit trail.\n\nWould you be open to a quick, informal chat about whether this could take pressure off response times, repeat tickets, and agent handle time?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Jane\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"ApexPay Gaming\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": -0.020127343393364583,
+            "input-output correlation": 0.5465990192225205,
+            "tone alignment, paragraph 1": -0.028590191913645757,
+            "input-output correlation, paragraph 1": 0.45594306414715374,
+            "tone alignment, paragraph 2": -0.03644359917193976,
+            "input-output correlation, paragraph 2": 0.6476823931480267,
+            "tone alignment, paragraph 3": 0.017270936698296324,
+            "input-output correlation, paragraph 3": 0.20275932870203942,
+            "similarity to the sample": 0.8843497545019726,
+            "similarity to the sample, paragraph 1": 0.7049483638211386,
+            "similarity to the sample, paragraph 2": 0.8478668977818542,
+            "similarity to the sample, paragraph 3": 0.8343437095500169
+          },
+          "durationMs": 17585,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3483,
+            "outputTokens": 1703,
+            "embeddingTokens": 292,
+            "spentUsd": 0.10295583999999999
+          }
+        },
+        {
+          "pass": 4,
+          "runKey": "556a9999-2924-40d2-a5bb-46f75734dd5a",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Jane,\nI hope your week is going smoothly. At Raphie, we take on the iGaming support work around payment journeys: payout status, declined deposits, fraud review handoffs, chargeback questions, and the account checks around them. We can resolve approved requests ourselves, guide an agent, or hand off sensitive cases with context and an audit trail.\n\nApexPay Gaming sits in a place where small delays create a lot of contacts, because operators and players both want clear answers when money is pending or under review. For card, ACH and crypto on-ramp flows, we would connect to the systems your team already uses. Then we could answer routine status questions from case data and surface fraud-review context when a person needs to decide.\n\nWould you be open to a short, informal call about whether this could reduce repeat tickets and response times for your team?\nWarm regards,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "igaming",
+              "companyType": "b2b_platform",
+              "supportMotion": "mixed",
+              "kycAmlIntensity": "high",
+              "operatingRegions": [
+                "US"
+              ],
+              "isCryptoRelated": true,
+              "confidence": 0.15
+            },
+            "treatment": "no_hints"
+          },
+          "passed": true,
+          "email": "Hi Jane,\n\nI hope your week is going smoothly. At Raphie, we take on the iGaming support work around payment journeys: payout status, declined deposits, fraud review handoffs, chargeback questions, and the account checks around them. We can resolve approved requests ourselves, guide an agent, or hand off sensitive cases with context and an audit trail.\n\nApexPay Gaming sits in a place where small delays create a lot of contacts, because operators and players both want clear answers when money is pending or under review. For card, ACH and crypto on-ramp flows, we would connect to the systems your team already uses. Then we could answer routine status questions from case data and surface fraud-review context when a person needs to decide.\n\nWould you be open to a short, informal call about whether this could reduce repeat tickets and response times for your team?\n\nWarm regards,\nRaphie",
+          "body": "I hope your week is going smoothly. At Raphie, we take on the iGaming support work around payment journeys: payout status, declined deposits, fraud review handoffs, chargeback questions, and the account checks around them. We can resolve approved requests ourselves, guide an agent, or hand off sensitive cases with context and an audit trail.\n\nApexPay Gaming sits in a place where small delays create a lot of contacts, because operators and players both want clear answers when money is pending or under review. For card, ACH and crypto on-ramp flows, we would connect to the systems your team already uses. Then we could answer routine status questions from case data and surface fraud-review context when a person needs to decide.\n\nWould you be open to a short, informal call about whether this could reduce repeat tickets and response times for your team?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Jane\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"ApexPay Gaming\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": -0.014214165152642178,
+            "input-output correlation": 0.558765305790452,
+            "tone alignment, paragraph 1": -0.032897668396648594,
+            "input-output correlation, paragraph 1": 0.4581954881911612,
+            "tone alignment, paragraph 2": -0.03176359775164145,
+            "input-output correlation, paragraph 2": 0.6284781588556064,
+            "tone alignment, paragraph 3": 0.01295657131289868,
+            "input-output correlation, paragraph 3": 0.2055771435637604,
+            "similarity to the sample": 0.8873654305068134,
+            "similarity to the sample, paragraph 1": 0.7036550830106407,
+            "similarity to the sample, paragraph 2": 0.8085262072232388,
+            "similarity to the sample, paragraph 3": 0.8612371643624304
+          },
+          "durationMs": 13317,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3483,
+            "outputTokens": 1211,
+            "embeddingTokens": 346,
+            "spentUsd": 0.08327692
+          }
+        },
+        {
+          "pass": 5,
+          "runKey": "9817e038-7806-48a1-b928-c717e2d4b4aa",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Jane,\nI know payment support can get noisy quickly. At Raphie, we take on the status checks and policy-bound support work that sit around payouts, failed payments and fraud reviews, while handing sensitive cases to people.\n\nFor ApexPay Gaming, the mix of card, ACH and crypto on-ramps makes automation a good fit because many contacts are urgent but repeatable. Raphie would connect to the systems your team already uses, answer approved payout and review questions from real case data. When risk or compliance needs judgment, it would pass the case to an agent with context and an audit trail.\n\nWould you be open to a short, informal chat about whether this could ease response times, backlog and repeat contacts for your team?\nWarm regards,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "igaming",
+              "companyType": "b2b_platform",
+              "supportMotion": "mixed",
+              "kycAmlIntensity": "high",
+              "operatingRegions": [
+                "US"
+              ],
+              "isCryptoRelated": true,
+              "confidence": 0.15
+            },
+            "treatment": "no_hints"
+          },
+          "passed": true,
+          "email": "Hi Jane,\n\nI know payment support can get noisy quickly. At Raphie, we take on the status checks and policy-bound support work that sit around payouts, failed payments and fraud reviews, while handing sensitive cases to people.\n\nFor ApexPay Gaming, the mix of card, ACH and crypto on-ramps makes automation a good fit because many contacts are urgent but repeatable. Raphie would connect to the systems your team already uses, answer approved payout and review questions from real case data. When risk or compliance needs judgment, it would pass the case to an agent with context and an audit trail.\n\nWould you be open to a short, informal chat about whether this could ease response times, backlog and repeat contacts for your team?\n\nWarm regards,\nRaphie",
+          "body": "I know payment support can get noisy quickly. At Raphie, we take on the status checks and policy-bound support work that sit around payouts, failed payments and fraud reviews, while handing sensitive cases to people.\n\nFor ApexPay Gaming, the mix of card, ACH and crypto on-ramps makes automation a good fit because many contacts are urgent but repeatable. Raphie would connect to the systems your team already uses, answer approved payout and review questions from real case data. When risk or compliance needs judgment, it would pass the case to an agent with context and an audit trail.\n\nWould you be open to a short, informal chat about whether this could ease response times, backlog and repeat contacts for your team?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Jane\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"ApexPay Gaming\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": -0.004623845585199848,
+            "input-output correlation": 0.5328904947868329,
+            "tone alignment, paragraph 1": -0.029388007509630054,
+            "input-output correlation, paragraph 1": 0.4224703764216261,
+            "tone alignment, paragraph 2": -0.01014731139092212,
+            "input-output correlation, paragraph 2": 0.5825785650944415,
+            "tone alignment, paragraph 3": 0.038523342534526384,
+            "input-output correlation, paragraph 3": 0.20934799451989186,
+            "similarity to the sample": 0.8940628390439969,
+            "similarity to the sample, paragraph 1": 0.7027977398832348,
+            "similarity to the sample, paragraph 2": 0.8259731890710884,
+            "similarity to the sample, paragraph 3": 0.7814715735931765
+          },
+          "durationMs": 13651,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3483,
+            "outputTokens": 1186,
+            "embeddingTokens": 292,
+            "spentUsd": 0.08227583999999999
+          }
+        }
+      ],
+      "aggregate": {
+        "runs": 5,
+        "emailShare": 1,
+        "firstDraftPassShare": 1,
+        "scores": {
+          "tone alignment": {
+            "median": -0.020127343393364583,
+            "lowest": -0.024166453893650075,
+            "highest": -0.004623845585199848,
+            "interquartileRange": 0.006812773312576237
+          },
+          "input-output correlation": {
+            "median": 0.558765305790452,
+            "lowest": 0.5328904947868329,
+            "highest": 0.5654303924288367,
+            "interquartileRange": 0.012287203902128008
+          },
+          "tone alignment, paragraph 1": {
+            "median": -0.029632874429577627,
+            "lowest": -0.06691087323285169,
+            "highest": -0.028590191913645757,
+            "interquartileRange": 0.0035096608870185397
+          },
+          "input-output correlation, paragraph 1": {
+            "median": 0.45594306414715374,
+            "lowest": 0.4224703764216261,
+            "highest": 0.4943220994263952,
+            "interquartileRange": 0.008451431946177645
+          },
+          "tone alignment, paragraph 2": {
+            "median": -0.023767873885185337,
+            "lowest": -0.03644359917193976,
+            "highest": -0.01014731139092212,
+            "interquartileRange": 0.01167580489151615
+          },
+          "input-output correlation, paragraph 2": {
+            "median": 0.6231773369208545,
+            "lowest": 0.5825785650944415,
+            "highest": 0.6476823931480267,
+            "interquartileRange": 0.014520117455798065
+          },
+          "tone alignment, paragraph 3": {
+            "median": 0.017270936698296324,
+            "lowest": 0.005916456090838684,
+            "highest": 0.038523342534526384,
+            "interquartileRange": 0.006321890791155249
+          },
+          "input-output correlation, paragraph 3": {
+            "median": 0.2034009965535452,
+            "lowest": 0.20163017601955371,
+            "highest": 0.20934799451989186,
+            "interquartileRange": 0.002817814861720974
+          },
+          "similarity to the sample": {
+            "median": 0.8853055346074202,
+            "lowest": 0.8721088062103088,
+            "highest": 0.8940628390439969,
+            "interquartileRange": 0.0030156760048407616
+          },
+          "similarity to the sample, paragraph 1": {
+            "median": 0.7036550830106407,
+            "lowest": 0.638125181777825,
+            "highest": 0.7155737185312591,
+            "interquartileRange": 0.002150623937903773
+          },
+          "similarity to the sample, paragraph 2": {
+            "median": 0.8100383898835274,
+            "lowest": 0.7816623237542906,
+            "highest": 0.8478668977818542,
+            "interquartileRange": 0.017446981847849652
+          },
+          "similarity to the sample, paragraph 3": {
+            "median": 0.8343437095500169,
+            "lowest": 0.7814715735931765,
+            "highest": 0.8612371643624304,
+            "interquartileRange": 0.06398739181227542
+          }
+        },
+        "passShare": 1,
+        "threeParagraphShare": 1,
+        "checkShares": {
+          "C6: the recipient's first name is in the greeting": 1,
+          "C7: the company's name, or its first word, is in the body": 1,
+          "three paragraphs: introduction, the company's problems, the call to action": 1,
+          "C10, a hint only: the body ends with a question": 1,
+          "no salutation from the model: the body neither greets nor signs off": 1,
+          "the record is whole: every call the run made is stored under its run key": 1
+        },
+        "guardRejections": {
+          "no em dash": 0,
+          "no banned opener": 0,
+          "no fantastic": 0,
+          "one exclamation mark at most": 0,
+          "no repeated first word": 0,
+          "no long sentence": 0,
+          "no salutation in the body": 0
+        },
+        "medianDurationMs": 13317
+      }
+    },
+    {
+      "name": "thin-description",
+      "why": "A description that says little and a helper that says less (the stand-in at low confidence), to show what the writer does when it must lean on its background on the industry.",
+      "inputs": {
+        "recipientName": "Morgan Reyes",
+        "companyName": "Northgate Play",
+        "companyDescription": "An online sportsbook and casino operator.",
+        "tone": "warm"
+      },
+      "helperScenario": "low-confidence",
+      "passes": [
+        {
+          "pass": 1,
+          "runKey": "03d5f3d0-dfa2-4757-aac5-f86d11ecc2c5",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Morgan,\nHope your week is going smoothly. I’m with Raphie, where we automate the player questions that fill sportsbook and casino queues: pending withdrawals, verification holds, bet settlement, bonus terms, and account access. When a case is sensitive, it goes to an agent with the context and audit trail intact.\n\nAs an online sportsbook and casino, Northgate Play is a strong candidate for this because volume is repetitive, but the risk is not. We would connect to the systems you already use, resolve approved requests, guide agents, and hand off complaints, AML concerns, or responsible gambling risks.\n\nWould you be open to a quick informal chat about whether this could help the team feel it in response times, backlog, and repeat tickets?\nWarm regards,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "unknown",
+              "companyType": "unknown",
+              "supportMotion": "unknown",
+              "kycAmlIntensity": "unknown",
+              "operatingRegions": [],
+              "isCryptoRelated": false,
+              "confidence": 0.15
+            },
+            "treatment": "no_hints"
+          },
+          "passed": true,
+          "email": "Hi Morgan,\n\nHope your week is going smoothly. I’m with Raphie, where we automate the player questions that fill sportsbook and casino queues: pending withdrawals, verification holds, bet settlement, bonus terms, and account access. When a case is sensitive, it goes to an agent with the context and audit trail intact.\n\nAs an online sportsbook and casino, Northgate Play is a strong candidate for this because volume is repetitive, but the risk is not. We would connect to the systems you already use, resolve approved requests, guide agents, and hand off complaints, AML concerns, or responsible gambling risks.\n\nWould you be open to a quick informal chat about whether this could help the team feel it in response times, backlog, and repeat tickets?\n\nWarm regards,\nRaphie",
+          "body": "Hope your week is going smoothly. I’m with Raphie, where we automate the player questions that fill sportsbook and casino queues: pending withdrawals, verification holds, bet settlement, bonus terms, and account access. When a case is sensitive, it goes to an agent with the context and audit trail intact.\n\nAs an online sportsbook and casino, Northgate Play is a strong candidate for this because volume is repetitive, but the risk is not. We would connect to the systems you already use, resolve approved requests, guide agents, and hand off complaints, AML concerns, or responsible gambling risks.\n\nWould you be open to a quick informal chat about whether this could help the team feel it in response times, backlog, and repeat tickets?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Morgan\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"Northgate Play\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": 0.002706330083167674,
+            "input-output correlation": 0.46806926433323637,
+            "tone alignment, paragraph 1": -0.010037258016999784,
+            "input-output correlation, paragraph 1": 0.3872408550896909,
+            "tone alignment, paragraph 2": 0.0016468436993170021,
+            "input-output correlation, paragraph 2": 0.5470085293562613,
+            "tone alignment, paragraph 3": 0.033543897861477545,
+            "input-output correlation, paragraph 3": 0.16893188304637036
+          },
+          "durationMs": 14194,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3452,
+            "outputTokens": 1187,
+            "embeddingTokens": 342,
+            "spentUsd": 0.08200683999999998
+          }
+        },
+        {
+          "pass": 2,
+          "runKey": "7542502f-a193-4236-a390-4e1331edd62e",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Morgan,\nI hope your week is going smoothly. I’m writing from Raphie, where we take on the support work that builds up for sportsbooks and online casinos. That usually means player questions about pending withdrawals, verification, bet settlement, bonus terms and account holds, with clean handoffs when a person should step in.\n\nNorthgate Play is in the kind of business where small issues can become repeat contacts quickly, especially around payouts, promotions and live betting. We would connect to the systems already behind the account and ticket queue, answer approved cases with the player’s context, and guide agents on the rest. Sensitive or complaint-like cases would stay with people, with the context and audit trail carried through.\n\nWould you be open to a short, informal call to see whether this could ease response times, repeat contacts and agent pressure?\nWarm regards,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "unknown",
+              "companyType": "unknown",
+              "supportMotion": "unknown",
+              "kycAmlIntensity": "unknown",
+              "operatingRegions": [],
+              "isCryptoRelated": false,
+              "confidence": 0.15
+            },
+            "treatment": "no_hints"
+          },
+          "passed": true,
+          "email": "Hi Morgan,\n\nI hope your week is going smoothly. I’m writing from Raphie, where we take on the support work that builds up for sportsbooks and online casinos. That usually means player questions about pending withdrawals, verification, bet settlement, bonus terms and account holds, with clean handoffs when a person should step in.\n\nNorthgate Play is in the kind of business where small issues can become repeat contacts quickly, especially around payouts, promotions and live betting. We would connect to the systems already behind the account and ticket queue, answer approved cases with the player’s context, and guide agents on the rest. Sensitive or complaint-like cases would stay with people, with the context and audit trail carried through.\n\nWould you be open to a short, informal call to see whether this could ease response times, repeat contacts and agent pressure?\n\nWarm regards,\nRaphie",
+          "body": "I hope your week is going smoothly. I’m writing from Raphie, where we take on the support work that builds up for sportsbooks and online casinos. That usually means player questions about pending withdrawals, verification, bet settlement, bonus terms and account holds, with clean handoffs when a person should step in.\n\nNorthgate Play is in the kind of business where small issues can become repeat contacts quickly, especially around payouts, promotions and live betting. We would connect to the systems already behind the account and ticket queue, answer approved cases with the player’s context, and guide agents on the rest. Sensitive or complaint-like cases would stay with people, with the context and audit trail carried through.\n\nWould you be open to a short, informal call to see whether this could ease response times, repeat contacts and agent pressure?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Morgan\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"Northgate Play\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": 0.009165780283308611,
+            "input-output correlation": 0.43586921477411184,
+            "tone alignment, paragraph 1": -0.013312446200022643,
+            "input-output correlation, paragraph 1": 0.4016030208197586,
+            "tone alignment, paragraph 2": 0.00034137500991388015,
+            "input-output correlation, paragraph 2": 0.4742238224795425,
+            "tone alignment, paragraph 3": 0.03162077908497374,
+            "input-output correlation, paragraph 3": 0.148851433542292
+          },
+          "durationMs": 8980,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3452,
+            "outputTokens": 686,
+            "embeddingTokens": 332,
+            "spentUsd": 0.06196664
+          }
+        },
+        {
+          "pass": 3,
+          "runKey": "f71ab3f6-7f83-4fed-adad-5da013213249",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Morgan,\nHope your week is going smoothly. I’m with Raphie, and we take on the sportsbook and casino contacts that fill a support queue: withdrawals, KYC holds, bonus questions and bet settlement disputes.\n\nFor an operator like Northgate Play, the hard part is that many tickets are repetitive, but the risky ones need careful handoff and a clear record. Raphie can resolve approved requests from account data, guide agents while they work, and pass sensitive cases to people with the context already gathered.\n\nWould you be open to a short, informal call to see whether this could help the team bring down response times and repeat tickets?\nWarm regards,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "unknown",
+              "companyType": "unknown",
+              "supportMotion": "unknown",
+              "kycAmlIntensity": "unknown",
+              "operatingRegions": [],
+              "isCryptoRelated": false,
+              "confidence": 0.15
+            },
+            "treatment": "no_hints"
+          },
+          "passed": true,
+          "email": "Hi Morgan,\n\nHope your week is going smoothly. I’m with Raphie, and we take on the sportsbook and casino contacts that fill a support queue: withdrawals, KYC holds, bonus questions and bet settlement disputes.\n\nFor an operator like Northgate Play, the hard part is that many tickets are repetitive, but the risky ones need careful handoff and a clear record. Raphie can resolve approved requests from account data, guide agents while they work, and pass sensitive cases to people with the context already gathered.\n\nWould you be open to a short, informal call to see whether this could help the team bring down response times and repeat tickets?\n\nWarm regards,\nRaphie",
+          "body": "Hope your week is going smoothly. I’m with Raphie, and we take on the sportsbook and casino contacts that fill a support queue: withdrawals, KYC holds, bonus questions and bet settlement disputes.\n\nFor an operator like Northgate Play, the hard part is that many tickets are repetitive, but the risky ones need careful handoff and a clear record. Raphie can resolve approved requests from account data, guide agents while they work, and pass sensitive cases to people with the context already gathered.\n\nWould you be open to a short, informal call to see whether this could help the team bring down response times and repeat tickets?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Morgan\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"Northgate Play\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": 0.007140084813538228,
+            "input-output correlation": 0.42534301750273984,
+            "tone alignment, paragraph 1": -0.0026884682263266235,
+            "input-output correlation, paragraph 1": 0.36406715793269756,
+            "tone alignment, paragraph 2": -0.004306290370343302,
+            "input-output correlation, paragraph 2": 0.3726333154096184,
+            "tone alignment, paragraph 3": 0.0034403457510120417,
+            "input-output correlation, paragraph 3": 0.1944955341183631
+          },
+          "durationMs": 10254,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3452,
+            "outputTokens": 852,
+            "embeddingTokens": 258,
+            "spentUsd": 0.06860516
+          }
+        },
+        {
+          "pass": 4,
+          "runKey": "de99f435-81cd-446b-af69-504039f2b85a",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Morgan,\nI hope the support queue is behaving today. At Raphie, I work on the sportsbook and casino contacts that tend to pile up: pending withdrawals, verification holds, bonus questions and bet settlement disputes. The aim is to resolve the routine ones, and hand the sensitive ones to an agent with the context intact.\n\nAs an online sportsbook and casino, Northgate Play is a good candidate for automation because many contacts are policy-led but still account-specific. Raphie can contain approved cases, guide agents while they work, and pass anything risky or unclear to a human with a full trail.\n\nWould you be open to a quick, informal call to see whether this could ease response times and repeat contacts?\nWarm regards,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "unknown",
+              "companyType": "unknown",
+              "supportMotion": "unknown",
+              "kycAmlIntensity": "unknown",
+              "operatingRegions": [],
+              "isCryptoRelated": false,
+              "confidence": 0.15
+            },
+            "treatment": "no_hints"
+          },
+          "passed": true,
+          "email": "Hi Morgan,\n\nI hope the support queue is behaving today. At Raphie, I work on the sportsbook and casino contacts that tend to pile up: pending withdrawals, verification holds, bonus questions and bet settlement disputes. The aim is to resolve the routine ones, and hand the sensitive ones to an agent with the context intact.\n\nAs an online sportsbook and casino, Northgate Play is a good candidate for automation because many contacts are policy-led but still account-specific. Raphie can contain approved cases, guide agents while they work, and pass anything risky or unclear to a human with a full trail.\n\nWould you be open to a quick, informal call to see whether this could ease response times and repeat contacts?\n\nWarm regards,\nRaphie",
+          "body": "I hope the support queue is behaving today. At Raphie, I work on the sportsbook and casino contacts that tend to pile up: pending withdrawals, verification holds, bonus questions and bet settlement disputes. The aim is to resolve the routine ones, and hand the sensitive ones to an agent with the context intact.\n\nAs an online sportsbook and casino, Northgate Play is a good candidate for automation because many contacts are policy-led but still account-specific. Raphie can contain approved cases, guide agents while they work, and pass anything risky or unclear to a human with a full trail.\n\nWould you be open to a quick, informal call to see whether this could ease response times and repeat contacts?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Morgan\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"Northgate Play\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": -0.002001962942543789,
+            "input-output correlation": 0.3812776910885513,
+            "tone alignment, paragraph 1": -0.017527831491763124,
+            "input-output correlation, paragraph 1": 0.32977307321562854,
+            "tone alignment, paragraph 2": -0.004607802120725202,
+            "input-output correlation, paragraph 2": 0.4952209559299713,
+            "tone alignment, paragraph 3": 0.009239050270115345,
+            "input-output correlation, paragraph 3": 0.18018599214558095
+          },
+          "durationMs": 13378,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3452,
+            "outputTokens": 1180,
+            "embeddingTokens": 284,
+            "spentUsd": 0.08172568000000001
+          }
+        },
+        {
+          "pass": 5,
+          "runKey": "7c1b37e4-e2e5-4ac5-8766-8f3892af6cd6",
+          "drafts": [
+            {
+              "number": 1,
+              "passed": true,
+              "email": "Hi Morgan,\nI hope your week is going smoothly. I’m with Raphie, which takes on the support work that fills a sportsbook and casino queue: withdrawals, KYC holds, bet settlement, bonus terms, and account checks. It can resolve approved requests itself, or give agents the account context and next step when a person should handle it.\n\nNorthgate Play is the kind of operator where support demand can rise quickly with game days, payment delays, and verification questions. Raphie would connect to the systems your team already uses, answer from the player’s real account, and hand off sensitive cases with a clear audit trail.\n\nWould you be open to an informal chat about whether this could move the numbers your team watches, like response time, backlog, and repeat contacts?\nWarm regards,\nRaphie",
+              "verdicts": [
+                {
+                  "condition": "no em dash",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no banned opener",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no fantastic",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "one exclamation mark at most",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no repeated first word",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no long sentence",
+                  "passed": true,
+                  "issues": []
+                },
+                {
+                  "condition": "no salutation in the body",
+                  "passed": true,
+                  "issues": []
+                }
+              ]
+            }
+          ],
+          "helper": {
+            "hints": {
+              "vertical": "unknown",
+              "companyType": "unknown",
+              "supportMotion": "unknown",
+              "kycAmlIntensity": "unknown",
+              "operatingRegions": [],
+              "isCryptoRelated": false,
+              "confidence": 0.15
+            },
+            "treatment": "no_hints"
+          },
+          "passed": true,
+          "email": "Hi Morgan,\n\nI hope your week is going smoothly. I’m with Raphie, which takes on the support work that fills a sportsbook and casino queue: withdrawals, KYC holds, bet settlement, bonus terms, and account checks. It can resolve approved requests itself, or give agents the account context and next step when a person should handle it.\n\nNorthgate Play is the kind of operator where support demand can rise quickly with game days, payment delays, and verification questions. Raphie would connect to the systems your team already uses, answer from the player’s real account, and hand off sensitive cases with a clear audit trail.\n\nWould you be open to an informal chat about whether this could move the numbers your team watches, like response time, backlog, and repeat contacts?\n\nWarm regards,\nRaphie",
+          "body": "I hope your week is going smoothly. I’m with Raphie, which takes on the support work that fills a sportsbook and casino queue: withdrawals, KYC holds, bet settlement, bonus terms, and account checks. It can resolve approved requests itself, or give agents the account context and next step when a person should handle it.\n\nNorthgate Play is the kind of operator where support demand can rise quickly with game days, payment delays, and verification questions. Raphie would connect to the systems your team already uses, answer from the player’s real account, and hand off sensitive cases with a clear audit trail.\n\nWould you be open to an informal chat about whether this could move the numbers your team watches, like response time, backlog, and repeat contacts?",
+          "paragraphCount": 3,
+          "checks": [
+            {
+              "name": "C6: the recipient's first name is in the greeting",
+              "passed": true,
+              "detail": "\"Morgan\" greeted"
+            },
+            {
+              "name": "C7: the company's name, or its first word, is in the body",
+              "passed": true,
+              "detail": "\"Northgate Play\" named"
+            },
+            {
+              "name": "three paragraphs: introduction, the company's problems, the call to action",
+              "passed": true,
+              "detail": "3 paragraphs"
+            },
+            {
+              "name": "C10, a hint only: the body ends with a question",
+              "passed": true,
+              "detail": "ends with a question"
+            },
+            {
+              "name": "no salutation from the model: the body neither greets nor signs off",
+              "passed": true,
+              "detail": "none"
+            },
+            {
+              "name": "the record is whole: every call the run made is stored under its run key",
+              "passed": true,
+              "detail": "1 helper attempt(s), 1 answered writing call(s) for 1 draft(s)"
+            }
+          ],
+          "scores": {
+            "tone alignment": 0.0036550647314493867,
+            "input-output correlation": 0.43722325133804574,
+            "tone alignment, paragraph 1": -0.008997412277241768,
+            "input-output correlation, paragraph 1": 0.3654597017052147,
+            "tone alignment, paragraph 2": -0.02487537850603222,
+            "input-output correlation, paragraph 2": 0.4826296503227815,
+            "tone alignment, paragraph 3": 0.0507609475688201,
+            "input-output correlation, paragraph 3": 0.1816882621505635
+          },
+          "durationMs": 10597,
+          "usage": {
+            "writingCalls": 1,
+            "writingAttempts": 1,
+            "embeddingCalls": 1,
+            "inputTokens": 3452,
+            "outputTokens": 1020,
+            "embeddingTokens": 310,
+            "spentUsd": 0.0753262
+          }
+        }
+      ],
+      "aggregate": {
+        "runs": 5,
+        "emailShare": 1,
+        "firstDraftPassShare": 1,
+        "scores": {
+          "tone alignment": {
+            "median": 0.0036550647314493867,
+            "lowest": -0.002001962942543789,
+            "highest": 0.009165780283308611,
+            "interquartileRange": 0.004433754730370554
+          },
+          "input-output correlation": {
+            "median": 0.43586921477411184,
+            "lowest": 0.3812776910885513,
+            "highest": 0.46806926433323637,
+            "interquartileRange": 0.011880233835305898
+          },
+          "tone alignment, paragraph 1": {
+            "median": -0.010037258016999784,
+            "lowest": -0.017527831491763124,
+            "highest": -0.0026884682263266235,
+            "interquartileRange": 0.004315033922780875
+          },
+          "input-output correlation, paragraph 1": {
+            "median": 0.3654597017052147,
+            "lowest": 0.32977307321562854,
+            "highest": 0.4016030208197586,
+            "interquartileRange": 0.023173697156993356
+          },
+          "tone alignment, paragraph 2": {
+            "median": -0.004306290370343302,
+            "lowest": -0.02487537850603222,
+            "highest": 0.0016468436993170021,
+            "interquartileRange": 0.004949177130639082
+          },
+          "input-output correlation, paragraph 2": {
+            "median": 0.4826296503227815,
+            "lowest": 0.3726333154096184,
+            "highest": 0.5470085293562613,
+            "interquartileRange": 0.020997133450428807
+          },
+          "tone alignment, paragraph 3": {
+            "median": 0.03162077908497374,
+            "lowest": 0.0034403457510120417,
+            "highest": 0.0507609475688201,
+            "interquartileRange": 0.0243048475913622
+          },
+          "input-output correlation, paragraph 3": {
+            "median": 0.18018599214558095,
+            "lowest": 0.148851433542292,
+            "highest": 0.1944955341183631,
+            "interquartileRange": 0.012756379104193138
+          }
+        },
+        "passShare": 1,
+        "threeParagraphShare": 1,
+        "checkShares": {
+          "C6: the recipient's first name is in the greeting": 1,
+          "C7: the company's name, or its first word, is in the body": 1,
+          "three paragraphs: introduction, the company's problems, the call to action": 1,
+          "C10, a hint only: the body ends with a question": 1,
+          "no salutation from the model: the body neither greets nor signs off": 1,
+          "the record is whole: every call the run made is stored under its run key": 1
+        },
+        "guardRejections": {
+          "no em dash": 0,
+          "no banned opener": 0,
+          "no fantastic": 0,
+          "one exclamation mark at most": 0,
+          "no repeated first word": 0,
+          "no long sentence": 0,
+          "no salutation in the body": 0
+        },
+        "medianDurationMs": 10597
+      }
+    }
+  ],
+  "totals": {
+    "writingCalls": 15,
+    "writingAttempts": 15,
+    "embeddingCalls": 16,
+    "inputTokens": 52175,
+    "outputTokens": 14713,
+    "embeddingTokens": 5444,
+    "spentUsd": 1.1103788799999996
+  }
+}

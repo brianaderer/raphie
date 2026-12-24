@@ -159,6 +159,10 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Change log
 
+- 2026-12-23: `main` at `81dcb43` joined this line, in the merge commit that adds this entry.
+  Main's `write-email` now ends with no email when the helper fails and prints that failure with
+  its attempts; that print removes the secret values too, as the model's failure does (a test in
+  `tests/cli/email-outcome.test.ts`, seen to fail with the values not passed).
 - 2026-12-23: In the commit that adds this entry: a failed request's message and its attempts'
   lines are printed with the secret values removed; a key a service repeated in its error body
   was printed on standard error (reproduced with `test-model` and a stand-in answering 401).

@@ -26,8 +26,8 @@ import type { PassReport, SuiteReport } from "./suite-report.ts";
 
 /**
  * The smoke command (plans/15-smoke-and-evals.md, The command): runs the real email graph a set
- * number of passes over the cases chosen, against the live model and the real helper, scores
- * every email, and writes the results folder. It is never run by `npm test`.
+ * number of passes over the cases chosen, against the live model and the tool's own stand-in
+ * helper playing each case's named answer, scores every email, and writes the results folder. It is never run by `npm test`.
  *
  *   npm run smoke -- [--cases <name,...>] [--passes <n>] [--limit-usd <dollars>]
  *
@@ -53,6 +53,7 @@ export class NotReadyError extends Error {}
 
 interface Readied {
   settings: Settings;
+  environment: Environment;
   cases: SmokeCase[];
   passesPerCase: number;
   provider: OpenAiProvider;
@@ -105,8 +106,9 @@ function readiedFrom(commandLine: string[], environment: Environment): Readied {
   const provider = providerFrom(environment, { apiKey, embeddingModel });
   return {
     settings,
+    environment,
     cases: chosenCases(
-      readCases(),
+      readCases(smoke.casesDirectory),
       options.cases?.split(",").map((name) => name.trim()),
     ),
     passesPerCase: passesOf(options.passes, smoke.passesPerCase),
@@ -159,7 +161,6 @@ function reportOf(readied: Readied, startedAt: Date, outcome: SuiteOutcome): Sui
       writing: [...readied.provider.models],
       embedding: [...readied.provider.embeddingModels],
     },
-    helperUrl: readied.settings.helperUrl,
     ...outcome,
   };
 }

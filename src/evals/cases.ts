@@ -3,13 +3,15 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { type EmailInputs, Tone } from "../agent/email-state.ts";
+import { SCENARIOS, type StandInScenario } from "../cli/stub-flag.ts";
 import { bodyOfEmail } from "./paragraphs.ts";
 
 /**
  * The smoke suite's cases (plans/15-smoke-and-evals.md, The cases): one file per case under
- * evals/cases/, holding the four inputs a person types and, for a case compared with one of the
- * brief's example emails, the name of its sample under evals/samples/. Only the inputs reach the
- * email graph, by the same path a person's answers do. A sample is a reference text for the
+ * evals/cases/, holding the four inputs a person types, the scenario the helper's stand-in plays
+ * for it (plans/06-helper-stub.md) and, for a case compared with one of the brief's example
+ * emails, the name of its sample under evals/samples/. Only the inputs reach the email graph, by
+ * the same path a person's answers do, and the hints reach it from the stand-in as from a helper. A sample is a reference text for the
  * scores and never enters a prompt (AGENTS.md, rule 9).
  */
 
@@ -25,6 +27,8 @@ export interface SmokeCase {
   /** Why the case exists, for the report. */
   why: string;
   inputs: EmailInputs;
+  /** The answer the helper's stand-in plays on every pass of the case. */
+  helperScenario: StandInScenario;
   sample?: Sample;
 }
 
@@ -42,6 +46,11 @@ const CASE_FILE_ENDING = ".json";
 
 const CASE_FILE = z.object({
   why: z.string().min(1),
+  helperScenario: z
+    .string({ error: `helperScenario must name one of: ${SCENARIOS.join(", ")}` })
+    .refine((scenario) => SCENARIOS.includes(scenario), {
+      error: `helperScenario must name one of: ${SCENARIOS.join(", ")}`,
+    }),
   inputs: z.object({
     recipientName: z.string().min(1),
     companyName: z.string().min(1),
@@ -51,12 +60,12 @@ const CASE_FILE = z.object({
   sample: z.string().min(1).optional(),
 });
 
-/** Every case, in the order of their names. */
-export function readCases(): SmokeCase[] {
-  return readdirSync(CASES_FOLDER)
+/** Every case in the folder (evals/cases/ unless another is given), in the order of their names. */
+export function readCases(folder: string = CASES_FOLDER): SmokeCase[] {
+  return readdirSync(folder)
     .filter((file) => file.endsWith(CASE_FILE_ENDING))
     .sort()
-    .map((file) => caseOf(join(CASES_FOLDER, file)));
+    .map((file) => caseOf(join(folder, file)));
 }
 
 /** The cases named, in the order named; every case when none is. */
@@ -72,11 +81,14 @@ export function chosenCases(
 }
 
 function caseOf(path: string): SmokeCase {
-  const { why, inputs, sample } = CASE_FILE.parse(JSON.parse(readFileSync(path, "utf8")));
-  const name = basename(path, CASE_FILE_ENDING);
-  return sample === undefined
-    ? { name, why, inputs }
-    : { name, why, inputs, sample: sampleOf(sample) };
+  const file = CASE_FILE.parse(JSON.parse(readFileSync(path, "utf8")));
+  const stated = {
+    name: basename(path, CASE_FILE_ENDING),
+    why: file.why,
+    inputs: file.inputs,
+    helperScenario: file.helperScenario as StandInScenario,
+  };
+  return file.sample === undefined ? stated : { ...stated, sample: sampleOf(file.sample) };
 }
 
 function sampleOf(name: string): Sample {

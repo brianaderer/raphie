@@ -3,8 +3,10 @@ import { EveryDraftRejectedError } from "../../src/agent/email-errors.ts";
 import type { WrittenEmail } from "../../src/agent/email-graph.ts";
 import { showEmail, showFailure } from "../../src/cli/email-outcome.ts";
 import { ConditionCouldNotRunError } from "../../src/guards/guards.ts";
+import { HelperUnavailableError } from "../../src/helper/helper-client.ts";
 import type { ModelCandidate } from "../../src/model/chooser.ts";
 import { ModelAnswerEmptyError } from "../../src/model/handler.ts";
+import type { AttemptRecord } from "../../src/requester/requester.ts";
 
 // A condition whose own code raises cannot be caused from outside the process, so this path is
 // driven through the function write-email calls when its run fails.
@@ -78,6 +80,15 @@ describe("what write-email and resume print, when the model repeated the key", (
     const failure = new EveryDraftRejectedError(lastDraft, 3);
     const printed = everythingPrintedBy(() => showFailure(failure, "run-1", [KEY]));
     expect(printed).toContain(`Your key is ${HIDDEN}.`);
+    expect(printed).not.toContain(KEY);
+  });
+
+  test("a helper's failure is printed without the key", () => {
+    const attempt = { attempt: 1, status: 503, error: `refused ${KEY}` } as AttemptRecord;
+    const failure = new HelperUnavailableError(`unavailable ${KEY}`, [attempt]);
+    const printed = everythingPrintedBy(() => showFailure(failure, "run-1", [KEY]));
+    expect(printed).toContain(`unavailable ${HIDDEN}`);
+    expect(printed).toContain(`refused ${HIDDEN}`);
     expect(printed).not.toContain(KEY);
   });
 });

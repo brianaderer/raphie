@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { type Checkpointer, checkpointerFor } from "../../src/agent/checkpointer.ts";
 import { HintTreatment } from "../../src/agent/confidence.ts";
 import { EveryDraftRejectedError, ModelFailedError } from "../../src/agent/email-errors.ts";
+import { resumeEmail } from "../../src/agent/email-graph.ts";
 import { Tone } from "../../src/agent/email-state.ts";
 import { toneText } from "../../src/agent/prompt/tone.ts";
 import { Database } from "../../src/database/database.ts";
@@ -12,6 +13,7 @@ import { applyMigrations } from "../../src/database/migrations.ts";
 import { EventName } from "../../src/events/events.ts";
 import { BRIEF_CONDITIONS } from "../../src/guards/conditions/brief-conditions.ts";
 import { ConditionCouldNotRunError, Guards } from "../../src/guards/guards.ts";
+import { HelperUnavailableError } from "../../src/helper/helper-client.ts";
 import { createTestDatabase, failOnConnectionLost, runQuery } from "../support/database.ts";
 import {
   EM_DASH_BODY,
@@ -101,7 +103,6 @@ describe("a run whose first draft passes", () => {
       runKey: run.runKey,
       drafts: 1,
       helper: {
-        kind: "answered",
         hints: HIGH_CONFIDENCE_HINTS,
         treatment: HintTreatment.KnownFacts,
       },
@@ -138,18 +139,44 @@ describe("a run whose first draft passes", () => {
 });
 
 describe("a helper that fails after the requester's retries", () => {
-  test("still gives an email, and the run says there were no hints and why", async () => {
-    const { events, write } = runAgainst(
+  test("ends the run with the helper's failure, carrying every attempt", async () => {
+    const { write } = runAgainst(await rigWith([modelWriting(PASSING_BODY)], [HELPER_UNAVAILABLE]));
+    const failure = await failureOf(write());
+    expect(failure).toBeInstanceOf(HelperUnavailableError);
+    expect((failure as HelperUnavailableError).message).toMatch(/3 attempt/);
+    expect((failure as HelperUnavailableError).attempts).toHaveLength(
+      QUICK_HELPER_POLICY.maxAttempts,
+    );
+  });
+
+  test("never asks the model to write", async () => {
+    const { write } = runAgainst(await rigWith([modelWriting(PASSING_BODY)], [HELPER_UNAVAILABLE]));
+    await failureOf(write());
+    expect(rig.model.received).toHaveLength(0);
+    expect(rig.embeddings.received).toHaveLength(0);
+  });
+
+  test("the run is recorded as failed, with why", async () => {
+    const { run, write } = runAgainst(
       await rigWith([modelWriting(PASSING_BODY)], [HELPER_UNAVAILABLE]),
     );
-    const written = await write();
-    expect(written.email).toBe(PASSING_EMAIL);
-    expect(written.helper).toMatchObject({
-      kind: "failed",
-      reason: expect.stringMatching(/3 attempt/),
-    });
-    expect(rig.helper.received).toHaveLength(QUICK_HELPER_POLICY.maxAttempts);
-    expect(events.map((event) => event.name)).toContain(EventName.HintsUnavailable);
+    await failureOf(write());
+    const [row] = await runQuery(
+      databaseUrl,
+      "select status, failure from pipeline_runs where run_key = $1",
+      [run.runKey],
+    );
+    expect(row).toEqual({ status: "failed", failure: expect.stringMatching(/3 attempt/) });
+  });
+
+  test("resumed under its key, the helper is asked again and the email is written", async () => {
+    const stillFailing = [HELPER_UNAVAILABLE, HELPER_UNAVAILABLE, HELPER_UNAVAILABLE];
+    const { run, parts, write } = runAgainst(
+      await rigWith([modelWriting(PASSING_BODY)], [...stillFailing, HELPER_ANSWERING]),
+    );
+    await failureOf(write());
+    expect((await resumeEmail({ runKey: run.runKey }, parts)).email).toBe(PASSING_EMAIL);
+    expect(rig.helper.received).toHaveLength(stillFailing.length + 1);
   });
 });
 
@@ -392,11 +419,23 @@ describe("the run's record", () => {
     ]);
   });
 
-  test("holds the calls of a run that failed, the helper's failure included", async () => {
-    const { run, write } = runAgainst(await rigWith([MODEL_UNAVAILABLE], [HELPER_UNAVAILABLE]));
+  test("holds the calls of a run the model failed, each attempt under its step", async () => {
+    const { run, write } = runAgainst(await rigWith([MODEL_UNAVAILABLE]));
     await failureOf(write());
     const steps = (await storedSteps(run.runKey)).map(([step]) => step);
-    expect(steps).toEqual(["hints", "hints", "hints", "write", "write", "write"]);
+    expect(steps).toEqual(["hints", "write", "write", "write"]);
+  });
+
+  test("holds every attempt at the helper of a run the helper failed", async () => {
+    const { run, write } = runAgainst(
+      await rigWith([modelWriting(PASSING_BODY)], [HELPER_UNAVAILABLE]),
+    );
+    await failureOf(write());
+    expect(await storedSteps(run.runKey)).toEqual([
+      ["hints", "helper", 1, 503],
+      ["hints", "helper", 2, 503],
+      ["hints", "helper", 3, 503],
+    ]);
   });
 
   test("stores what was sent to the helper exactly", async () => {

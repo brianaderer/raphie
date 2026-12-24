@@ -72,8 +72,11 @@ export interface Settings {
   requestPolicy: RequestPolicy;
   log: LogSettings;
   database: DatabaseSettings;
-  /** The go-to-market helper endpoint the tool calls. */
-  helperUrl: string;
+  /**
+   * An address a person set for the helper. Unset, the tool asks its own stand-in helper
+   * (plans/06-helper-stub.md); the program holds no address of its own.
+   */
+  helperUrl?: string;
   helperConfidenceLines: ConfidenceLines;
   /** A helper attempt that takes longer than this raises an alert (plans/08-alerts.md). */
   helperSlowAlertMs: number;
@@ -114,6 +117,7 @@ const OPENAI_PROMPT_CACHING_VARIABLE = "OPENAI_PROMPT_CACHING";
 const SWITCHED_ON = "on";
 const SWITCHED_OFF = "off";
 const HELPER_URL_VARIABLE = "HELPER_URL";
+const HELPER_STUB_VARIABLE = "HELPER_STUB";
 const DATABASE_URL_VARIABLE = "DATABASE_URL";
 const HOLD_RANGE_VARIABLES: Record<keyof HoldRange, string> = {
   shortestMs: "HELPER_MOCK_SHORTEST_HOLD_MS",
@@ -139,9 +143,6 @@ const HELPER_SLOW_ALERT_VARIABLE = "HELPER_SLOW_ALERT_MS";
 const DEFAULT_MAX_DRAFTS = 3;
 const MAX_DRAFTS_VARIABLE = "GUARDS_MAX_DRAFTS";
 const DECIMAL_NUMBER = /^\d+(\.\d+)?$/;
-const REAL_HELPER_URL =
-  "https://code-challenge-basic-463015353641.us-central1.run.app/company-analysis";
-
 const WHOLE_NUMBER_ABOVE_ZERO = /^[1-9]\d*$/;
 
 /** Every variable whose value is a secret. A new service's key is added here and nowhere else. */
@@ -200,7 +201,7 @@ export function readSettings(environment: Environment): Settings {
     requestPolicy: readRequestPolicy(environment),
     log: readLogSettings(environment),
     database: readDatabaseSettings(environment),
-    helperUrl: readUrl(environment, HELPER_URL_VARIABLE) ?? REAL_HELPER_URL,
+    helperUrl: readUrl(environment, HELPER_URL_VARIABLE),
     helperConfidenceLines: readConfidenceLines(environment),
     helperSlowAlertMs: readWholeNumber(
       environment,
@@ -209,6 +210,21 @@ export function readSettings(environment: Environment): Settings {
     ),
     maxDrafts: readWholeNumber(environment, MAX_DRAFTS_VARIABLE, DEFAULT_MAX_DRAFTS),
   };
+}
+
+/**
+ * The scenario the helper's stand-in is to play (plans/06-helper-stub.md), or none when the
+ * variable is unset. The caller says which scenarios there are, so this module knows nothing of
+ * the stand-in.
+ */
+export function readHelperStubScenario(
+  environment: Environment,
+  scenarios: readonly string[],
+): string | undefined {
+  const value = environment[HELPER_STUB_VARIABLE];
+  if (value === undefined || value === "") return undefined;
+  if (scenarios.includes(value)) return value;
+  throw new InvalidSettingError(HELPER_STUB_VARIABLE, value, `one of: ${scenarios.join(", ")}`);
 }
 
 /** Kept apart from readSettings so that a command which needs no key runs without one. */
@@ -430,6 +446,8 @@ export interface SmokeSettings {
   prices: Record<string, ModelPrice>;
   /** Where each suite run's results folder is made. */
   resultsDirectory: string;
+  /** A folder of case files to run in place of the suite's own; absent when unset. */
+  casesDirectory?: string;
 }
 
 const SMOKE_PASSES_VARIABLE = "SMOKE_PASSES_PER_CASE";
@@ -439,6 +457,7 @@ const SMOKE_LIMIT_VARIABLE = "SMOKE_LIMIT_USD";
 const SMOKE_PRICES_VARIABLE = "SMOKE_PRICES";
 const SMOKE_RESULTS_VARIABLE = "SMOKE_RESULTS_DIRECTORY";
 const DEFAULT_SMOKE_RESULTS = "evals/results";
+const SMOKE_CASES_VARIABLE = "SMOKE_CASES_DIRECTORY";
 const PRICE_ENTRY = /^([^=\s]+)=(\d+(?:\.\d+)?)(?:\/(\d+(?:\.\d+)?))?$/;
 const PRICES_EXPECTED =
   "a list such as gpt-5.5=1.25/10,text-embedding-3-small=0.02: each model, =, its dollars per million input tokens, and / its dollars per million output tokens when it writes";
@@ -450,6 +469,9 @@ export function readSmokeSettings(environment: Environment): SmokeSettings {
     ...(limitUsd === undefined ? {} : { limitUsd }),
     prices: readPrices(environment[SMOKE_PRICES_VARIABLE]),
     resultsDirectory: environment[SMOKE_RESULTS_VARIABLE] || DEFAULT_SMOKE_RESULTS,
+    ...(environment[SMOKE_CASES_VARIABLE]
+      ? { casesDirectory: environment[SMOKE_CASES_VARIABLE] }
+      : {}),
   };
 }
 

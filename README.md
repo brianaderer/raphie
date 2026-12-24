@@ -56,9 +56,10 @@ from https://platform.openai.com/api-keys. Everything else in the file is option
 
 ### 3. Write an email
 
-This needs the key from step 2, uses the network, and is charged to your OpenAI account. It asks a
-stand-in on your own machine in place of the go-to-market helper, which was answering only errors
-on 2026-12-23 (`docs/helper-endpoint-outage.md`):
+This needs the key from step 2, uses the network, and is charged to your OpenAI account. For the
+go-to-market helper the tool asks its own stand-in helper, a small server it starts on your
+machine for the run and stops at the end. Here the stand-in plays a fixed answer with high
+confidence, so the run is the same every time:
 
 ```bash
 npm run cli -- --helper-stub high-confidence
@@ -79,6 +80,7 @@ tool also sets up its own Postgres in `data/postgres`, which takes a few seconds
 
 ```
 Run: 2365169b-576b-4b24-94b5-c7e08cf64110
+The helper's stand-in is answering, playing "high-confidence".
 Asking the helper about Riverline Sportsbook. Waiting up to 60 seconds in all, at most 20 for each attempt.
 Hints: confidence 0.85, so every hint is given as fact.
 Draft 1: writing
@@ -104,8 +106,54 @@ the file too. The four answers can be given as options instead:
 npm run cli -- --helper-stub high-confidence write-email --recipient 'Jordan Quill' --company 'Riverline Sportsbook' --description 'A sportsbook with many settlement questions on weekend fixtures' --tone direct
 ```
 
+**With nothing named, the stand-in plays `modelled`.** `npm run cli -- write-email` with no flag
+asks the stand-in in its `modelled` scenario, which asks a real model about the company (one more
+paid call) and may take some seconds; you then see `Still waiting on the helper` before the
+`Hints:` line. To have every run use another scenario, set `HELPER_STUB=<scenario>` in `.env`;
+`--helper-stub <scenario>` before the command wins for one run. The scenarios are listed under
+[Commands](#commands).
+
+**When the helper is unavailable, no email is written.** When the helper gives no usable answer
+after the tool's retries (it answers 503 every time, or never answers), the tool writes no
+email: it reports the failure and ends with exit code 1, and the model is never asked. To see
+it, run the same command with the stand-in always unavailable:
+
+```bash
+npm run cli -- --helper-stub always-unavailable write-email --recipient 'Jordan Quill' --company 'Riverline Sportsbook' --description 'A sportsbook with many settlement questions on weekend fixtures' --tone direct
+```
+
+You should see nothing on standard output, and this on standard error, with your own key, port,
+times and path, after about two seconds of retries:
+
+```
+Run: dafabe5c-ad7c-4a6e-9225-5441b07b09c4
+The helper's stand-in is answering, playing "always-unavailable".
+Asking the helper about Riverline Sportsbook. Waiting up to 60 seconds in all, at most 20 for each attempt.
+· helper, attempt 1: answered, unavailable (503), 10 ms
+ALERT  helper  failed  http://127.0.0.1:58429/company-analysis  10 ms  attempt 1: answered, unavailable (503)
+· helper, retry in 575 ms
+· helper, attempt 2: answered, unavailable (503), 3 ms
+ALERT  helper  failed  http://127.0.0.1:58429/company-analysis  3 ms  attempt 2: answered, unavailable (503)
+· helper, retry in 854 ms
+· helper, attempt 3: answered, unavailable (503), 3 ms
+ALERT  helper  failed  http://127.0.0.1:58429/company-analysis  3 ms  attempt 3: answered, unavailable (503)
+No email: the helper was unavailable, and no email is written without its answer.
+No usable answer after 3 attempt(s): answered, unavailable.
+  attempt 1: answered, unavailable (503), 10 ms  {"error":"Failed to analyze company go-to-market hints","message":"API service temporarily unavailable"}
+  attempt 2: answered, unavailable (503), 3 ms  {"error":"Failed to analyze company go-to-market hints","message":"API service temporarily unavailable"}
+  attempt 3: answered, unavailable (503), 3 ms  {"error":"Failed to analyze company go-to-market hints","message":"API service temporarily unavailable"}
+To resume it: npm run cli -- resume dafabe5c-ad7c-4a6e-9225-5441b07b09c4
+Run: dafabe5c-ad7c-4a6e-9225-5441b07b09c4
+Log: /path/to/raphie/logs/2026-12-23.log
+```
+
+A helper that answers with a low `confidence` is a different case: it answered, and the email is
+written from the description
+([How the tool handles confidence](#how-the-tool-handles-confidence)).
+
 A run that stopped part-way prints `To resume it: npm run cli -- resume <run key>`: that command
 continues it from its last checkpoint without paying again for a draft already written (step 6).
+A run that ended because the helper was unavailable asks the helper again when resumed.
 `write-email` has no resume option of its own; `write-email --resume` ends with exit code 2. Without a key it prints
 `OPENAI_API_KEY is not set. Put it in .env (see .env.example).` and asks nothing.
 
@@ -234,12 +282,13 @@ source is newer.
 
 ## Commands
 
-Run `npm run cli -- help` to see this list. `npm run cli` with nothing after it runs `write-email`.
+Run `npm run cli -- help` to see this list; `--help` and `-h` do the same. `npm run cli` with
+nothing after it runs `write-email`.
 
 | Command | What it does |
 |---|---|
-| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions, leaving out any an option answered, writes the email through the agent, and prints it alone on standard output (to save it to a file, use `npm run --silent cli`, or npm's own banner is written to the file too); the questions, the progress, the alignment score, the run's key and the log's path go to standard error. Ends with 1 when no email could be written, and 2 when an option is wrong or input ends before the four are answered. |
-| `help` | Prints this list. |
+| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions, leaving out any an option answered, writes the email through the agent, and prints it alone on standard output (to save it to a file, use `npm run --silent cli`, or npm's own banner is written to the file too); the questions, the progress, the alignment score, the run's key and the log's path go to standard error. Ends with 1 when no email could be written (the helper unavailable after its retries, the model failing, or every draft rejected), and 2 when an option is wrong or input ends before the four are answered. |
+| `help`, `--help` or `-h` | Prints this list. |
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the answer and the attempts it took. Asks for whichever is missing; Return takes the default shown. |
 | `test-model [prompt] [--instructions '<text>']` | Runs the agent's one-step stub graph, which sends the prompt to the model through the request handler; prints the answer as it arrives, and stores the run and its checkpoints in the database under a new run key, which it prints first. |
 | `list-checkpoints <run key>` | Lists the run's checkpoints, oldest first: each one's id, the step whose result it holds (`input`, `__start__`, `hello` for a `test-model` run; `hints`, `prompt`, `write`, `guards`, `alignment` for an email run), and its time in UTC to the millisecond. Needs no key and calls no model. |
@@ -252,20 +301,25 @@ could not be made ready, and 2 when it was typed wrong, a setting is wrong or mi
 or checkpoint id names nothing. A new run is never started under a key a run already has: that is
 refused with exit code 2, and the first run is left as it was.
 
-**The helper's stand-in.** Put `--helper-stub <scenario>` before the command to have a small server on
-your machine answer in place of the real helper for that run:
+**The helper's stand-in.** For the go-to-market helper, `write-email`, `test-endpoint` and `resume`
+ask the tool's own stand-in helper: a small server the tool starts on your machine for the run.
+Each says so, and the scenario, in a line before it asks: `The helper's stand-in is answering,
+playing "modelled".` (`resume` says it only when the run it continues still has the helper to ask.) With
+nothing set it plays the scenario `modelled`. `HELPER_STUB=<scenario>` in `.env` chooses another
+for every run, and `--helper-stub <scenario>` before the command wins for one run. A value that
+is no scenario stops the program with exit code 2 and the list of scenarios. The scenarios:
 
 | Scenario | What it does |
 |---|---|
-| `as-specified` | What the brief describes: mostly quick, about one in ten a 503, about one in ten slow (3 to 8 seconds). Used when no scenario is named. |
-| `always-unavailable` | Always a 503, so you can watch the retries fail. |
+| `as-specified` | What the brief describes: mostly quick, about one in ten a 503, about one in ten slow (3 to 8 seconds). Used when the flag is given with no scenario. |
+| `always-unavailable` | Always a 503, so you can watch the retries fail; `write-email` then writes no email and ends with exit code 1. |
 | `high-confidence` | Always answers, with `confidence` 0.85. |
 | `low-confidence` | Always answers, with `confidence` 0.15. |
-| `modelled` | The helper mock: a real model makes up plausible hints for any company, for testing, and the `confidence` is drawn at random. Needs `OPENAI_API_KEY`, makes one real model call per helper request, and is charged to your OpenAI account. See below. |
+| `modelled` | The helper mock: a real model makes up plausible hints for any company, for testing, and the `confidence` is drawn at random. Needs `OPENAI_API_KEY`, makes one real model call per helper request, and is charged to your OpenAI account. Used when neither the flag nor `HELPER_STUB` names a scenario. See below. |
 
 The first four have no model: they know the three companies the brief names and answer every other
-name the same way, so they are what the tests use. `modelled` is for trying the tool on any company
-while the real helper is down:
+name the same way, so they are what the tests use. `modelled` is for trying the tool on any
+company:
 
 ```bash
 npm run cli -- --helper-stub modelled test-endpoint --body '{"name":"Big Bet Sports"}'
@@ -288,14 +342,15 @@ says so. Every
 model call is in the request log whole. Without `OPENAI_API_KEY` the program stops at once with exit
 code 2 and `OPENAI_API_KEY is not set.`
 
-Without the flag, `test-endpoint` offers the real helper. On 2026-12-23 that answered 503 to every
-valid request (`docs/helper-endpoint-outage.md`). While it does, the command tries up to three times,
-prints `No usable answer after 3 attempt(s)` with each attempt, and ends with exit code 1.
+If you set `HELPER_URL` to an address of your own, and name no scenario by the flag or by
+`HELPER_STUB`, the three commands ask that address and start no stand-in. Against a helper that
+answers 503 every time (try `--helper-stub always-unavailable`), `test-endpoint` tries up to three
+times, prints `No usable answer after 3 attempt(s)` with each attempt, and ends with exit code 1.
 
 ## The smoke suite
 
 The smoke suite runs the real email graph on a set of cases, a chosen number of times each, against
-the live model and the real helper, and grades what comes out (`plans/15-smoke-and-evals.md`). It
+the live model and the tool's own stand-in helper, and grades what comes out (`plans/15-smoke-and-evals.md`). It
 is how a change to a prompt or a model is seen to change the emails, which `npm test` cannot show.
 **It makes paid calls**, so `npm test` and `npm run check` never start it; a person does.
 
@@ -313,7 +368,7 @@ a price is not set; it then makes no call.
 
 | What you want | Command |
 |---|---|
-| Every case (five, in `evals/cases/`), five passes each | `npm run smoke` |
+| Every case (six, in `evals/cases/`), five passes each | `npm run smoke` |
 | Five passes on each of the brief's two examples, and nothing else | `npm run smoke -- --cases brief-operator,brief-payments --passes 5` |
 | Two suite runs side by side | `npm run smoke:compare -- evals/results/<first> evals/results/<second>` |
 
@@ -346,18 +401,23 @@ the commit it measured and the day it ran, with one row per case in
 model for up to three drafts (`GUARDS_MAX_DRAFTS`), each draft one request of up to
 `OPENAI_MAX_ATTEMPTS` attempts; then it makes one embedding request, or none when every text in it
 was embedded already. One more embedding request, at the start, embeds the two tone texts and the
-two samples. So the full suite (25 passes) makes at most 75 writing requests and 26 embedding
+two samples. So the full suite (30 passes) makes at most 90 writing requests and 31 embedding
 requests, and the two examples at five passes (10 passes) at most 30 and 11. The spending limit
 stops it sooner: before each pass it adds that pass's worst case (three drafts at the largest
 writing call so far, and the largest embedding request so far) to what has been spent, and starts
 no pass that would cross the limit; the passes already run are kept and reported, and it ends
 with exit code 1. The first pass always starts, since nothing has been seen to price it by.
 
-A pass that fails (the model down, every draft rejected) is a result in the report, with its
+A pass that fails (the helper unavailable, the model down, every draft rejected) is a result in the report, with its
 reason, and the suite goes on. A body that does not have three paragraphs fails its pass. The
-helper is the real one unless `HELPER_URL` points elsewhere; on 2026-12-23 the real one answered
-only errors (`docs/helper-endpoint-outage.md`), and while it does each pass waits out the helper's
-retries (up to `HELPER_TOTAL_BUDGET_MS`) and is written without hints, which the report shows.
+helper is always the tool's own stand-in: each case file names the scenario it plays
+(`helperScenario`), the suite starts the stand-in on that scenario for each pass, and the report
+names it under the case. The brief's operator example and its other-tone twin play
+`high-confidence`; the payments example, its twin, the affiliate and the thin description play
+`low-confidence`. A fixed scenario makes a case the same on every run; `modelled` is allowed in a
+case file and makes it vary. The suite reads neither `HELPER_URL` nor `HELPER_STUB`, so nothing
+in `.env` changes which helper a case gets. A case whose scenario is `always-unavailable` fails
+each pass with no email and no writing call, the helper's failure as its reason.
 
 The suite uses the tool's database like any run, so it starts the tool's own Postgres unless
 `DATABASE_URL` is set. How it is built: `docs/architecture/evals.md`.
@@ -392,7 +452,8 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | Setting | Unset | What it does |
 |---|---|---|
 | `OPENAI_API_KEY` | no model requests | Your OpenAI key |
-| `HELPER_URL` | the endpoint in the brief | Where the go-to-market helper is |
+| `HELPER_STUB` | `modelled` | The scenario the tool's own stand-in helper plays for `write-email`, `test-endpoint` and `resume`: `as-specified`, `always-unavailable`, `high-confidence`, `low-confidence` or `modelled`. `--helper-stub` before the command wins for one run |
+| `HELPER_URL` | the tool's own stand-in helper | An address of your own for the helper. Asked only when neither `HELPER_STUB` nor the flag names a scenario |
 | `HELPER_ATTEMPT_TIMEOUT_MS` | `20000` | How long one attempt may take, in milliseconds |
 | `HELPER_MAX_ATTEMPTS` | `3` | How many attempts one request may make |
 | `HELPER_TOTAL_BUDGET_MS` | `60000` | How long one request may take in all |
@@ -412,7 +473,8 @@ the two confidence lines numbers from 0 to 1; a setting that you uncomment must 
 | `SMOKE_PRICES` | the smoke suite will not start | Each model's price in dollars per million tokens, as `model=input/output` separated by commas; an embedding model has only an input price |
 | `SMOKE_PASSES_PER_CASE` | `5` | How many passes the smoke suite runs on each case; `--passes` wins |
 | `SMOKE_RESULTS_DIRECTORY` | `evals/results` | Where the smoke suite makes one results folder per suite run |
-| `HELPER_MOCK_SHORTEST_HOLD_MS`, `HELPER_MOCK_LONGEST_HOLD_MS` | `5700`, `14900` | Under `--helper-stub modelled`, the shortest and longest time a held answer is held, from the request's arrival. The shortest may not be above the longest; if it is, the command stops with exit code 2. With only one set, the other's default counts. |
+| `SMOKE_CASES_DIRECTORY` | `evals/cases` | A folder of case files for the smoke suite to run in place of its own |
+| `HELPER_MOCK_SHORTEST_HOLD_MS`, `HELPER_MOCK_LONGEST_HOLD_MS` | `5700`, `14900` | In the `modelled` scenario, the shortest and longest time a held answer is held, from the request's arrival. The shortest may not be above the longest; if it is, the command stops with exit code 2. With only one set, the other's default counts. |
 | `DATABASE_URL` | the tool's own Postgres | The address of a Postgres run elsewhere. When it is set, the tool starts none of its own. It may carry a name and password; the address and its password are kept out of the log and out of every stored record of a run. A password shorter than 8 characters is accepted, but only the whole address is searched for, not the password alone. |
 | `DATABASE_DIRECTORY` | `data/postgres` | Where the tool's own Postgres keeps its data |
 | `DATABASE_PORT` | `54329` | The port the tool's own Postgres listens on |
@@ -476,7 +538,8 @@ database and the real checkpointer. Only the model is either the real one or a r
 This is a first version: the framework and the basic cases, and it is expected to be improved on.
 The cases are the email command on the brief's two examples (the first direct with the helper's
 stand-in at high confidence, the second warm at low confidence), the first example again with the
-helper always unavailable, which is what every real user meets today, the `test-model`
+helper always unavailable, which ends with the failure
+reported, no email and exit code 1, the `test-model`
 command saying hello, and five cases of `resume`: a finished `test-model` run resumed from its
 last checkpoint, which sends nothing and prints the saved answer; one resumed from its first
 checkpoint, which sends the model the same request again; a `write-email` run resumed from its
@@ -551,7 +614,9 @@ questions, and requires the `openai` package for the model call.
 ### 3. The go-to-market helper
 
 The brief supplies a public endpoint that returns structured hints about a company from its name.
-The tool calls it and uses the answer when it responds successfully.
+The tool's client calls it and uses the answer when it responds successfully. By default the
+tool asks its own local stand-in for the helper instead; the endpoint itself is asked only when
+`HELPER_URL` names it (see Settings).
 
 ```
 POST https://code-challenge-basic-463015353641.us-central1.run.app/company-analysis
@@ -573,7 +638,11 @@ It answers with these fields:
 What the brief requires of the tool here:
 
 - **It can be slow.** Answers are usually fast and occasionally take several seconds.
-- **It can fail.** Under load it sometimes answers 503. The email must still be written.
+- **It can fail.** Under load it sometimes answers 503. The tool retries within a stated budget
+  (three attempts and 60 seconds in all, by default). When the helper is still unavailable after
+  that, no email is written: the command reports the failure and ends with exit code 1. The
+  brief's sentence says the endpoint may answer 503; it does not ask for an email without the
+  helper.
 - **Confidence must change what the tool does.** `confidence` says how much the endpoint knows
   about the company. A low-confidence answer must be handled differently from a high-confidence
   one. Where the line is drawn, and what "differently" means, is ours to decide and must be
@@ -601,14 +670,15 @@ treatment and a test can prove it.
 |---|---|---|
 | `confidence` of 0.7 or more | the description and every hint, as facts | It states what bears on the company's support work plainly. |
 | `confidence` from 0.4 up to 0.7 | the description, and only `vertical` and `companyType`, as likely and not certain | It speaks as someone looking at the company from outside, and claims nothing specific beyond the description. |
-| `confidence` under 0.4; or missing, below 0 or above 1; or the helper failed | the description alone | It works from the description and fills what that leaves out from what Raphie sees across businesses of that kind, never as a claim about this company. |
+| `confidence` under 0.4; or missing, below 0 or above 1 | the description alone | It works from the description and fills what that leaves out from what Raphie sees across businesses of that kind, never as a claim about this company. |
 
 **Why three treatments.** The brief gives two anchors, 0.85 and 0.15, and says they must not be
 treated alike. Its two example emails show two ways of speaking about a company. The first
 states specifics as known ("the operational complexity that comes with US requirements"). The
 second speaks from outside ("From the outside, ApexPay Gaming looks like the kind of business
 where…"). The top treatment follows the first example, the middle one follows the second, and
-the bottom one is for an answer the helper itself says it knows little about.
+the bottom one is for an answer the helper itself says it knows little about. A helper that
+gives no answer at all, after the tool's retries, gets none of the three: no email is written.
 
 **Why the specific hints need more confidence than the broad ones.** `vertical` and
 `companyType` are broad: if they are slightly off, the email is still roughly right. The other
@@ -616,10 +686,19 @@ four (`operatingRegions`, `supportMotion`, `isCryptoRelated`, `kycAmlIntensity`)
 claims. Telling a company it handles crypto, or works under US rules, when it does not, is the
 kind of error that marks a cold email as careless. So they are used only at the top.
 
+**Where the hints come from by default.** Unless `HELPER_URL` names another helper, the hints
+come from the tool's stand-in: a model invents them from the company's name, and the confidence
+is drawn at random. A hint given to the writer as a fact at 0.7 or more is therefore not a
+checked fact about the company, and the command says when the stand-in answered.
+
 **What fills the gap when confidence is low.** The prompt carries a fixed background on Raphie
-and the support work it does, written from Raphie's own published material. With no hints to
+and the support work it does, written from Raphie's own published material, and working
+knowledge of the sports betting industry and its vocabulary, written from research whose sources
+are in `docs/betting-knowledge-sources.md`. With no hints to
 rely on, the email draws on that: the kinds of request a business of this sort usually faces,
-put as what Raphie sees across such businesses.
+put as what Raphie sees across such businesses. The background is in the prompt at every
+treatment, not only this one, and it tells the writer to use what it says about crypto only
+when the company's description mentions crypto.
 
 **Where the lines sit.** 0.7 and 0.4 are a judgement, not a measurement: the brief gives only
 the two anchors, and the real helper answered nothing but errors while this was built. Each
@@ -694,8 +773,7 @@ calls was retired on 2026-11-30. I reported it with my logs and root cause analy
 I built against is a reverse engineered stub. I worked out its behavior from the brief and from
 how the real one responds, and built a local stand-in that does the same: it calls a model for
 the hints, returns a 503 some of the time, and varies its response time. Its hints and its
-confidence are made up for testing. The tool still calls the real endpoint by default, and the
-stand-in answers when it is started with `--helper-stub modelled`. With more time, and a working
+confidence are made up for testing. The tool uses the stand-in by default. With more time, and a working
 endpoint, I would test against the real thing and tune the confidence handling to what it
 actually returns.
 
@@ -737,10 +815,10 @@ written down so it isn't lost.
 - Two runs of the tool share one Postgres, and the first to finish stops it under the second.
   The second run no longer crashes, but its later queries fail. I would have each run count
   itself in and out, and stop the server only when the last one leaves.
-- Only `test-endpoint` says when the helper's stand-in is answering. `write-email` uses the
-  stand-in when it is started with `--helper-stub` and does not say so, and a resumed run
-  reuses the stand-in's hints silently. I would make every command say so and store it with
-  the run, so a made-up confidence can never be mistaken for a real one.
+- A resumed run reuses the stand-in's hints silently, and nothing stored with a run says its
+  hints came from the stand-in or which scenario it played. `write-email` and `resume` say so
+  on the terminal when they ask it; I would store it with the run too, so a made-up confidence
+  can never be mistaken for a real one.
 
 From the review of the email command:
 
@@ -776,8 +854,9 @@ From the review of the email viewer and the one resume:
   saying that the command is `resume <run key>`.
 - A `resume --from` an earlier checkpoint that fails marks a run that had succeeded as failed,
   and `show-email` then no longer shows its answer, though the checkpoint is kept.
-- The line saying how to resume leaves out `--helper-stub`, so resuming a run that used the
-  stand-in, from a checkpoint before the helper was asked, would ask the real helper. Resumed
+- The line saying how to resume leaves out `--helper-stub`, so a run resumed from a
+  checkpoint before the helper was asked gets the scenario `HELPER_STUB` names, or `modelled`
+  (or the address in `HELPER_URL`), not the scenario it was started with. Resumed
   from there, the helper is asked again and the treatment chosen afresh, so the prompt is the
   same as the first time only from the hints step on.
 - An email run stopped before its first checkpoint ends `resume` in a stack trace, and
@@ -800,6 +879,24 @@ From the review of the database and settings fixes:
 - Cleanups: the refusal of a low limit above a high one is written twice in the config module,
   the check of the stand-in's hold range returns a value nobody uses, and `.env.example` does
   not say that the shortest hold may not exceed the longest.
+
+From the review of the stand-in as the default and the helper's failure ending the run:
+
+- A run saved before this change, whose helper had failed, ends `resume` in a stack trace when
+  its prompt is rebuilt. I would treat its missing hints as nothing else known.
+- `show-email` shows a saved email without saying the stand-in supplied its hints, and so does
+  `resume` from a checkpoint after the hints step.
+- The prompt's background tells the writer to use what it says about crypto only when the
+  company's description mentions crypto, which ignores a crypto hint the helper gave as fact.
+  I would word it as the company dealing in crypto.
+- `test-endpoint <a URL of your own>` now asks for the OpenAI key and starts a stand-in it does
+  not use, and `write-email --help` with no key prints the missing-key line, not the usage.
+- No stored run now shows the same company written with and without hints: the run that had
+  no hints ends without an email. I would record the same description at low and at high
+  confidence.
+- No test runs `write-email` with neither helper setting given, `.env.example` lacks
+  `SMOKE_CASES_DIRECTORY`, the settings table's `HELPER_STUB` row leaves out `resume`, and the
+  smoke report keeps a field nothing sets.
 
 ### Infrastructure
 
@@ -830,12 +927,11 @@ test first, same as any other change here.
 
 Left out on purpose, and what each would add:
 
-- **Smoke suite cases that set the helper's answer.** The suite asks the real helper on every
-  pass, so a case cannot choose the helper's confidence or make it fail. With an option that
-  plays a case's helper answer through the local stand-in, the suite could show the low, middle
-  and high confidence treatments side by side, a helper that fails, and a draft that is rejected
-  and rewritten. Today the real helper answers 503 to every request, so the suite shows only
-  the path with no hints.
+- **Smoke suite cases that set the helper's answer.** Each case names one of the stand-in's
+  scenarios, so the suite shows the high and the low confidence treatments. A case cannot yet
+  give hints of its own or a confidence between the two. With that, the suite could show the
+  low, middle and high confidence treatments side by side, and a draft that is rejected and
+  rewritten.
 - **A limit on the first pass of a smoke suite run.** The spending limit is judged from the
   calls already made, so nothing limits the first pass; the overspend is at most one pass. A
   starting estimate, given as a setting, would close that.

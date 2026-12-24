@@ -764,6 +764,9 @@ From the review of the email viewer and the one resume:
 - An answer printed live by `test-model`, or printed by `resume` for a run with nothing left to
   run, still shows a key the model repeated; only `show-email` removes it. I would remove the
   secret values wherever saved or streamed text is printed.
+- `show-email` shortens a listed prompt before it removes secret values, so a key that crosses
+  the cut would be shown in part, and a key since replaced in `.env` is not recognised in an
+  old answer. I would remove first and shorten after.
 - `write-email --resume` and `test-model --resume` are now refused as unknown options, without
   saying that the command is `resume <run key>`.
 - A `resume --from` an earlier checkpoint that fails marks a run that had succeeded as failed,

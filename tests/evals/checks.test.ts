@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { Tone } from "../../src/agent/email-state.ts";
+import { salutationFrame } from "../../src/agent/salutation.ts";
 import { type CheckResult, checksOf, recordCheckOf } from "../../src/evals/checks.ts";
 
 const INPUTS = {
@@ -25,6 +26,15 @@ function checked(body: string, greeting?: string) {
   return checksOf({ email: emailOf(body, greeting), body, inputs: INPUTS });
 }
 
+function recipientCheck(recipientName: string, greeting: string): CheckResult {
+  const email = {
+    email: emailOf(BODY, greeting),
+    body: BODY,
+    inputs: { ...INPUTS, recipientName },
+  };
+  return check("C6", checksOf(email));
+}
+
 describe("the recipient's name (C6)", () => {
   test("passes when the greeting holds the first name", () => {
     expect(check("C6", checked(BODY)).passed).toBe(true);
@@ -32,6 +42,34 @@ describe("the recipient's name (C6)", () => {
 
   test("fails when the greeting holds another name", () => {
     expect(check("C6", checked(BODY, "Hi Janet,")).passed).toBe(false);
+  });
+
+  test.each([
+    ["Dr. Sarah Chen", "Hi Sarah,"],
+    ["Ms. Lee", "Hi Ms. Lee,"],
+    ["Prof. Dr. Hans Müller", "Hi Hans,"],
+    ["Mr. and Mrs. Smith", "Hi Mr. and Mrs. Smith,"],
+  ])(
+    'passes for "%s" greeted "%s", as the program greets a name with a title',
+    (name, greeting) => {
+      expect(recipientCheck(name, greeting).passed).toBe(true);
+    },
+  );
+
+  test("passes for the greeting the program itself writes", () => {
+    const inputs = { ...INPUTS, recipientName: "Dr. Sarah Chen" };
+    expect(recipientCheck(inputs.recipientName, salutationFrame(inputs).opening).passed).toBe(true);
+  });
+
+  test("fails when a name with a title is greeted by the title alone", () => {
+    expect(recipientCheck("Dr. Sarah Chen", "Hi Dr.,")).toMatchObject({
+      passed: false,
+      detail: '"Sarah" not in "Hi Dr.,"',
+    });
+  });
+
+  test("fails when a family name greeted with its title has lost the title", () => {
+    expect(recipientCheck("Ms. Lee", "Hi Lee,").passed).toBe(false);
   });
 });
 

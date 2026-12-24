@@ -49,10 +49,11 @@ flowchart TD
 starts or supplied to resume one. It is the checkpointer's thread, the key of the run's row
 and of its stored API responses (`plans/09-database.md`).
 
-Today the requester makes a fresh key for each request it sends. With a run key, a request's
-key is derived from the run's key and the step that sends it *(proposed)*, so a resumed run
-repeats a request under the key it first went out with, and two different steps of one run
-never share a key.
+The requester makes a fresh key for each request it sends, and the retries of that one request
+reuse it. A request's key is not derived from the run's key (Decided, 2026-12-23): a run's
+calls are already tied to the run by being stored under its key. *(Superseded: with a run key,
+a request's key was to be derived from the run's key and the step that sends it, so that a
+resumed run repeated a request under the key it first went out with.)*
 
 **Checkpoints**: after every step, the graph's whole state, the step that produced it and
 its place in the run's history. Kept for good: a later checkpoint never replaces an earlier
@@ -123,8 +124,7 @@ the first checkpoint, the input as given, which LangGraph keeps under its first 
 the call is what the model request handler would send for that prompt (`callFor`), kept to the
 model the checkpoint holds. The body is equal to the first, byte for byte. Two things in a
 resent call are not the first's: the request's id and its idempotency key, which the requester
-makes fresh for every request until requests' keys are derived from the run's key (rollout
-step 3). *(Superseded: the model was the handler's choice at the time of the resume and not
+makes fresh for every request, by decision (Decided, 2026-12-23). *(Superseded: the model was the handler's choice at the time of the resume and not
 read from the checkpoint; OPEN-28, resolved.)*
 
 **History** (`src/agent/`): `historyOf(runKey)` returns the run's checkpoints in order, for
@@ -173,7 +173,7 @@ Written first, against a real Postgres:
 
 1. After plates 09 and 10.
 2. The saver attached to the hello graph; the key printed; `--resume`.
-3. Requests' keys derived from the run's key.
+3. *(Dropped, 2026-12-23: requests' keys derived from the run's key; see Decided.)*
 4. `historyOf` and `show-run`.
 
 ## Open in this plan
@@ -187,6 +187,12 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: Requests' keys are not derived from the run's key. Each request keeps a fresh
+  key of its own, shared by its retries. Deriving it would buy nothing here: a run's calls are
+  already stored under the run's key; neither service the tool calls is known to treat a
+  repeated key as a repeat; and a resume from an earlier checkpoint is meant to ask the model
+  again, which a service that did honour the key would answer with the old result. This
+  replaces the proposal in Data model and the third rollout step.
 - 2026-12-23: The run's row keeps the `graph` column for now; nothing is changed. Which graph made
   a run is a fact about the run, said once, and the viewer stays out of LangGraph's own tables
   (OPEN-48).
@@ -234,7 +240,8 @@ The items marked *(proposed)* await sign-off.
   `alignment` step sends that request again and stores it again under a new request key; resumed
   from the checkpoint after it, it sends and stores nothing. Tests in
   `tests/agent/email-checkpoints.test.ts`.
-
+- 2026-12-23: Requests' keys stay fresh per request: the proposal to derive them from the
+  run's key is dropped, in Data model, Edge contracts and Rollout. No code changes.
 - 2026-12-23: The email line joined again at `bfb6041`, in 8d772bb: `resume` and
   `list-checkpoints` make their `RunRecorder` with the settings' secret values, and the run a
   resume continues is recorded by the same printers as before. OPEN-42 and OPEN-43 are renumbered

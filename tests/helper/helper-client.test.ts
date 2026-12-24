@@ -5,6 +5,7 @@ import { EventName, type RequestEvent } from "../../src/events/events.ts";
 import {
   type FinishedHelperCall,
   GoToMarketHelper,
+  HelperAnswerUnreadableError,
   HelperUnavailableError,
 } from "../../src/helper/helper-client.ts";
 import {
@@ -107,11 +108,19 @@ describe("a helper that cannot answer", () => {
     expect((failure as HelperUnavailableError).attempts).toHaveLength(QUICK_POLICY.maxAttempts);
   });
 
-  test("whose answer is not an object of hints raises the same failure, saying why", async () => {
+  test("whose answer is not an object of hints raises a failure of its own kind, saying why, after one attempt", async () => {
     const server = await servers.answering(replyWith(200, ["not", "hints"]));
     const failure = await failureOf(helperAt(server.url).hintsFor(COMPANY));
+    expect(failure).toBeInstanceOf(HelperAnswerUnreadableError);
     expect(failure).toBeInstanceOf(HelperUnavailableError);
     expect(String((failure as Error).message)).toMatch(/not an object/);
+    expect(server.received).toHaveLength(1);
+  });
+
+  test("that answers 503 on every attempt is not a failure to read its answer", async () => {
+    const server = await servers.answering(UNAVAILABLE);
+    const failure = await failureOf(helperAt(server.url).hintsFor(COMPANY));
+    expect(failure).not.toBeInstanceOf(HelperAnswerUnreadableError);
   });
 });
 

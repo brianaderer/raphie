@@ -33,7 +33,7 @@ draft that passed. What happens after a rejection is the graph's work.
 | `verdictOf`, `issueOf` | `src/guards/condition.ts` | Build a verdict and an issue for a condition, so every condition fills them the same way. |
 | `BRIEF_CONDITIONS` | `src/guards/conditions/brief-conditions.ts` | The six conditions, in the brief's order. |
 | `noSalutationInBody(sender)`, `salutationsIn(body, sender)` | `src/guards/conditions/no-salutation-in-body.ts` | Not one of the brief's six: the condition that the body the model wrote carries no greeting and no sign-off of its own, since the program adds both; and the finder it and `withSalutation` share. A salutation is told by its shape: a first line, or one of the last two, ending in a comma, or a last line that is the sender's name. Each one found is an issue quoting its line. |
-| `sentencesOf`, `wordsOf`, `firstWordForComparisonOf`, `KNOWN_PREFIXES` | `src/guards/sentences.ts` | The one definition of a sentence and a word that the conditions share. |
+| `sentencesOf`, `wordsOf`, `firstWordForComparisonOf`, `isKnownPrefix`, `KNOWN_PREFIXES` | `src/guards/sentences.ts` | The one definition of a sentence and a word that the conditions share. |
 | `scoreAlignment(embedder, email)` | `src/guards/alignment.ts` | The alignment score of a finished email: answers with an `AlignmentScore`. Raises `EmptyBodyError` for a body that is empty or only spaces. |
 | `FinishedEmailToScore` | `src/guards/alignment.ts` | The body (without the greeting and sign-off), the `tone` segment's text the model was given, the other tone's text, and the `company_info` segment's text. |
 | `AlignmentScore` | `src/guards/alignment.ts` | Either scored (`toneAlignment`, `inputOutputCorrelation`, `embeddingModel`) or unavailable (`reason`). |
@@ -106,7 +106,7 @@ A condition imports no model package and makes no request.
   `noSalutationInBody`, handing it the draft's kept stream and the greeting and sign-off as the
   frame; its alignment step calls `scoreAlignment` for the draft that passed.
   `src/agent/salutation.ts` refuses a body with `salutationsIn`, and tells a title before the
-  recipient's name with `KNOWN_PREFIXES` and `wordsOf` (`src/guards/sentences.ts`).
+  recipient's name with `isKnownPrefix` and `wordsOf` (`src/guards/sentences.ts`).
 - [The command line](cli.md): `src/cli/email-outcome.ts` prints the score and a condition's failure.
 - [The smoke suite](evals.md) runs the conditions and `scoreAlignment` on every pass.
 

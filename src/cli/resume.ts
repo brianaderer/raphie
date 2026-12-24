@@ -17,6 +17,9 @@ import { HelloRunPrinter } from "./hello-run.ts";
  */
 export const resume: Command = {
   name: "resume",
+  // An email run resumed before its hints were saved asks the helper again, so the stand-in is
+  // started for it as for write-email (plans/06-helper-stub.md); a run that does not ask leaves it idle.
+  asksTheHelper: true,
   usage: "resume <run key> [--from <checkpoint id>]",
   summary:
     "Continue a recorded run from its last checkpoint, or from the one named (see list-checkpoints).",

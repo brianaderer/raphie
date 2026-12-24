@@ -15,8 +15,8 @@ command is named; the others exercise the parts it is built on.
 
 | Command | What it does |
 |---|---|
-| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions an option did not answer, runs the email graph ([agent.md](agent.md)) under a new run key, and prints the email alone on standard output, once, with its greeting and sign-off. On standard error: the questions, `Run: <key>`, the wait on the helper, what its hints add or why there are none, each draft's status (writing, checking, passed or rejected with each issue), then the alignment score or why there is none, the key again and the log's path. |
-| `help` | Prints the usage, exit 0. |
+| `write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct\|warm]` | Asks the brief's four questions an option did not answer, runs the email graph ([agent.md](agent.md)) under a new run key, and prints the email alone on standard output, once, with its greeting and sign-off. On standard error: the questions, `Run: <key>`, the wait on the helper, what its hints add, each draft's status (writing, checking, passed or rejected with each issue), then the alignment score or why there is none, the key again and the log's path. |
+| `help`, `--help`, `-h` | Prints the usage, exit 0. |
 | `test-endpoint [url] [--body '<json>']` | Sends the body to the URL as a POST and prints the status, the attempts, the time and the answer; or, when it fails, each attempt's outcome. It asks for whichever of the two was not given, offering the helper's address and a sample body. |
 | `test-model [prompt] [--instructions '<text>']` | Sends the prompt to the model, as a new run under a new key. Prints the run's key, the request's events, the text as it arrives, then the provider, model and attempts, the log file's path and the tally's figures. It asks for a prompt when none is given. The run and every attempt are stored in the database. |
 | `list-checkpoints <run key>` | Prints `Run: <key>`, then the run's checkpoints, oldest first, one line each: its id, the step whose result it holds, and its UTC time to the millisecond; a copy that a resumed run began with ends `resumed from <id>`. Reads only, with no model handler. |
@@ -25,8 +25,14 @@ command is named; the others exercise the parts it is built on.
 | `show-email [run key]` | The email viewer. With no key, lists the recorded prompts, newest first, as a numbered list, and asks which one until the answer is a number on it; when the input ends first, exits 0. With a key, asks nothing. Prints the run's key, when it was asked and its state, then: for a run with an email, its recipient, company, tone and description, a blank line and the body exactly as stored, last; for a run that succeeded with no email (every `test-model` run), its prompt, a blank line and the answer saved in its last checkpoint; for a failed run, the step it stopped at and its error, exit 1; for an unfinished run, how to resume it, exit 1. It only reads. |
 
 `--helper-stub [scenario]` or `--helper-stub=<scenario>`, before the command, answers for the helper
-from a stand-in during this run ([helper-stub.md](helper-stub.md)). With no scenario it plays
-`as-specified`. It wins over `HELPER_URL`. The scenario `modelled` is the helper mock
+from the stand-in on that scenario during this run ([helper-stub.md](helper-stub.md)). With no
+scenario it plays `as-specified`. Without the flag, a command that asks the helper (`write-email`,
+`test-endpoint`, and `resume`, since an email run resumed before its hints were saved asks the
+helper again; marked `asksTheHelper` in its `Command`) still gets the stand-in: on the scenario
+`HELPER_STUB` names, else on `modelled`. Only when a person set `HELPER_URL`, and neither the
+flag nor `HELPER_STUB` names a scenario, is that address asked and no stand-in started. A
+`HELPER_STUB` that is no scenario ends the program with exit code 2, naming the variable and the
+scenarios. The scenario `modelled` is the helper mock
 ([helper-mock.md](helper-mock.md)), which makes one real model call per helper request and needs
 `OPENAI_API_KEY`; without it the program stops with exit code 2, naming the variable, before the
 stand-in starts.
@@ -45,7 +51,9 @@ message repeats the value.
 ## How it works
 
 **`src/cli.ts`** takes the flag off the front, through `src/cli/stub-flag.ts`, looks the command up in its list, loads `.env`, reads
-the settings and starts the stand-in when it was asked for. It hands the command a
+the settings, works out the stand-in's scenario (`scenarioFor`: the flag's, else for a command
+that asks the helper the one `readHelperStubScenario` gives, else `modelled` when the settings
+hold no helper address) and starts the stand-in when there is one. It hands the command a
 `CommandContext`: the settings, with the helper's address already the stand-in's when there is
 one, the environment, for settings that only some commands need, the name of the scenario being
 played, if any, and `withDatabase(work)`, which opens the database ([database.md](database.md)),
@@ -104,9 +112,12 @@ new key. `EmailRunPrinter` builds the handler, which also makes the alignment sc
 request, and the helper's client with one alerter for both, and hands `writeEmail` a listener: `src/cli/email-status.ts` turns the run's events into the status
 lines, never printing a token, and starts a timer on each attempt at the helper so a wait past
 `HELPER_SLOW_ALERT_MS` prints `Still waiting on the helper` while it goes on.
-`src/cli/email-outcome.ts` prints the email, or the run's failure: the model's, with each attempt
-and the command that resumes it, `resume <key>`; a model that answered with no text, or a condition
-that raised, by its message, with the same; every draft
+`src/cli/email-outcome.ts` prints the email, or the run's failure: the helper's, as
+`No email: the helper was unavailable, and no email is written without its answer.` (or, for an
+answer that is not an object of hints, that the helper's answer could not be read), then why,
+each attempt and the command that resumes it, `resume <key>`, with exit code 1 and nothing on
+standard output; the model's, with each attempt and the same command; a model that answered
+with no text, or a condition that raised, by its message, with the same; every draft
 rejected, with the last draft labelled as rejected and not an email, line by line, and its issues.
 Any other error is raised. The key and the log's path are printed last, on every ending once the
 run is named. The email is not written to the `emails` table: nothing in the program writes there
@@ -139,7 +150,8 @@ by the module.
 **Output.** Results go to standard output; questions, failures and alerts go to standard error. The
 commands that make a request print the log file's path after the result, whether it worked or not.
 `test-model` and a hello run's `resume` print the tally's figures after the path, so that a fault in reading them cannot cost the
-person the path. When the stand-in is answering, `test-endpoint` says so before it sends.
+person the path. When the stand-in is answering, `test-endpoint` says so before it sends, and `write-email` and
+`resume` say so before the helper is asked (`standInLine` in `src/cli/command.ts`).
 
 `src/cli/attempts.ts` prints a failed request's attempts, for those commands and `write-email`.
 `src/cli/model-handler.ts` puts the model request handler together for every command that calls
@@ -156,6 +168,8 @@ a model (through `RunOutput` and `EmailRunPrinter`), reading the OpenAI key firs
 ## Used by
 
 - `npm run cli`, through `tsx`, and `npm start`, through the copy compiled to `dist/`.
+- [The smoke suite](evals.md), which starts the stand-in for each pass with `startHelperStandIn`
+  and takes the scenario names from `src/cli/stub-flag.ts`.
 - The tests in `tests/cli/`, which run it as a real child process (`tests/support/run-cli.ts`). The
   child runs in an empty folder and is given none of the developer's `HELPER_`, `OPENAI_`, `LOG_` or
   `DATABASE_` settings. The helper's, OpenAI's and the database's addresses point at a local port that nothing answers, unless the

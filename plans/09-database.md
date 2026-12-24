@@ -59,13 +59,18 @@ Unique on (`request_key`, `attempt`), so writing the same attempt twice changes 
 other tables. `id`, `run_key` (references `pipeline_runs`; one run may produce more than one
 email if it is resumed or re-run), `recipient_name`, `company_name`, `tone` (an
 enum: direct, warm), `company_description` (what the person typed), `hints` (the helper's
-answer as it was used, JSON, or null when the helper gave none), `hints_used` (whether the
+answer as it was used, JSON), `hints_used` (whether the
 hints shaped the email, and the confidence that decided it), `body`, `word_count`,
 `provider`, `model`, `created_at`. *(The columns are proposed; they follow from the four
 answers the brief asks a person for (the recipient's name, the company's name, a description
 and a tone), the helper's hints and the email itself.)* As built, `hints_used` is two columns:
 `hints_used` (true or false) and `hints_confidence` (the helper's confidence that decided it, or
-null when there were no hints), so each holds one kind of value. An email is
+null when the helper's answer carried no confidence), so each holds one kind of value. No email
+is written when the helper failed (decided 2026-12-23, below), so a row always has the helper's
+answer in `hints`; the column still allows null in the database, and no migration tightens it.
+*(Superseded: `hints` is null when the helper gave none, and `hints_confidence` is null when
+there were no hints.)* A run whose helper failed leaves its row in `pipeline_runs` as failed,
+with why, and its attempts in `api_responses` under the step `hints`. An email is
 never updated: a new attempt at the same run is a new row.
 
 **Checkpoint tables**: created and owned by the checkpointer's package, in the same database.
@@ -175,6 +180,9 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: When the helper is unavailable after the requester's retries, no email is
+  written; the command reports the failure and exits non-zero. This replaces the decision that
+  the email is written without hints.
 - 2026-12-23: The runs table keeps its `graph` column for now; nothing is changed (OPEN-48). A
   later move onto LangGraph's own facilities is left open in
   `plans/17-moving-further-onto-langgraph.md`.
@@ -200,7 +208,8 @@ The items marked *(proposed)* await sign-off.
   stores its embeddings request under the run, one row in `api_responses` per attempt with the
   step `alignment`, the body as sent and the answer whole, four vectors of 1,536 numbers, about
   118 KB of JSON a row. Failed attempts are stored too. Tests in `tests/agent/email-graph.test.ts`.
-
+- 2026-12-23: The commits of the entries below that name only their own commit: the change to the
+  `emails` columns' descriptions is `04c386e`.
 - 2026-12-23: Two known gaps closed, each from a test seen to fail without its code. When the
   tool's own Postgres cannot be given its database and stopping it fails too, both failures are
   raised together, the start failure first (`fd59c05`, `tests/groundwork/start-database.test.ts`);
@@ -232,6 +241,10 @@ The items marked *(proposed)* await sign-off.
   fails and recording that also fails, `src/agent/checkpointed-run.ts` and
   `src/model/handler.ts` raise both as one `AggregateError` with the first failure first, through
   `src/failures/first-failure.ts`; before, the recorder's error hid the model's (`2c97c9f`).
+
+- 2026-12-23: The `emails` columns' descriptions changed, in the commit that adds this entry:
+  with no email written when the helper fails, a row never lacks the helper's answer. The
+  comments in `src/database/schema.ts` say the same. No column and no migration changed.
 - 2026-12-23: The email line joined again at `bfb6041`, in 8d772bb. Its `migrations/0002_emails_without_a_subject.sql`
   is unchanged; this line's 0003 and 0004 follow it. Every caller this line added gives
   `Database.connect` its lost-connection listener, and `src/cli/resume.ts` and

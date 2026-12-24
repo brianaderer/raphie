@@ -37,8 +37,9 @@ The `smoke-it` skill (`.claude/skills/smoke-it/SKILL.md`) does these steps.
   measure gives.
 - The dollar figures inside the reports were computed from a guessed price for the writing
   model and are not costs. The token counts are real.
-- Every run so far was made while the real helper endpoint answered 503 to every request, so
-  every email in them was written without the helper's hints.
+- A run is kept only when the helper answered as each case intends. A run whose every pass
+  found the helper unavailable measures the failure path alone, and is not a measure of the
+  tool; the first six runs were removed for that reason.
 
 This is a first version, kept by hand. A fuller one would have the suite write the entry
 itself and refuse a run from a working tree that differs from its commit.

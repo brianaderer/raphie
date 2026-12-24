@@ -463,6 +463,8 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: All ten cases recorded again with a live model, on the code that stores the
+  alignment score's embeddings request, so no recording holds a row added by hand.
 - 2026-12-24: `main` at `621871a` joined the branch that gathers four fixes, in the merge commit
   that adds this entry. Main's four email recordings were taken whole, and the expected
   `alignment` rows were added again to the three runs that make the embeddings request, where

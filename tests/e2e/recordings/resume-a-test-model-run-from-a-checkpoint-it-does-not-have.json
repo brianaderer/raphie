@@ -1,7 +1,7 @@
 {
   "caseName": "resume a test-model run from a checkpoint it does not have",
-  "recordedAt": "2026-12-24T00:19:01.622Z",
-  "commit": "71f167f",
+  "recordedAt": "2026-12-24T03:07:37.683Z",
+  "commit": "cefff6b",
   "exchanges": [
     {
       "request": {
@@ -26,9 +26,9 @@
               "sequence_number": 0,
               "response": {
                 "input_transformations": [],
-                "id": "resp_079db4709f0ac0eb006b2c64f4482087d2aa4124edf9bd0810",
+                "id": "resp_010e04dfc055de44006b2c8c78578887d2b38ef8355b9cf3d5",
                 "object": "response",
-                "created_at": 1798071540,
+                "created_at": 1798081656,
                 "completed_at": null,
                 "status": "in_progress",
                 "background": false,
@@ -102,9 +102,9 @@
               "sequence_number": 1,
               "response": {
                 "input_transformations": [],
-                "id": "resp_079db4709f0ac0eb006b2c64f4482087d2aa4124edf9bd0810",
+                "id": "resp_010e04dfc055de44006b2c8c78578887d2b38ef8355b9cf3d5",
                 "object": "response",
-                "created_at": 1798071540,
+                "created_at": 1798081656,
                 "completed_at": null,
                 "status": "in_progress",
                 "background": false,
@@ -179,7 +179,7 @@
               "output_index": 0,
               "item": {
                 "type": "message",
-                "id": "msg_079db4709f0ac0eb006b2c64f4b48087d284fd7ecda01c7bb3",
+                "id": "msg_010e04dfc055de44006b2c8c78cfac87d2b69aabbf9bce674e",
                 "role": "assistant",
                 "status": "in_progress",
                 "content": [],
@@ -192,7 +192,7 @@
             "data": {
               "type": "response.content_part.added",
               "sequence_number": 3,
-              "item_id": "msg_079db4709f0ac0eb006b2c64f4b48087d284fd7ecda01c7bb3",
+              "item_id": "msg_010e04dfc055de44006b2c8c78cfac87d2b69aabbf9bce674e",
               "output_index": 0,
               "content_index": 0,
               "part": {
@@ -208,12 +208,12 @@
             "data": {
               "type": "response.output_text.delta",
               "sequence_number": 4,
-              "item_id": "msg_079db4709f0ac0eb006b2c64f4b48087d284fd7ecda01c7bb3",
+              "item_id": "msg_010e04dfc055de44006b2c8c78cfac87d2b69aabbf9bce674e",
               "output_index": 0,
               "content_index": 0,
               "delta": "Hello",
               "logprobs": [],
-              "obfuscation": "ft5JRTA8ljy"
+              "obfuscation": "8wyLDNBO6h2"
             }
           },
           {
@@ -221,12 +221,12 @@
             "data": {
               "type": "response.output_text.delta",
               "sequence_number": 5,
-              "item_id": "msg_079db4709f0ac0eb006b2c64f4b48087d284fd7ecda01c7bb3",
+              "item_id": "msg_010e04dfc055de44006b2c8c78cfac87d2b69aabbf9bce674e",
               "output_index": 0,
               "content_index": 0,
               "delta": ",",
               "logprobs": [],
-              "obfuscation": "G4FCIoMDtcfqa8q"
+              "obfuscation": "fMMlsOHJSVIDhXr"
             }
           },
           {
@@ -234,12 +234,12 @@
             "data": {
               "type": "response.output_text.delta",
               "sequence_number": 6,
-              "item_id": "msg_079db4709f0ac0eb006b2c64f4b48087d284fd7ecda01c7bb3",
+              "item_id": "msg_010e04dfc055de44006b2c8c78cfac87d2b69aabbf9bce674e",
               "output_index": 0,
               "content_index": 0,
               "delta": " Jane",
               "logprobs": [],
-              "obfuscation": "z7TnFClREqh"
+              "obfuscation": "gH8X9TAMA8h"
             }
           },
           {
@@ -247,12 +247,12 @@
             "data": {
               "type": "response.output_text.delta",
               "sequence_number": 7,
-              "item_id": "msg_079db4709f0ac0eb006b2c64f4b48087d284fd7ecda01c7bb3",
+              "item_id": "msg_010e04dfc055de44006b2c8c78cfac87d2b69aabbf9bce674e",
               "output_index": 0,
               "content_index": 0,
               "delta": "!",
               "logprobs": [],
-              "obfuscation": "0jdrSa2CHAfosPS"
+              "obfuscation": "da7yB1zbas2mE1P"
             }
           },
           {
@@ -260,7 +260,7 @@
             "data": {
               "type": "response.output_text.done",
               "sequence_number": 8,
-              "item_id": "msg_079db4709f0ac0eb006b2c64f4b48087d284fd7ecda01c7bb3",
+              "item_id": "msg_010e04dfc055de44006b2c8c78cfac87d2b69aabbf9bce674e",
               "output_index": 0,
               "content_index": 0,
               "text": "Hello, Jane!",
@@ -272,7 +272,7 @@
             "data": {
               "type": "response.content_part.done",
               "sequence_number": 9,
-              "item_id": "msg_079db4709f0ac0eb006b2c64f4b48087d284fd7ecda01c7bb3",
+              "item_id": "msg_010e04dfc055de44006b2c8c78cfac87d2b69aabbf9bce674e",
               "output_index": 0,
               "content_index": 0,
               "part": {
@@ -291,7 +291,7 @@
               "output_index": 0,
               "item": {
                 "type": "message",
-                "id": "msg_079db4709f0ac0eb006b2c64f4b48087d284fd7ecda01c7bb3",
+                "id": "msg_010e04dfc055de44006b2c8c78cfac87d2b69aabbf9bce674e",
                 "role": "assistant",
                 "status": "completed",
                 "content": [
@@ -313,10 +313,10 @@
               "sequence_number": 11,
               "response": {
                 "input_transformations": [],
-                "id": "resp_079db4709f0ac0eb006b2c64f4482087d2aa4124edf9bd0810",
+                "id": "resp_010e04dfc055de44006b2c8c78578887d2b38ef8355b9cf3d5",
                 "object": "response",
-                "created_at": 1798071540,
-                "completed_at": 1798071540,
+                "created_at": 1798081656,
+                "completed_at": 1798081656,
                 "status": "completed",
                 "background": false,
                 "frequency_penalty": 0,
@@ -329,7 +329,7 @@
                 "output": [
                   {
                     "type": "message",
-                    "id": "msg_079db4709f0ac0eb006b2c64f4b48087d284fd7ecda01c7bb3",
+                    "id": "msg_010e04dfc055de44006b2c8c78cfac87d2b69aabbf9bce674e",
                     "role": "assistant",
                     "status": "completed",
                     "content": [

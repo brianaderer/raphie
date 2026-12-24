@@ -933,9 +933,8 @@ From the review of the merge setting for plates and the decision log:
 
 From the review of the joined fixes:
 
-- Three recordings of the end-to-end suite had the row for the alignment score's embeddings
-  request added by hand when that request began to be stored. I would record those cases
-  again with a live model.
+- No test covers the line that hands the secret values to the printer of a run's status
+  lines, so dropping it would go unnoticed. I would make that value required.
 - A database failure while the embeddings request is being stored is reported as "no alignment
   score" and the run goes on without that call recorded. I would let it end the run.
 - A model answer cut off in the middle of a key prints the part of the key that was held back,

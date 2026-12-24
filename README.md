@@ -772,7 +772,13 @@ From the review of the email viewer and the one resume:
   `show-email` does the same for a failed run with no step left.
 - A resumed call follows today's prompt-caching setting, not the one recorded.
 - `email.txt` from step 3 of Getting started is not ignored by git.
-- `Sir` and `Major` are not known titles, so `Sir Ian McKellen` is greeted `Hi Sir,`.
+- `Sir`, `Major`, `Miss` and `Rev.` are not known titles, so `Sir Ian McKellen` is greeted
+  `Hi Sir,` and `Miss Piggy` is greeted `Hi Miss,`.
+- `Jr` is taken for a leading title now that titles are known without their full stop, so
+  `JR Ewing Smith` is greeted `Hi Ewing,`; it follows names and would be left out of the
+  leading titles.
+- The smoke suite's greeting check now shares the greeting's own rule, so it cannot catch
+  that rule being wrong; only the named cases in the greeting's tests can.
 
 From the review of the database and settings fixes:
 

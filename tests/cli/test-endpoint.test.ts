@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { LogEvent } from "../../src/logger/logger.ts";
+import { EventName } from "../../src/events/events.ts";
 import { LocalServers, replyWith } from "../support/local-server.ts";
 import { type CliResult, runCli } from "../support/run-cli.ts";
 import { createScratchFolder, removeScratchFolder } from "../support/scratch-folder.ts";
@@ -90,7 +90,7 @@ describe("test-endpoint, given a URL and a body", () => {
   test("prints the log path after a failed request too", async () => {
     const local = await servers.answering(replyWith(503, {}));
     const result = await testEndpoint([local.url, "--body", BODY]);
-    expect(readFileSync(logPathPrintedBy(result), "utf8")).toContain(LogEvent.RequestFailed);
+    expect(readFileSync(logPathPrintedBy(result), "utf8")).toContain(EventName.RequestFailed);
   });
 });
 

@@ -7,8 +7,8 @@ import { readPromptText } from "./prompt-texts.ts";
 /**
  * The `company_info` segment: what the person typed, then what the helper's hints add under the
  * treatment their confidence earned when the helper answered (../confidence.ts), or that nothing
- * else is known. A treatment
- * left with no hint to give is sent as nothing else known, rather than as a heading over nothing.
+ * else is known. A treatment left with no hint to give is sent as nothing else known, rather
+ * than as a heading over nothing.
  */
 
 const LAYOUT = readPromptText("company-info.layout.md");
@@ -25,7 +25,6 @@ export function companyInfoSegment(state: EmailState): string {
 
 function hintsBlock(helper: HelperAnswer): LayoutValues {
   const nothingElseKnown = { [HintTreatment.NoHints]: true };
-  if (helper.kind === "failed") return nothingElseKnown;
   const { treatment } = helper;
   const words = hintWordsOf(helper.hints, HINTS_GIVEN[treatment]);
   if (Object.keys(words).length === 0) return nothingElseKnown;

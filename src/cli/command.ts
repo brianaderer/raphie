@@ -55,8 +55,17 @@ export interface Command {
   usage: string;
   /** One line on what it does, shown in the usage. */
   summary: string;
+  /** Set on a command that asks the helper, so the helper's stand-in is started for it. */
+  asksTheHelper?: true;
   /** Runs the command and answers with the program's exit code. */
   run(commandArguments: string[], context: CommandContext): Promise<number>;
+}
+
+/** Where the helper is for this run: the stand-in's address, or the one a person set. */
+export function helperUrlOf(context: CommandContext): string {
+  const { helperUrl } = context.settings;
+  if (helperUrl === undefined) throw new Error("This command was started with no helper to ask.");
+  return helperUrl;
 }
 
 /**

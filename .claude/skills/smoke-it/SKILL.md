@@ -24,8 +24,9 @@ run of it. An agent starts it on its own only where a skill or the owner's instr
    beside them. Today that is `brief-operator,brief-payments` with 5 passes.
 
 3. **One pass first, and read it** (`AGENTS.md`, rule 9, item 7):
-   `npm run smoke -- --cases <one case> --passes 1`. Read the whole email. If the program
-   failed or the email is plainly wrong, stop and report; a batch would only repeat it.
+   `npm run smoke -- --cases <one case> --passes 1`. Read the whole email. Read what the helper
+   answered as well. If the program failed, the helper did not answer as the case intends, or
+   the email is plainly wrong, stop and report; a batch would only repeat it.
 
 4. **Run the suite:** `npm run smoke -- --cases <cases> --passes <n>`. It needs the key, a
    spending limit and prices (`README.md`, the smoke suite's section). Load the key inside the
@@ -36,6 +37,9 @@ run of it. An agent starts it on its own only where a skill or the owner's instr
      `performance/runs/<time the run started>-<short commit>/`.
    - Confirm `results.json` names the commit from step 1. If it does not, the run measured
      something else: do not keep it.
+   - Confirm what the helper answered on every pass, from `results.json`. If the helper
+     failed where the case did not intend it to, the run measured the failure path: do not
+     keep it, and report that instead.
    - Confirm the copied files hold no secret before staging them.
    - Add one row per case to the table in `performance/index.md`, at the bottom, with the same
      columns as the rows above, and a section under "The runs": the date, the commit, what

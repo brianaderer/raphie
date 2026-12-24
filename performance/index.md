@@ -7,47 +7,44 @@ How to read them, and what they cannot tell, is in [README.md](README.md).
 
 | Date | Commit | Case | Email produced | First draft passed the guards | Three paragraphs | Ends on a question | Every check passed | Similarity to the brief's sample | Paragraph 1 | Paragraph 2 | Paragraph 3 | Tone alignment | Input-output correlation | Median time of a pass |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 2026-12-23 | `ac74ee2` | brief-operator | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.791 | 0.633 | 0.584 | 0.432 | 0.148 | 0.584 | 9.2 s |
-| 2026-12-23 | `ac74ee2` | brief-payments | 5 of 5 | 5 of 5 | 0 of 5 | 0 of 5 | 0 of 5 | 0.864 | none | none | none | -0.127 | 0.585 | 21.2 s |
-| 2026-12-23 | `ca0ea25` | brief-operator | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.797 | 0.755 | 0.654 | 0.483 | 0.162 | 0.573 | 10.3 s |
-| 2026-12-23 | `ca0ea25` | brief-payments | 5 of 5 | 5 of 5 | 5 of 5 | 1 of 5 | 1 of 5 | 0.855 | 0.710 | 0.852 | 0.532 | -0.141 | 0.561 | 13.8 s |
-| 2026-12-23 | `02a6bfb` | brief-operator | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.802 | 0.750 | 0.555 | 0.549 | 0.110 | 0.566 | 10.5 s |
-| 2026-12-23 | `02a6bfb` | brief-payments | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.870 | 0.698 | 0.838 | 0.632 | -0.101 | 0.568 | 10.7 s |
-| 2026-12-24 | `01f0a77` | brief-operator | 5 of 5 | 4 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.850 | 0.768 | 0.590 | 0.899 | 0.021 | 0.565 | 10.9 s |
-| 2026-12-24 | `01f0a77` | brief-payments | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.892 | 0.732 | 0.808 | 0.765 | -0.008 | 0.552 | 24.4 s |
+| 2026-12-24 | `9fd5708` | brief-operator | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.848 | 0.765 | 0.630 | 0.882 | 0.022 | 0.593 | 8.7 s |
+| 2026-12-24 | `9fd5708` | brief-payments | 5 of 5 | 4 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.886 | 0.709 | 0.845 | 0.759 | -0.012 | 0.530 | 12.8 s |
+| 2026-12-24 | `9fd5708` | thin-description | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | none | none | none | none | 0.011 | 0.434 | 11.2 s |
+| 2026-12-24 | `ec410b7` | brief-operator | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.842 | 0.734 | 0.647 | 0.899 | 0.026 | 0.583 | 7.8 s |
+| 2026-12-24 | `ec410b7` | brief-payments | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.885 | 0.704 | 0.810 | 0.834 | -0.020 | 0.559 | 13.3 s |
+| 2026-12-24 | `ec410b7` | thin-description | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | none | none | none | none | 0.004 | 0.436 | 10.6 s |
+| 2026-12-24 | `5018af3` | brief-operator | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.838 | 0.765 | 0.647 | 0.899 | 0.025 | 0.583 | 10.1 s |
+| 2026-12-24 | `5018af3` | brief-payments | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 0.877 | 0.696 | 0.822 | 0.785 | -0.013 | 0.556 | 12.2 s |
+| 2026-12-24 | `5018af3` | thin-description | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | 5 of 5 | none | none | none | none | 0.000 | 0.414 | 12.6 s |
 
 ## The runs
 
-### 2026-12-23, commit `ac74ee2`
+These are the first runs kept with the helper answering: every pass asked the program's own
+stand-in. Six earlier runs were removed on 2026-12-23, because every pass of each had found the
+outside helper endpoint unavailable; they remain in git history up to commit `881df1c`. The
+three below were made together to compare three versions of the background section on the same
+tree. `thin-description` has no sample, so it has no similarity to one.
 
-The prompt before the three-paragraph form: the task text said "two or three paragraphs".
+### 2026-12-24, commit `9fd5708`
 
-Run from the code of `ca0ea25` with only the prompt put back to its state at `ac74ee2` (the old task text, and no `email_form` segment), so the two runs differ in the prompt alone. The results file names `ca0ea25` because that was the commit checked out.
+The background without the industry knowledge: `src/agent/prompts/background.md` as it was at `b0027a7`, on the tree of `5018af3`. A commit made only to measure, kept on the branch `scratch/background-without-industry-knowledge`.
 
-Whole run: [`performance/runs/2026-12-23T23-27-16.250Z-ac74ee2/report.md`](runs/2026-12-23T23-27-16.250Z-ac74ee2/report.md), [`results.json`](runs/2026-12-23T23-27-16.250Z-ac74ee2/results.json). 5 passes per case; writing model `gpt-5.5`, embedding model `text-embedding-3-small`; 10 writing calls, 11 embedding calls, 17385 input tokens, 7036 output tokens.
+Run from `9fd5708` as committed, with nothing uncommitted. The helper on every pass was the program's own stand-in: `brief-operator`: the stand-in played `high-confidence`, and every pass got the treatment `known_facts`; `brief-payments`: the stand-in played `low-confidence`, and every pass got the treatment `no_hints`; `thin-description`: the stand-in played `low-confidence`, and every pass got the treatment `no_hints`.
 
+Whole run: [`performance/runs/2026-12-24T01-14-38.046Z-9fd5708/report.md`](runs/2026-12-24T01-14-38.046Z-9fd5708/report.md), [`results.json`](runs/2026-12-24T01-14-38.046Z-9fd5708/results.json). 5 passes per case; writing model `gpt-5.5`, embedding model `text-embedding-3-small`; 16 writing calls, 16 embedding calls, 31680 input tokens, 14448 output tokens.
 
-### 2026-12-23, commit `ca0ea25`
+### 2026-12-24, commit `ec410b7`
 
-The `email_form` segment: three paragraphs, each with one job (prompt change `48d0136`).
+The background with the industry knowledge in full: `src/agent/prompts/background.md` as it was at `7afc030`, on the tree of `5018af3`. A commit made only to measure, kept on the branch `scratch/background-full-industry-knowledge`.
 
-Run from `ca0ea25` as committed.
+Run from `ec410b7` as committed, with nothing uncommitted. The helper on every pass was the program's own stand-in: `brief-operator`: the stand-in played `high-confidence`, and every pass got the treatment `known_facts`; `brief-payments`: the stand-in played `low-confidence`, and every pass got the treatment `no_hints`; `thin-description`: the stand-in played `low-confidence`, and every pass got the treatment `no_hints`.
 
-Whole run: [`performance/runs/2026-12-23T23-24-52.799Z-ca0ea25/report.md`](runs/2026-12-23T23-24-52.799Z-ca0ea25/report.md), [`results.json`](runs/2026-12-23T23-24-52.799Z-ca0ea25/results.json). 5 passes per case; writing model `gpt-5.5`, embedding model `text-embedding-3-small`; 10 writing calls, 11 embedding calls, 18485 input tokens, 7472 output tokens.
+Whole run: [`performance/runs/2026-12-24T01-17-25.245Z-ec410b7/report.md`](runs/2026-12-24T01-17-25.245Z-ec410b7/report.md), [`results.json`](runs/2026-12-24T01-17-25.245Z-ec410b7/results.json). 5 passes per case; writing model `gpt-5.5`, embedding model `text-embedding-3-small`; 15 writing calls, 16 embedding calls, 52175 input tokens, 14713 output tokens.
 
+### 2026-12-24, commit `5018af3`
 
-### 2026-12-23, commit `02a6bfb`
+The background with the industry knowledge condensed (`9a4e4cc`), after the merge that made the stand-in the helper.
 
-The closing paragraph refined: one question that names neither Raphie nor the company; the warm tone asks "in a question that carries no pressure".
+Run from `5018af3` as committed, with nothing uncommitted. The helper on every pass was the program's own stand-in: `brief-operator`: the stand-in played `high-confidence`, and every pass got the treatment `known_facts`; `brief-payments`: the stand-in played `low-confidence`, and every pass got the treatment `no_hints`; `thin-description`: the stand-in played `low-confidence`, and every pass got the treatment `no_hints`.
 
-Run from `7db2c82` with the refined wording not yet committed; `02a6bfb` is the commit that holds exactly that wording. The results file names `7db2c82`.
-
-Whole run: [`performance/runs/2026-12-23T23-39-37.319Z-02a6bfb/report.md`](runs/2026-12-23T23-39-37.319Z-02a6bfb/report.md), [`results.json`](runs/2026-12-23T23-39-37.319Z-02a6bfb/results.json). 5 passes per case; writing model `gpt-5.5`, embedding model `text-embedding-3-small`; 10 writing calls, 11 embedding calls, 18840 input tokens, 7626 output tokens.
-
-### 2026-12-24, commit `01f0a77`
-
-The closing paragraph reworded after a prompt review: it asks whether the offer as a whole is worth the reader's time and repeats none of the email's details; the direct tone gives how long the call takes, the warm tone presents it as informal and names the result for the reader's team.
-
-Run from `01f0a77` as committed, with nothing uncommitted. One first draft on `brief-operator` was rejected by the guards and rewritten.
-
-Whole run: [`performance/runs/2026-12-24T00-13-03.276Z-01f0a77/report.md`](runs/2026-12-24T00-13-03.276Z-01f0a77/report.md), [`results.json`](runs/2026-12-24T00-13-03.276Z-01f0a77/results.json). 5 passes per case; writing model `gpt-5.5`, embedding model `text-embedding-3-small`; 11 writing calls, 11 embedding calls, 21707 input tokens, 8924 output tokens.
+Whole run: [`performance/runs/2026-12-24T01-11-47.396Z-5018af3/report.md`](runs/2026-12-24T01-11-47.396Z-5018af3/report.md), [`results.json`](runs/2026-12-24T01-11-47.396Z-5018af3/results.json). 5 passes per case; writing model `gpt-5.5`, embedding model `text-embedding-3-small`; 15 writing calls, 16 embedding calls, 44060 input tokens, 14666 output tokens.

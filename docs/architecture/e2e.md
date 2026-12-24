@@ -61,7 +61,10 @@ then it compares the outcome with the recording's. A resume that sends a request
 does not hold, such as a finished run resumed that calls the model, is such a miss.
 
 **Hot** gives the program the real key and the provider's own address, and runs the case's live
-checks, which hold whatever the model writes.
+checks, which hold whatever the model writes. The case whose helper is always unavailable has
+live checks of its own: exit code 1, nothing on standard output, the line saying no email was
+written because the helper was unavailable, and no draft. It makes no model request, so its
+recording holds no exchange and the cold path compares its outcome alone.
 
 **Record** puts a `RecordingServer` in front of the real provider, runs the live checks and
 `checkRequests`, and only then writes the file. Before writing, the text is searched for every secret value the program's

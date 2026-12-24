@@ -8,7 +8,13 @@ import { GoToMarketHelper } from "../helper/helper-client.ts";
 import { createLogger, type Logger } from "../logger/logger.ts";
 import type { ModelRequestHandler } from "../model/handler.ts";
 import { createRequester } from "../requester/requester.ts";
-import { type CommandContext, EXIT_FAILED, EXIT_OK, isForThePersonToFix } from "./command.ts";
+import {
+  type CommandContext,
+  EXIT_FAILED,
+  EXIT_OK,
+  helperUrlOf,
+  isForThePersonToFix,
+} from "./command.ts";
 import { showEmail, showFailure } from "./email-outcome.ts";
 import { EmailStatusPrinter } from "./email-status.ts";
 import { modelHandlerFor } from "./model-handler.ts";
@@ -83,7 +89,7 @@ export class EmailRunPrinter {
     return new GoToMarketHelper({
       requester: createRequester({ logger: this.logger, policy: settings.requestPolicy }),
       alerter: this.alerter,
-      url: settings.helperUrl,
+      url: helperUrlOf(this.context),
       slowAlertMs: settings.helperSlowAlertMs,
     });
   }

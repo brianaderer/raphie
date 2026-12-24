@@ -22,10 +22,13 @@ exactly as they are against the real endpoint.
 
 ```mermaid
 flowchart TD
-  S[program starts] --> V{--helper-stub given?}
-  V -- no --> R[helper URL is HELPER_URL, or the real endpoint when that is unset]
-  V -- "yes, a known scenario" --> L[start the stand-in on 127.0.0.1, free port]
-  V -- "yes, not a known scenario" --> E[stop: name the flag and list the scenarios, exit 2]
+  S[a command that asks the helper starts] --> V{which scenario?}
+  V -- "the flag's, when --helper-stub is given" --> K{a known scenario?}
+  V -- "else the one HELPER_STUB names" --> K
+  V -- "else, with no HELPER_URL set: modelled" --> L
+  V -- "else, a person set HELPER_URL" --> R[helper URL is HELPER_URL; no stand-in is started]
+  K -- yes --> L[start the stand-in on 127.0.0.1, free port]
+  K -- no --> E[stop: name the flag or the variable and list the scenarios, exit 2]
   L --> U[helper URL is the stand-in's for this run, whatever HELPER_URL says]
   L -- cannot listen --> F[stop: say why, exit 1]
   U --> Q[request arrives]
@@ -40,8 +43,19 @@ flowchart TD
 
 ## Data model
 
-**The address.** `HELPER_URL` is the endpoint the tool calls. Unset, it is the real endpoint.
-It can point at any server that keeps the helper's contract.
+**The helper the tool asks** is its own stand-in, by default (decided 2026-12-23, below). A
+command that asks the helper (`write-email`, `test-endpoint`, and `resume`, which can resume an email
+run whose helper failed) starts the stand-in for the run
+and closes it at the end. The program holds no address of its own for any other helper.
+
+**The scenario** is, in this order: the one the flag names; else the one the environment
+variable `HELPER_STUB` names; else `modelled` (`plans/14-helper-mock.md`). A value of
+`HELPER_STUB` that is no scenario is a configuration error that names the variable and lists the
+scenarios, with exit code 2.
+
+**The address.** `HELPER_URL` is an address a person sets themselves, for any server that keeps
+the helper's contract. It is asked only when neither the flag nor `HELPER_STUB` names a
+scenario; no stand-in is started then. *(This replaces the address having a built-in value when unset.)*
 
 **The flag.** `--helper-stub <scenario>` *(spelling proposed)*, given to the program before the
 command, as in `npm run cli -- --helper-stub as-specified test-endpoint`. The program starts
@@ -70,11 +84,14 @@ The stand-in keeps nothing between runs.
 
 ## Edge contracts
 
-**Settings** (`src/config/config.ts`): `Settings` gains the helper's URL, read from
-`HELPER_URL`. A value that is not a URL is refused, naming the variable.
+**Settings** (`src/config/config.ts`): `Settings` holds the helper's URL only when a person set
+`HELPER_URL`; a value that is not a URL is refused, naming the variable.
+`readHelperStubScenario` reads `HELPER_STUB` against the list of scenarios it is handed.
 
-**The program** (`src/cli.ts`): reads the flag before the command's name, starts the stand-in,
-and hands the command the stand-in's URL as the helper's.
+**The program** (`src/cli.ts`): reads the flag before the command's name, works out the scenario
+as above for a command marked as asking the helper, starts the stand-in, and hands the command
+the stand-in's URL as the helper's. The flag given before a command that does not ask the helper
+still starts the stand-in, as it always did; the variable and the default do not.
 
 **The stand-in** (`src/helper-stub/`): started with a scenario and a source of random numbers;
 gives back its URL and a way to close it. It is the same contract the real endpoint was
@@ -82,8 +99,10 @@ observed to keep: `POST /company-analysis` with `{ "name": "<company>" }`; 400 f
 is not JSON or has no usable `name`; 404 for any other path or method; `x-request-id` echoed.
 
 **The command line** (`plans/02-command-line.md`): `test-endpoint` offers the helper's URL from
-the settings as its default. With the flag, it offers the stand-in's URL as its default, and says in its first line that the stand-in is
-answering, so no one mistakes a stand-in's answer for the real endpoint's.
+the settings as its default. When the stand-in is started, by the flag, the variable or the
+default, it offers the stand-in's URL as its default, and says in its first line that the
+stand-in is answering and which scenario it plays, so no one mistakes its answer for another
+address's.
 
 ## Tests
 
@@ -97,15 +116,26 @@ Written first, in `tests/helper-stub/helper-stub.test.ts`:
   "slow" delays the answer, and one that says neither answers at once;
 - a body with no `name`, and one that is not JSON, get 400; a `GET` gets 404.
 
-In `tests/config/config.test.ts`: `HELPER_URL` unset means the real endpoint; set, it is used;
-a value that is not a URL is refused, naming the variable.
+In `tests/config/config.test.ts`: `HELPER_URL` unset or empty gives no address; set, it is used;
+a value that is not a URL is refused, naming the variable. `HELPER_STUB` unset or empty names no
+scenario; a scenario is returned; any other value is refused, naming the variable and the
+scenarios.
 
 In `tests/cli/helper-stub-flag.test.ts`:
 - with `--helper-stub high-confidence` and no URL given, `test-endpoint` prints a 200 with
   hints and says the stand-in answered;
 - the flag wins over a `HELPER_URL` that points elsewhere, and nothing is sent there;
 - an unknown scenario is refused with exit 2, naming the flag and the scenarios;
-- without the flag, `test-endpoint` with no URL goes to `HELPER_URL`.
+- without the flag, `test-endpoint` with no URL goes to `HELPER_URL`;
+- `HELPER_STUB` naming a scenario, with no flag: `test-endpoint` is answered by the stand-in and
+  says so; it wins over a `HELPER_URL` that points elsewhere, and nothing is sent there; the flag
+  wins over it; a value that is no scenario is refused with exit 2;
+- with no flag, no `HELPER_STUB` and no `HELPER_URL`: `test-endpoint` is answered by the
+  stand-in playing `modelled`; without the model's key it stops with exit 2 naming the key; a
+  command that does not ask the helper starts no stand-in and needs no key.
+
+In `tests/cli/write-email.test.ts`: with `HELPER_STUB` naming a scenario and no flag, the hints
+come from the stand-in and the address in `HELPER_URL` is never asked.
 
 ## Rollout
 
@@ -121,8 +151,12 @@ Nothing logged. The flag's spelling is *(proposed)*.
 
 ## Decided
 
-- 2026-12-23: The stand-in is started by a flag on the command, and the helper's address is an
-  environment variable. This replaces one environment variable doing both.
+- 2026-12-23: The stand-in is the helper the tool uses by default, in the modelled scenario;
+  HELPER_STUB chooses another scenario and the flag wins for one run. This replaces the flag
+  being the only switch.
+- 2026-12-23: *(superseded, see above)* The stand-in is started by a flag on the command, and
+  the helper's address is an environment variable. This replaces one environment variable doing
+  both.
 - 2026-12-23: The rest of this plate is agreed: a real server on a local port, the four
   scenarios, and the table of answers with low confidence for an unknown name.
 - 2026-12-23: *(The switch is superseded, see above.)* The helper endpoint gets a stand-in for
@@ -130,6 +164,23 @@ Nothing logged. The flag's spelling is *(proposed)*.
 
 ## Change log
 
+- 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
+  commit that adds this entry, bringing the one `resume` command. `resume` is marked as asking
+  the helper (`src/cli/resume.ts`), so it gets the stand-in on the same scenario rules as
+  `write-email`: an email run that failed because the helper was unavailable asks the helper
+  again when resumed, and with no `HELPER_URL` set there is still no outside address to ask.
+  `src/cli/email-run.ts` takes the helper's address through `helperUrlOf`. Held by two tests in
+  `tests/cli/resume.test.ts`, the second seen to fail before `resume` was marked.
+- 2026-12-23: The stand-in made the default helper, in the commit that adds this entry.
+  `src/cli.ts` starts it for `write-email` and `test-endpoint` on the scenario the flag names,
+  else the one `HELPER_STUB` names (`readHelperStubScenario` in `src/config/config.ts`), else
+  `modelled`, unless a person set `HELPER_URL`. The built-in address of the outside endpoint and
+  its fallback are removed from `src/config/config.ts`, so `Settings` has a helper URL only when
+  `HELPER_URL` is set. Consequence: `write-email` with nothing set makes one more model call,
+  the stand-in's, and `test-endpoint` with nothing set needs the model's key. The flow, the data
+  model, the edge contracts and the tests above were changed to match. Tests in
+  `tests/config/config.test.ts`, `tests/cli/helper-stub-flag.test.ts` and
+  `tests/cli/write-email.test.ts`, each seen to fail with the change undone.
 - 2026-12-23: The commits of the two entries below: the scenario `modelled` and the server that takes
   any responder were built in `742cfa6`, and the made-up hints and random `confidence` in `42bdcf6`.
   The tests in `tests/helper-stub/` and `tests/cli/` pass.

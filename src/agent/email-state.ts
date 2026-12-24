@@ -23,13 +23,14 @@ export interface EmailInputs {
 }
 
 /**
- * The helper answered, with the treatment its confidence earned when it answered; or it failed
- * after the requester's retries and the run goes on without it. The treatment is kept so that a
- * resumed run builds the same prompt even if the confidence lines have changed since.
+ * What the helper answered, with the treatment its confidence earned when it answered. The
+ * treatment is kept so that a resumed run builds the same prompt even if the confidence lines
+ * have changed since. A run whose helper failed has none: it ends there, with no email.
  */
-export type HelperAnswer =
-  | { kind: "answered"; hints: CompanyHints; treatment: HintTreatment }
-  | { kind: "failed"; reason: string };
+export interface HelperAnswer {
+  hints: CompanyHints;
+  treatment: HintTreatment;
+}
 
 /** One rule a draft broke, and the part of the draft that broke it (plans/12-guards.md). */
 export interface DraftIssue {

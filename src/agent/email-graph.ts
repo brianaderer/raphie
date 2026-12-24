@@ -35,7 +35,8 @@ import { SENDER } from "./salutation.ts";
 
 /**
  * The email graph (plans/10-agent.md, Flow): four inputs in, one cold outreach email out, by a
- * fixed sequence of steps. The helper is asked for hints; the prompt is built from the state; the
+ * fixed sequence of steps. The helper is asked for hints, and the run ends there with no email
+ * when it gives none after its retries; the prompt is built from the state; the
  * model writes a draft, streamed, through the request handler; the guards check the whole email,
  * and the email that passes is given its alignment score.
  * A rejected draft and its issues join the state and the graph goes back to the prompt, so the
@@ -88,7 +89,7 @@ export interface WrittenEmail {
   email: string;
   /** How many drafts it took, the one that passed included. */
   drafts: number;
-  /** What the helper gave, with the treatment its confidence earned, or that it gave nothing and why. */
+  /** What the helper gave, with the treatment its confidence earned. */
   helper: HelperAnswer;
   provider: string;
   model: string;
@@ -116,10 +117,11 @@ export type EmailGraphState = typeof EmailGraphState.State;
 
 /**
  * A new run of the email graph under its key, on the model the handler chooses as it starts; the
- * email that passes is given its alignment score. Raises `ModelFailedError` or
- * `EveryDraftRejectedError` (src/agent/email-errors.ts) or `ConditionCouldNotRunError`
- * (src/guards/guards.ts), after the run has been recorded as failed; and `RunKeyTakenError`,
- * running nothing, for a key a run already has.
+ * email that passes is given its alignment score. Raises `HelperUnavailableError`
+ * (src/helper/helper-client.ts), `ModelFailedError` or `EveryDraftRejectedError`
+ * (src/agent/email-errors.ts) or `ConditionCouldNotRunError` (src/guards/guards.ts), after the
+ * run has been recorded as failed; and `RunKeyTakenError`, running nothing, for a key a run
+ * already has.
  */
 export async function writeEmail(run: EmailRun, parts: EmailParts): Promise<WrittenEmail> {
   const graph = emailGraph(run.runKey, parts);

@@ -152,10 +152,11 @@ asked at the terminal, and the helper stand-in's scenario by the program's own f
 |---|---|---|---|
 | `riverline-direct` | Jane Doe, Riverline Sportsbook, the brief's description, direct | `high-confidence` | the brief's first example, the path with every hint |
 | `apexpay-warm` | Jane Doe, ApexPay Gaming, the brief's description, warm | `low-confidence` | the other tone, and the treatment with the fewest hints |
-| `helper-down` | as `riverline-direct` | `always-unavailable`, its retries shortened by the helper's limit settings | the email is written from the description alone (row C15) |
+| `helper-down` | as `riverline-direct` | `always-unavailable`, its retries shortened by the helper's limit settings | no email is written, the failure is reported and the exit code is 1 (row C15; decided 2026-12-23, below). *(Superseded: the email is written from the description alone.)* |
 
-`helper-down` is the case every real user meets today, since the real helper answers 503 to every
-request (`docs/helper-endpoint-outage.md`).
+`helper-down` is the case of a helper that answers 503 to every request. It makes no model request on any path, so its
+recording holds no exchange, only the outcome: the lines printed, the exit code and the stored
+run.
 
 Built: the three email cases, named in the tests `write-email riverline direct high confidence`,
 `write-email apexpay warm low confidence` and `write-email riverline direct helper unavailable`
@@ -345,7 +346,8 @@ running it against a scratch folder holding a file with a planted key.
 
 `tests/e2e/write-email.e2e.test.ts`, one test per case:
 
-- **cold**: standard output is exactly the recording's; the exit code is the recording's (0); the
+- **cold**: standard output is exactly the recording's; the exit code is the recording's (0, or 1
+  for `helper-down`); the
   lines of standard error, placeholders aside, are the recording's (the run's key, the helper's
   lines, each draft's status and each issue's rule, the alignment line, the key and the log);
   the email's body does not appear on standard error; the run read from the test database
@@ -358,7 +360,10 @@ running it against a scratch folder holding a file with a planted key.
   decide), and the sign-off for the tone; the company's name is in the body; each of the six
   conditions of `plans/12-guards.md`, run on the printed body, holds, so what was printed is what
   was passed; standard error holds the run's key and a `passed` status, and not the body; the
-  run is stored under the key printed.
+  run is stored under the key printed;
+- **hot and record, for `helper-down`**: exit code 1; standard output is empty; standard error
+  says no email was written because the helper was unavailable and shows an attempt answered
+  503; no draft line appears.
 
 How each guard is shown to bite (`AGENTS.md`, rule 3.2), at the build:
 
@@ -400,6 +405,9 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: When the helper is unavailable after the requester's retries, no email is
+  written; the command reports the failure and exits non-zero. This replaces the decision that
+  the email is written without hints.
 - 2026-12-23: The end-to-end suite holds cases for the one resume, recorded with live model
   calls, and they run on the cold path in CI with the other cases.
 - 2026-12-23: This module is a first version: the framework and the basic cases. It is expected
@@ -418,12 +426,31 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
+  commit that adds this entry. The cold path failed two cases: `write-email riverline direct
+  helper unavailable`, whose printed resume line is now `resume <key>`, and `resume a
+  write-email run from its last checkpoint and from earlier ones`, whose write request carries
+  this line's background section, which the release's recording did not hold. Both were recorded
+  again with `npm run test:e2e:record -- -t "<case>"`: the first with no model request, the
+  second with 5, and both read before they were kept. The other seven passed cold unchanged.
 - 2026-12-23: `main` at `f104812` joined this line, in the merge commit that adds this entry. The
   nine cases passed cold after the joining, so nothing was recorded again and no live request
   was made.
 - 2026-12-23: The three email cases recorded again (`bfb6041`), because the closing paragraph's
   wording in the prompt had changed (`01f0a77`) and the old recordings no longer matched what the
   program sends. The cases themselves are unchanged.
+- 2026-12-23: `write-email riverline direct helper unavailable` now asserts the reported failure
+  and exit code 1, with nothing on standard output, in the commit that adds this entry. Its
+  recording was recorded again by `npm run test:e2e:record -- -t "<case>"`; it holds no
+  exchange, since the run makes no model request, and its stored run is failed with the
+  helper's two attempts. The other three recordings were not stale and were left as they were:
+  the text sent to the model for a helper that answered did not change.
+- 2026-12-23: The three email recordings recorded again from the real model, by
+  `npm run test:e2e:record -- -t "<case>"` one case at a time, because the prompt's background
+  section gained the industry knowledge (`plans/10-agent.md`) and the cold path reported all
+  three stale. Six real model requests, a writing request and an embeddings request each; every
+  first draft passed. `test-model says hello` was not stale and was left as it was. In the
+  commit that adds this entry.
 - 2026-12-23: After the email line joined again at `bfb6041` (8d772bb), the cold run failed one
   case, the write-email resume, whose write step sent the reworded closing instructions no
   recording held. It was recorded again in 3bc135b with 5 live requests and read whole; the email

@@ -220,7 +220,10 @@ describe("an email run, through the same commands", () => {
     await openAi.close();
   });
 
-  function emailCli(commandLine: string[]): Promise<CliResult> {
+  function emailCli(
+    commandLine: string[],
+    settings: Record<string, string> = {},
+  ): Promise<CliResult> {
     const environment = {
       LOG_DIRECTORY: logFolder,
       OPENAI_API_KEY: KEY,
@@ -228,15 +231,19 @@ describe("an email run, through the same commands", () => {
       OPENAI_FIRST_BACKOFF_MS: "5",
       DATABASE_URL: databaseUrl,
       HELPER_URL: helper.url,
+      ...settings,
     };
     return runCli(commandLine, { environment });
   }
 
-  async function aFinishedEmailRun(): Promise<string> {
-    const result = await emailCli(["write-email", ...INPUT_OPTIONS]);
+  function runKeyIn(result: CliResult): string {
     const runKey = /^Run: (\S+)$/m.exec(result.stderr)?.[1];
     if (runKey === undefined) throw new Error(`no run key in:\n${result.stdout}${result.stderr}`);
     return runKey;
+  }
+
+  async function aFinishedEmailRun(): Promise<string> {
+    return runKeyIn(await emailCli(["write-email", ...INPUT_OPTIONS]));
   }
 
   test("list-checkpoints lists the email graph's steps", async () => {
@@ -273,6 +280,39 @@ describe("an email run, through the same commands", () => {
     expect(result.stdout).toContain(PASSING_BODY);
     const [sent, sentAgain] = openAi.responsesReceived();
     expect(sentAgain?.body).toBe(sent?.body);
+  });
+
+  test("a run that failed because the helper was unavailable, resumed once it answers: the helper is asked again and the email is written", async () => {
+    await helper.close();
+    const stillFailing = Array.from({ length: 3 }, () => replyWith(503, { error: "unavailable" }));
+    helper = await LocalServer.answering(...stillFailing, replyWith(200, HIGH_CONFIDENCE_HINTS));
+    const failed = await emailCli(["write-email", ...INPUT_OPTIONS], {
+      HELPER_FIRST_BACKOFF_MS: "5",
+    });
+    expect(failed.exitCode, failed.stderr).toBe(1);
+    const runKey = runKeyIn(failed);
+    expect(failed.stderr).toContain(`To resume it: npm run cli -- resume ${runKey}`);
+    const resumed = await emailCli(["resume", runKey]);
+    expect(resumed.exitCode, resumed.stderr).toBe(0);
+    expect(resumed.stdout).toContain(PASSING_BODY);
+    expect(helper.received).toHaveLength(4);
+    expect(openAi.responsesReceived()).toHaveLength(1);
+  });
+
+  test("a run that failed because the helper was unavailable, resumed with no helper address set: the program's own stand-in is asked", async () => {
+    const withoutAnAddress = { HELPER_URL: "", HELPER_FIRST_BACKOFF_MS: "5" };
+    const failed = await emailCli(
+      ["--helper-stub", "always-unavailable", "write-email", ...INPUT_OPTIONS],
+      withoutAnAddress,
+    );
+    expect(failed.exitCode, failed.stderr).toBe(1);
+    const resumed = await emailCli(["resume", runKeyIn(failed)], {
+      ...withoutAnAddress,
+      HELPER_STUB: "high-confidence",
+    });
+    expect(resumed.exitCode, resumed.stderr).toBe(0);
+    expect(resumed.stdout).toContain(PASSING_BODY);
+    expect(helper.received).toHaveLength(0);
   });
 
   test("show-email shows the email the run saved", async () => {

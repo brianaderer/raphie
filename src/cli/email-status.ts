@@ -61,9 +61,6 @@ export class EmailStatusPrinter {
       case EventName.HintsReceived:
         this.asking = Asking.Model;
         return [hintsLine(event.confidence, event.treatment as HintTreatment)];
-      case EventName.HintsUnavailable:
-        this.asking = Asking.Model;
-        return [`No hints: ${event.reason} The email is written from the description alone.`];
       case EventName.DraftRequested:
         return [`Draft ${event.draftNumber}: writing`];
       case EventName.GuardsChecking:

@@ -10,7 +10,8 @@ import {
 import { type HelperAnswer, Tone } from "../agent/email-state.ts";
 import { EmailStep } from "../agent/email-steps.ts";
 import { companyInfoSegment } from "../agent/prompt/company-info.ts";
-import { toneSegment } from "../agent/prompt/tone.ts";
+import { toneText } from "../agent/prompt/tone.ts";
+import type { StandInScenario } from "../cli/stub-flag.ts";
 import type { RunRecorder, StoredResponse } from "../database/recorder.ts";
 import { AttemptOutcomeKind } from "../events/events.ts";
 import type { GuardsReport } from "../guards/guards.ts";
@@ -27,13 +28,20 @@ import type { VectorBook } from "./vector-book.ts";
 
 /**
  * One pass of the suite: the real email graph runs once on the case, under a run key of its own,
- * through the handler and the real helper; then every check is run on what it produced and the
+ * through the handler and the helper's stand-in playing the case's scenario; then every check is run on what it produced and the
  * email is scored. A pass that produces no email is a result too, with its reason.
  */
 
+/** The helper's stand-in while it plays one scenario, with the client that asks it. */
+export interface HelperInPlay {
+  helper: GoToMarketHelper;
+  close(): Promise<void>;
+}
+
 export interface PassParts {
   handler: ModelRequestHandler;
-  helper: GoToMarketHelper;
+  /** Starts the helper's stand-in on a scenario; the pass closes it when the run has ended. */
+  helperPlaying(scenario: StandInScenario): Promise<HelperInPlay>;
   recorder: RunRecorder;
   checkpointer: Checkpointer;
   settings: EmailSettings;
@@ -62,7 +70,7 @@ export async function runPass(
     const failed = { passed: false, failure: run.written.failure, checks: [record], scores: {} };
     return { report: { ...common, ...failed, durationMs: Date.now() - started }, ...writing };
   }
-  const produced = { email: run.written.email, helper: run.helper, record };
+  const produced = { ...run.written, record };
   const email = await checkedAndScored(produced, smokeCase, parts.book);
   const report = { ...common, ...email.report, durationMs: Date.now() - started };
   return { report, ...writing, calls: [...writing.calls, ...email.calls] };
@@ -80,15 +88,19 @@ interface RunOfTheGraph {
 async function runTheGraph(smokeCase: SmokeCase, parts: PassParts): Promise<RunOfTheGraph> {
   const runKey = randomUUID();
   const guards = new RecordingGuards(EMAIL_CONDITIONS);
-  const emailParts: EmailParts = { ...parts, guards, embedder: parts.handler };
-  const written = await writtenOrWhyNot(runKey, smokeCase, emailParts);
-  return {
-    runKey,
-    written,
-    helper: await helperAnswerOf(runKey, emailParts),
-    drafts: guards.reports.map(draftReportOf),
-    stored: await parts.recorder.responsesOf(runKey),
-  };
+  const playing = await parts.helperPlaying(smokeCase.helperScenario);
+  const emailParts = { ...parts, helper: playing.helper, guards, embedder: parts.handler };
+  try {
+    return {
+      runKey,
+      written: await writtenOrWhyNot(runKey, smokeCase, emailParts),
+      helper: await helperAnswerOf(runKey, emailParts),
+      drafts: guards.reports.map(draftReportOf),
+      stored: await parts.recorder.responsesOf(runKey),
+    };
+  } finally {
+    await playing.close();
+  }
 }
 
 function draftReportOf(report: GuardsReport): DraftReport {
@@ -102,7 +114,7 @@ function helperField(helper: HelperAnswer | undefined): { helper?: HelperAnswer 
 
 interface ProducedEmail {
   email: string;
-  helper: HelperAnswer | undefined;
+  helper: HelperAnswer;
   /** The check of the run's record, made on every pass. */
   record: CheckResult;
 }
@@ -119,7 +131,7 @@ async function checkedAndScored(produced: ProducedEmail, smokeCase: SmokeCase, b
   return { report, calls: scored.calls };
 }
 
-type WrittenOrWhyNot = { email: string } | { failure: string };
+type WrittenOrWhyNot = { email: string; helper: HelperAnswer } | { failure: string };
 
 /** Every way a run can end without an email is a result of the pass, never the suite's failure. */
 async function writtenOrWhyNot(
@@ -129,7 +141,7 @@ async function writtenOrWhyNot(
 ): Promise<WrittenOrWhyNot> {
   try {
     const written = await writeEmail({ runKey, inputs: smokeCase.inputs }, parts);
-    return { email: written.email };
+    return { email: written.email, helper: written.helper };
   } catch (failure) {
     return {
       failure: failure instanceof Error ? `${failure.name}: ${failure.message}` : String(failure),
@@ -146,23 +158,14 @@ async function helperAnswerOf(
   return history.at(-1)?.values.helper as HelperAnswer | undefined;
 }
 
-function textsToScoreOf(
-  smokeCase: SmokeCase,
-  body: string,
-  helper: HelperAnswer | undefined,
-): TextsToScore {
+function textsToScoreOf(smokeCase: SmokeCase, body: string, helper: HelperAnswer): TextsToScore {
   const { inputs, sample } = smokeCase;
   const otherTone = inputs.tone === Tone.Direct ? Tone.Warm : Tone.Direct;
-  const state = {
-    inputs,
-    helper: helper ?? { kind: "failed" as const, reason: "not recorded" },
-    drafts: [],
-  };
   return {
     body,
-    toneAskedFor: toneSegment(state),
-    toneNotAskedFor: toneSegment({ ...state, inputs: { ...inputs, tone: otherTone } }),
-    companyInfo: companyInfoSegment(state),
+    toneAskedFor: toneText(inputs.tone),
+    toneNotAskedFor: toneText(otherTone),
+    companyInfo: companyInfoSegment({ inputs, helper, drafts: [] }),
     ...(sample === undefined ? {} : { sample: sample.body }),
   };
 }

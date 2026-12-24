@@ -13,6 +13,7 @@ import {
   type CommandContext,
   EXIT_FAILED,
   EXIT_OK,
+  helperUrlOf,
   parsedArguments,
   UsageError,
 } from "./command.ts";
@@ -27,14 +28,12 @@ interface EndpointCall {
 
 export const testEndpoint: Command = {
   name: "test-endpoint",
+  asksTheHelper: true,
   usage: "test-endpoint [url] [--body '<json>']",
   summary:
     "POST the body to the URL (the helper's, unless one is given) and print what comes back.",
   async run(commandArguments, context) {
-    return callAndReport(
-      await endpointCallFrom(commandArguments, context.settings.helperUrl),
-      context,
-    );
+    return callAndReport(await endpointCallFrom(commandArguments, helperUrlOf(context)), context);
   },
 };
 
@@ -75,7 +74,7 @@ async function callAndReport(call: EndpointCall, context: CommandContext): Promi
   const { settings, helperStubScenario } = context;
   const logger = createLogger(settings.log);
   const requester = createRequester({ logger, policy: settings.requestPolicy });
-  // Said first, so that no one mistakes a stand-in's answer for the real endpoint's.
+  // Said first, so that no one mistakes the stand-in's answer for another address's.
   if (helperStubScenario && call.url === settings.helperUrl) {
     console.log(`The helper's stand-in is answering, playing "${helperStubScenario}".`);
   }

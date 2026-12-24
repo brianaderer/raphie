@@ -1,5 +1,5 @@
-import { type EmailInputs, Tone } from "../agent/email-state.ts";
-import { toneSegment } from "../agent/prompt/tone.ts";
+import { Tone } from "../agent/email-state.ts";
+import { toneText } from "../agent/prompt/tone.ts";
 import { caseFiguresOf } from "./case-figures.ts";
 import type { SmokeCase } from "./cases.ts";
 import { paragraphsOf } from "./paragraphs.ts";
@@ -60,7 +60,7 @@ async function embedReferenceTexts(
   cases: readonly SmokeCase[],
   parts: SuiteParts,
 ): Promise<TokensUsed[]> {
-  const tones = [Tone.Direct, Tone.Warm].map((tone) => toneSegment(stateWithTone(tone)));
+  const tones = [Tone.Direct, Tone.Warm].map(toneText);
   const samples = cases.flatMap((smokeCase) =>
     smokeCase.sample === undefined
       ? []
@@ -70,11 +70,6 @@ async function embedReferenceTexts(
   const calls = learned.map((call) => ({ ...call, kind: CallKind.Embedding, outputTokens: 0 }));
   parts.spending.record(calls);
   return calls;
-}
-
-function stateWithTone(tone: Tone) {
-  const inputs: EmailInputs = { recipientName: "", companyName: "", companyDescription: "", tone };
-  return { inputs, helper: { kind: "failed" as const, reason: "" }, drafts: [] };
 }
 
 /** Runs each case's passes in turn; answers why it stopped early, or nothing when every pass ran. */

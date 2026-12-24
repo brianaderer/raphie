@@ -15,6 +15,7 @@ import { EmailRunPrinter } from "./email-run.ts";
  */
 export const writeEmailCommand: Command = {
   name: "write-email",
+  asksTheHelper: true,
   usage:
     "write-email [--recipient '<name>'] [--company '<name>'] [--description '<text>'] [--tone direct|warm]",
   summary:

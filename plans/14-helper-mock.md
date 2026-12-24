@@ -393,9 +393,12 @@ working mock is enough.
   This replaces the design in which the model answered `unknown` for a company it did not
   recognize and reported its own confidence, under which every invented company name landed on
   low confidence and the high-confidence path could not be tested with one.
+- 2026-12-23: The mock is what the tool asks for hints when nothing names a scenario: the
+  stand-in is the helper the tool uses by default, in the modelled scenario
+  (`plans/06-helper-stub.md`, Decided). This replaces the second part of the entry below.
 - 2026-12-23: The mock sends real model calls, and a flag given when the program starts
-  controls whether the mock answers. Without the flag the tool calls the real endpoint. This
-  answers OPEN-38.
+  controls whether the mock answers. *(Superseded in its second part, see above:)* Without the
+  flag the tool calls the real endpoint. This answers OPEN-38.
 - 2026-12-23: The mock is a stand-in to test against while the real endpoint is broken. It is
   built as this plate specifies, on the stub that exists, and a working mock is enough: its
   details are not laboured. So the model's answer is held to the seven fields by the prompt
@@ -417,6 +420,10 @@ working mock is enough.
 
 ## Change log
 
+- 2026-12-23: `modelled` made the scenario the stand-in plays when neither the flag nor
+  `HELPER_STUB` names one, in the commit that adds this entry (`src/cli.ts`;
+  `plans/06-helper-stub.md`). A smoke case may name `modelled` as its scenario
+  (`plans/15-smoke-and-evals.md`). The mock's own code is unchanged.
 - 2026-12-23: `main` merged into the email line. The mock's handler is put together by the one
   `modelHandlerFor` in `src/cli/model-handler.ts` that `test-model` and `write-email` use, so it
   now carries the prompt caching switch; `src/cli/helper-stand-in.ts` makes its logger and

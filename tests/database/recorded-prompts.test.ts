@@ -10,7 +10,7 @@ import { failureOf } from "../support/failure-of.ts";
 /**
  * The viewer's two queries (plans/13-email-viewer.md): the recorded prompts, newest first, and
  * one run's result by its key. Read against the real Postgres, with rows written as the
- * recorder writes them and, for emails, which no command writes yet, as the table holds them.
+ * recorder writes them and, for emails, planted as the table holds them.
  */
 
 const PROMPT = { instructions: "Answer plainly and briefly.", input: "Say hello to Jane." };

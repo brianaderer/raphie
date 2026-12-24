@@ -1,10 +1,11 @@
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
+import type { ProducedEmail } from "../database/recorder.ts";
 import { EventName, type GuardsIssue } from "../events/events.ts";
 import { scoreAlignment } from "../guards/alignment.ts";
 import type { Guards } from "../guards/guards.ts";
 import { HELPER_SERVICE } from "../helper/helper-client.ts";
 import { storeModelCall, storeServiceCall } from "./call-record.ts";
-import { treatmentOf } from "./confidence.ts";
+import { HintTreatment, treatmentOf } from "./confidence.ts";
 import { isKept, type KeptStream, replayOf, textOf } from "./draft-stream.ts";
 import { asModelFailure } from "./email-errors.ts";
 import type { EmailGraphState, EmailParts } from "./email-graph.ts";
@@ -52,6 +53,8 @@ export enum EmailStep {
   Write = "write",
   Guards = "guards",
   Alignment = "alignment",
+  /** The email is written to the database, as the last thing a run that produced one does. */
+  Store = "store",
   /** The run ends failed: every draft allowed was rejected. */
   Rejected = "rejected",
 }
@@ -164,6 +167,33 @@ export function alignmentStep(parts: StepParts) {
       companyInfo: companyInfoSegment(emailStateOf(state)),
     });
     return { alignmentScore };
+  };
+}
+
+/**
+ * Stores the email the run produced, as one row (plans/09-database.md). It is a step of its own,
+ * and the last, so that its checkpoint covers the row: a finished run resumed runs nothing and
+ * adds none, and a failure to store fails the run before it is marked succeeded.
+ */
+export function storeStep(parts: StepParts) {
+  return async (state: EmailGraphState): Promise<StateUpdate> => {
+    await parts.recorder.storeEmail(producedEmailOf(parts.runKey, state));
+    return {};
+  };
+}
+
+function producedEmailOf(runKey: string, state: EmailGraphState): ProducedEmail {
+  const { inputs, helper, latest, passed } = state;
+  if (passed === undefined) throw new Error("There is no passed draft to store.");
+  return {
+    runKey,
+    ...inputs,
+    hints: helper.hints,
+    hintsUsed: helper.treatment !== HintTreatment.NoHints,
+    hintsConfidence: helper.hints.confidence,
+    body: passed.email,
+    provider: latest.provider,
+    model: latest.model,
   };
 }
 

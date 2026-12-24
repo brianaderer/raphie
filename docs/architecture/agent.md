@@ -149,7 +149,7 @@ shapes a greeting and a sign-off take.
 
 **The email graph** (`src/agent/email-graph.ts`, its steps in `src/agent/email-steps.ts`).
 `START`, then `hints`, `prompt`, `write`, `guards`; after `guards`, a passed draft goes to
-`alignment` and then `END`,
+`alignment`, then `store`, and then `END`,
 a rejected one back to `prompt` while fewer than `maxDrafts` drafts have been written, and
 otherwise to `rejected`. The state holds the inputs, the helper's answer, the rejected drafts
 (each step adds to the list), the request for the next draft, the draft written last, the passed
@@ -178,6 +178,14 @@ draft's number and email, and the alignment score. Each step is one function fro
   tone asked for and of the other, and the `company_info` segment as the model was given it. What
   it answers, a score or no score and why, is kept in the state, so it is checkpointed and a
   finished run run again returns it without a new request. It rejects nothing.
+- `store` writes the email that passed to the `emails` table through `RunRecorder.storeEmail`
+  ([database.md](database.md)): the four inputs, the helper's whole answer, whether the model was
+  given any of it (false only under the treatment that gives none), the answer's confidence, the
+  email as it is printed, and the provider and model of the draft that passed. It is a step of
+  its own, and the last, so its checkpoint covers the row: a finished run resumed runs nothing
+  and adds no row, while a run resumed from a checkpoint before it runs it again and adds one. It
+  runs before the run is marked succeeded, so a failure to store fails the run with the
+  database's error. A run that ends failed never reaches it.
 - `rejected` raises `EveryDraftRejectedError` from the state. It is a step of its own so that the
   last draft and its issues are checkpointed first: run again, the run raises the same failure
   and calls nothing.

@@ -49,7 +49,9 @@ function anEmail(runKey: string, more: Partial<ProducedEmail> = {}): ProducedEma
     companyName: "Acme",
     tone: "warm",
     companyDescription: "A bakery with a long phone queue.",
-    helper: { kind: "answered", hints: HINTS, used: true, confidence: 0.85 },
+    hints: HINTS,
+    hintsUsed: true,
+    hintsConfidence: 0.85,
     body: AWKWARD_BODY,
     provider: "openai",
     model: "gpt-5.5",
@@ -93,8 +95,7 @@ describe("a stored email", () => {
 
   test("whose hints were given and left out of the email says they were not used, and keeps them", async () => {
     const runKey = await aFinishedRun();
-    const helper = { kind: "answered", hints: HINTS, used: false, confidence: 0.15 } as const;
-    await recorder.storeEmail(anEmail(runKey, { helper }));
+    await recorder.storeEmail(anEmail(runKey, { hintsUsed: false, hintsConfidence: 0.15 }));
     expect((await emailRowsOf(runKey))[0]).toMatchObject({
       hints: HINTS,
       hints_used: false,
@@ -104,20 +105,10 @@ describe("a stored email", () => {
 
   test("whose helper answered without a confidence has none", async () => {
     const runKey = await aFinishedRun();
-    const helper = { kind: "answered", hints: { vertical: "bakery" }, used: false } as const;
-    await recorder.storeEmail(anEmail(runKey, { helper }));
+    const withoutConfidence = { hints: { vertical: "bakery" }, hintsConfidence: undefined };
+    await recorder.storeEmail(anEmail(runKey, withoutConfidence));
     expect((await emailRowsOf(runKey))[0]).toMatchObject({
       hints: { vertical: "bakery" },
-      hints_confidence: null,
-    });
-  });
-
-  test("written with no answer from the helper has no hints, none used, and no confidence", async () => {
-    const runKey = await aFinishedRun();
-    await recorder.storeEmail(anEmail(runKey, { helper: { kind: "no answer" } }));
-    expect((await emailRowsOf(runKey))[0]).toMatchObject({
-      hints: null,
-      hints_used: false,
       hints_confidence: null,
     });
   });
@@ -172,7 +163,7 @@ describe("the program's own secret, in an email that is stored", () => {
 
   test("is not in the helper's hints, which a faulty service may fill with anything", async () => {
     const hints = { vertical: `bakery ${KEY}`, Authorization: `Bearer ${KEY}` };
-    const stored = await storedTextOf({ helper: { kind: "answered", hints, used: true } });
+    const stored = await storedTextOf({ hints });
     expect(stored).toContain("bakery");
     expect(stored).not.toContain(KEY);
   });

@@ -18,7 +18,7 @@ full account for a person to read; the database is for the program.
 | `openDatabase(settings, logDirectory)` | `src/database/open-database.ts` | The start-up hook. Brings the tool's own Postgres up, or reaches the one `DATABASE_URL` names, applies the migrations not yet applied, and returns the `Database` with a `close()` that also stops the server if this process started it. |
 | `Database` | `src/database/database.ts` | One pool of connections. `Database.connect(url, onConnectionLost)` proves the connection with one query, and calls the listener (`ConnectionLostListener`) with the error when a connection is lost while unused; `close()` resolves once every connection has closed. `pool` is handed to a package that needs a `pg` pool of its own. |
 | `RunRecorder` | `src/database/recorder.ts` | Made with the database and the program's secret values (`log.secretValues`). `startRun({ runKey, graph, input })`, `restartRun(runKey)`, `finishRun(runKey)`, `failRun(runKey, failure)`, `runOf(runKey)`, `storeResponse(response)`, `responsesOf(runKey)`, `storeEmail(email)`. `startRun` raises `RunKeyTakenError` for a key a run already has, writing nothing. |
-| `storeEmail(email: ProducedEmail): Promise<void>`, `ProducedEmail`, `HelperPartOfEmail` | `src/database/recorder.ts` | A method of `RunRecorder`, and the one writer of the `emails` table: stores one email a run produced as one new row. `ProducedEmail` is a plain value of the database's own, not the graph's state: the run's key, the recipient's name, the company's name, the tone (`direct` or `warm`), the company's description, the body as the person was shown it, the provider and the model, and `helper`, which is either `{ kind: "no answer" }` or `{ kind: "answered", hints, used, confidence? }`. The word count is counted here from the body as stored. Never updates: storing again adds a row. Raises `UnknownRunError` for a run never started. |
+| `storeEmail(email: ProducedEmail): Promise<void>`, `ProducedEmail` | `src/database/recorder.ts` | A method of `RunRecorder`, and the one writer of the `emails` table: stores one email a run produced as one new row. `ProducedEmail` is a plain value of the database's own, not the graph's state: the run's key, the recipient's name, the company's name, the tone (`direct` or `warm`), the company's description, `hints` (the helper's whole answer), `hintsUsed` (false only when the model was given none of the hints), `hintsConfidence` (the answer's confidence, absent when it carried none), the body as the person was shown it, the provider and the model. The word count is counted here from the body as stored. Never updates: storing again adds a row. Raises `UnknownRunError` for a run never started. |
 | `bringUpEmbeddedDatabase(options)` | `src/database/embedded-postgres.ts` | Starts the Postgres the `embedded-postgres` package installed, in a folder and on a port, or finds it already running there. |
 | `applyMigrations(database, folder?)`, `MIGRATIONS_FOLDER` | `src/database/migrations.ts` | Applies the SQL files in `migrations/` that are not yet applied. |
 | `pipelineRuns`, `apiResponses`, `emails` | `src/database/schema.ts` | The data model, declared once with `drizzle-orm`. |
@@ -86,13 +86,15 @@ that fails is rolled back, those before it stay, nothing after it runs, and the 
   used, the body, its word count, the provider and model. No sender, since every email is from
   Raphie, and no subject, since the brief's emails are a body only. `RunRecorder.storeEmail`
   writes a row and nothing updates one, so a run resumed or run again adds another, and the
-  viewer reads the one written last. With no answer from the helper, `hints` and
-  `hints_confidence` are null and `hints_used` is false; a helper that answered without a
-  confidence leaves `hints_confidence` null too. `word_count` is the number of words in the body
+  viewer reads the one written last. `hints` is the helper's whole answer, whatever part of it
+  the model was given; `hints_used` is false only when the model was given none of it; a helper
+  that answered without a confidence leaves `hints_confidence` null. No email is written without
+  the helper's answer, so the writer always fills `hints`. `word_count` is the number of words in the body
   as stored, a word being whatever stands between spaces, as the guards count one (`wordsOf` in
-  `src/guards/sentences.ts`). `created_at` is the database's clock at the insert. No command
-  calls `storeEmail` yet, so `write-email` still leaves the table empty (OPEN-47 in
-  `plans/90-open-questions.md`).
+  `src/guards/sentences.ts`). `created_at` is the database's clock at the insert. The email
+  graph's last step, `store`, is what calls `storeEmail` ([agent.md](agent.md)): one row for each
+  email a run's steps produce, written before the run is marked succeeded, and none for a run
+  that fails or for a finished run resumed, which runs no step.
 - The checkpointer's tables (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`,
   `checkpoint_migrations`) are in the same database, but made and kept by LangGraph's own
   package, not by these migrations ([agent.md](agent.md)).
@@ -164,8 +166,8 @@ or the start has failed.
   ([failures.md](failures.md)). `src/agent/call-record.ts` stores each attempt, and
   `src/agent/checkpointer.ts` uses the pool.
 - [The smoke suite](evals.md) opens the database, records its runs and reads their responses back.
-- `RunRecorder.storeEmail` is used by nothing in `src/` yet: only its own test,
-  `tests/database/stored-email.test.ts`, calls it.
+- [The agent](agent.md): the email graph's `store` step, in `src/agent/email-steps.ts`, calls
+  `RunRecorder.storeEmail` with the email that passed.
 - `tests/support/database-cluster.ts`: the tests' one Postgres, started before the tests run.
 
 ## Configuration and data

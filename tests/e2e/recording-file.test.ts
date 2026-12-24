@@ -6,6 +6,7 @@ import { outcomeLines, placeholdersIn } from "./support/outcome.ts";
 import type { Recording } from "./support/recording.ts";
 import {
   RecordingHoldsSecretError,
+  RecordingLacksItsEmailError,
   readRecording,
   writeRecording,
 } from "./support/recording-file.ts";
@@ -24,6 +25,18 @@ function recordingOf(text: string): Recording {
       },
     ],
     outcome: { exitCode: 0, stdout: [text], stderr: [] },
+  };
+}
+
+/** A recording of a run as the database held it: the graph that ran it, how it ended, its email rows. */
+function recordingOfStoredRun(
+  run: { graph: string; status: string },
+  emails: unknown[],
+): Recording {
+  const recording = recordingOf("Hello.");
+  return {
+    ...recording,
+    outcome: { ...recording.outcome, storedRun: { run, emails, attempts: [] } },
   };
 }
 
@@ -54,6 +67,29 @@ describe("a recording on disk", () => {
     expect(write).toThrow(/OPENAI_API_KEY/);
     expect(messageOf(write)).not.toContain(KEY);
     expect(readdirSync(folder)).toEqual([]);
+  });
+
+  test("of an email run that succeeded and stored no email row is not written, and the error says why", () => {
+    const file = join(folder, "greeting.json");
+    const succeededWithNoRow = recordingOfStoredRun({ graph: "email", status: "succeeded" }, []);
+    const write = () => writeRecording(file, succeededWithNoRow, []);
+    expect(write).toThrow(RecordingLacksItsEmailError);
+    expect(write).toThrow(/succeeded.*no row in the emails table/);
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  test.for([
+    [
+      "an email run that succeeded and stored its email",
+      { graph: "email", status: "succeeded" },
+      [{}],
+    ],
+    ["an email run that failed and stored none", { graph: "email", status: "failed" }, []],
+    ["a hello run, which writes no email", { graph: "hello", status: "succeeded" }, []],
+  ] as const)("of %s is written", ([, run, emails]) => {
+    const file = join(folder, "greeting.json");
+    writeRecording(file, recordingOfStoredRun(run, [...emails]), []);
+    expect(readdirSync(folder)).toEqual(["greeting.json"]);
   });
 
   test("replaces an earlier file whole and leaves no other file behind", () => {

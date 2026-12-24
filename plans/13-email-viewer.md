@@ -41,8 +41,11 @@ text is shown with the body.
 
 **The body** is printed exactly as stored: nothing added, trimmed or reflowed.
 
-**Runs that wrote no email** *(proposed)*. No command writes an email yet, so the only runs
-recorded are `test-model`'s hello runs (`plans/10-agent.md`). Their prompt is the input of the
+**Runs that wrote no email** *(proposed)*. `write-email` stores each email it produces as a row
+(`plans/09-database.md`), so an email run is shown through its row. The runs with no row are
+`test-model`'s hello runs (`plans/10-agent.md`), and email runs recorded before the graph stored
+its email. *(Superseded: no command writes an email yet, so the only runs recorded are
+`test-model`'s hello runs.)* A hello run's prompt is the input of the
 model request they were given, and that is what the list shows for them. A run that succeeded and
 wrote no email is shown with its prompt and the answer its graph saved in its last checkpoint
 (`plans/11-checkpointer.md`), printed as stored, as a body is. The emails path does not change
@@ -116,6 +119,14 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: In the commit that adds this entry, the email graph stores each email it produces
+  as a row of `emails`, so the viewer shows an email run through its row, under the `To:`,
+  `Tone:` and `Description:` lines; before, every email run was shown from what its graph saved,
+  under a `Prompt:` line. The viewer's code is unchanged but for its opening comment
+  (`src/cli/show-email.ts`). Held by two tests in `tests/cli/resume.test.ts`, one of which plants
+  a later row and sees that row shown, and by the end-to-end email cases, which run
+  `show-email <key>` in a process of its own after `write-email`
+  (`plans/16-end-to-end-tests.md`).
 - 2026-12-23: Built, in the commit that adds this entry: the viewer removes the settings'
   secret values from everything it prints (the listed prompts, the prompt, the saved answer,
   the email and a failure), since a saved checkpoint is stored with its secrets in place and a

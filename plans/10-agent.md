@@ -40,7 +40,9 @@ flowchart TD
   W --> G["step guards: every condition is run on the draft; one more, proposed, checks the body alone for a greeting or sign-off of its own"]
   G -- "a condition raises" --> X2[the run ends failed and names the condition]
   G -- pass --> R[the program adds the greeting and the sign-off; the email is rendered]
-  R --> AS["step alignment (proposed): the score of plans/12-guards.md, or no score and why; it rejects nothing; the run ends succeeded"]
+  R --> AS["step alignment (proposed): the score of plans/12-guards.md, or no score and why; it rejects nothing"]
+  AS --> ST["step store: the email is written as one row of the emails table (plans/09-database.md); the run ends succeeded"]
+  ST -- "the row cannot be stored" --> X5[the run ends failed with the database's error]
   G -- reject --> C[the draft and its issues are in the state, and the state is checkpointed]
   C -- cannot be saved --> X3[the run stops and says so]
   C --> L{fewer than three drafts so far?}
@@ -422,6 +424,10 @@ The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The email a run produces is stored as one row of the `emails` table by a step of
+  the graph after the passing draft, `store`, so its checkpoint covers the row: a finished run
+  resumed adds none, a resume that writes another email adds another, and a failure to store
+  fails the run before it is marked succeeded (`plans/09-database.md`).
 - 2026-12-23: The industry knowledge in the background section stays, in its condensed form.
   The choice between no industry knowledge, the knowledge in full and the condensed text was
   left to the agent on the measured results. Fifteen live passes on each, with the stand-in as
@@ -503,6 +509,13 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry: a sixth step, `store`, after
+  `alignment` and before the end (`src/agent/email-steps.ts`, `src/agent/email-graph.ts`),
+  which writes the email that passed to the `emails` table through the recorder. A run's
+  checkpoints therefore end with one more, listed by `list-checkpoints` as `store`. A run
+  resumed from a checkpoint before it, such as the one holding the written draft, runs it again
+  and adds a row. Held by `tests/agent/email-row.test.ts`, `tests/agent/email-checkpoints.test.ts`
+  and `tests/cli/resume.test.ts`.
 - 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
   commit that adds this entry. The email graph keeps both: the hints step lets
   `HelperUnavailableError` end the run, and the write step asks the handler kept to the model

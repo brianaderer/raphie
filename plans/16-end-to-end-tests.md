@@ -344,33 +344,66 @@ running it against a scratch folder holding a file with a planted key.
 `tests/e2e/collection.test.ts`: `npm test`'s configuration collects no `*.e2e.test.ts`, and
 `vitest.e2e.config.ts` collects only those.
 
-`tests/e2e/write-email.e2e.test.ts`, one test per case:
+`tests/e2e/write-email.e2e.test.ts`, one test per case. Each case that writes an email runs two
+commands, each a process of its own: `write-email`, then `show-email <the key it printed>`.
 
+- **every path, cold, hot and record alike**, asserted from the run and the database themselves
+  and never from a recording (`checkOnEveryPath`): the run's row is marked succeeded, with no
+  failure, and holds the four inputs; exactly one email row exists, whose body is the email
+  printed, byte for byte, whose recipient, company, tone and description are the inputs, and
+  whose hints are the stand-in's whole answer, with whether the model was given any of it and its
+  confidence (used at 0.85, not used at 0.15); one attempt on the helper is stored, answered
+  200; standard error holds the status line that says what was made of the helper's answer;
+  `show-email` exits 0 and shows the run as an email's row is shown, the `To:`, `Tone:` and
+  `Description:` lines and then the same email, not the `Prompt:` form the viewer falls back to
+  for a run with no row. For `helper-down`: exit code 1, standard output empty, the line saying
+  no email was written because the helper was unavailable, an attempt answered 503, no draft or
+  hints line; the run's row is marked failed with why; no email row exists; two attempts on the
+  helper are stored, both answered 503;
+- **cold and record**, where a server on this machine sees the requests (`checkRequests`): each
+  request for a draft carries every line of the helper's hints at the high confidence and none
+  of them at the low one; `show-email` sends nothing; `helper-down` sends nothing;
 - **cold**: standard output is exactly the recording's; the exit code is the recording's (0, or 1
   for `helper-down`); the
   lines of standard error, placeholders aside, are the recording's (the run's key, the helper's
   lines, each draft's status and each issue's rule, the alignment line, the key and the log);
   the email's body does not appear on standard error; the run read from the test database
-  (`tests/support/database.ts`) has the case's inputs, the email printed, and each draft's
-  guard verdicts, equal to the recording's *(resuming waits as above; as built, the stored run
-  holds no email row, OPEN-47)*;
+  (`tests/support/database.ts`) has the case's graph, inputs, the email row with its tone, and
+  each attempt on an outside service, equal to the recording's; what `show-email` printed is the
+  recording's *(superseded: the run read from the test database has each draft's guard verdicts;
+  as built, the stored run holds no email row, OPEN-47)*;
 - **hot and record**: exit code 0; standard output is one email: the greeting for the tone, a
   body of three paragraphs (an introduction tailored to the company, the problems Raphie can
   solve for it, a call to action, as `plans/10-agent.md` and the `email_form` segment
   decide), and the sign-off for the tone; the company's name is in the body; each of the six
   conditions of `plans/12-guards.md`, run on the printed body, holds, so what was printed is what
-  was passed; standard error holds the run's key and a `passed` status, and not the body; the
-  run is stored under the key printed;
-- **hot and record, for `helper-down`**: exit code 1; standard output is empty; standard error
-  says no email was written because the helper was unavailable and shows an attempt answered
-  503; no draft line appears.
+  was passed; standard error does not hold the body *(superseded: standard error holds the
+  run's key and a `passed` status, and the run is stored under the key printed. No hot check
+  read the database or looked for those lines; what is now checked of the stored run is under
+  "every path" above)*;
+- **hot and record, for `helper-down`**: nothing beyond what every path checks.
+
+`tests/e2e/resume.e2e.test.ts`, the email-resume case, on every path: the email rows of the run,
+oldest first, are what `write-email`, the resume from the hints checkpoint and the resume from
+the written draft's checkpoint each printed, three rows in all, so the resume of the finished
+run, which ran nothing, added none; and `show-email`, run last, shows the row stored last.
+
+`tests/e2e/stored-email.test.ts` and `tests/e2e/shown-email.test.ts` hold those checks
+themselves, against rows and output the tests plant: each passes for the right run and fails,
+naming what is wrong, for a missing or second row, a body off by one space, a wrong input, hint,
+status or failure, and for the viewer's `Prompt:` form.
+
+`tests/e2e/recording-file.test.ts` also holds that a recording is not written when its stored
+run is an email run that succeeded with no email row.
 
 How each guard is shown to bite (`AGENTS.md`, rule 3.2), at the build:
 
 - a prompt segment's text changed in a scratch copy: the cold case fails as stale, naming the
   place;
 - the sign-off left off the printed email: the cold case fails on standard output;
-- the header block let into the file: the recorder's and the committed files' tests fail.
+- the header block let into the file: the recorder's and the committed files' tests fail;
+- the `store` step made to store nothing, in a scratch change: the cold email cases fail on the
+  check of the database ("exactly one email row is expected"), with their recordings unchanged.
 
 As built, the replay server has no address to forward to, so there is no test of its never
 forwarding; the miss is held instead by the test that a miss is answered 404 and not retried.
@@ -405,6 +438,10 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Decided
 
+- 2026-12-23: The end-to-end tests check the stored run and email from the database itself on
+  every path, and what `show-email` prints for the run in a process of its own; none of it is
+  taken from a recording (OPEN-47).
+- 2026-12-23: A recording is refused at write time when a succeeded email run has no email row.
 - 2026-12-23: When the helper is unavailable after the requester's retries, no email is
   written; the command reports the failure and exits non-zero. This replaces the decision that
   the email is written without hints.
@@ -426,6 +463,16 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-23: Built, in the commit that adds this entry: `checkOnEveryPath`, a check each case
+  may give that runs on all three paths after its commands
+  (`tests/e2e/support/end-to-end-case.ts`); the email cases' checks of the database and of
+  `show-email` (`tests/e2e/support/stored-email.ts`, `tests/e2e/support/shown-email.ts`); the
+  hint lines in the model's request; the refusal to write a recording of a succeeded email run
+  with no row (`tests/e2e/support/recording-file.ts`); `readStoredRun` given every command's
+  result. The Tests section is corrected to what the code does: it had listed, for hot and
+  record, that standard error holds a `passed` status and that the run is stored under the key
+  printed, and no check did either. The recordings of the four email cases are stale at this
+  commit and are made again in the next, since a recording names the commit it was made from.
 - 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
   commit that adds this entry. The cold path failed two cases: `write-email riverline direct
   helper unavailable`, whose printed resume line is now `resume <key>`, and `resume a

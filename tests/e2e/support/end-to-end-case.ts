@@ -43,10 +43,16 @@ export interface EndToEndCase {
    */
   checkRequests?(sentByEachCommand: RecordedRequest[][]): void;
   /**
+   * What must hold on every path, hot, record and cold alike, of what the commands printed, the
+   * first first, and of what they left in the database the settings name. It is asserted from
+   * the run itself and never from a recording, so a recording cannot pin a defect as expected.
+   */
+  checkOnEveryPath?(everyResult: CliResult[], environment: Record<string, string>): Promise<void>;
+  /**
    * What the database holds of the run, without what differs on every run. Given, it joins the
    * outcome the cold path compares.
    */
-  readStoredRun?(result: CliResult, environment: Record<string, string>): Promise<unknown>;
+  readStoredRun?(everyResult: CliResult[], environment: Record<string, string>): Promise<unknown>;
 }
 
 /** What every command of a case printed, and what each sent the model provider. */
@@ -86,6 +92,7 @@ async function runFromTheRecording(
     const run = await runEveryCommand(endToEndCase, replayed, () => replay.requests);
     replay.checkTheRunMatchedTheRecording();
     endToEndCase.checkRequests?.(run.sentByEachCommand);
+    await endToEndCase.checkOnEveryPath?.(run.results, environment);
     expect(await outcomeOf(endToEndCase, run, environment)).toEqual(
       expectedOutcomeOf(recording.outcome),
     );
@@ -103,6 +110,7 @@ async function runAgainstTheRealModel(
   // The program calls the provider itself, so no server here sees its requests.
   const run = await runEveryCommand(endToEndCase, live, () => []);
   await endToEndCase.checkLiveRun(lastResultOf(run), run.results);
+  await endToEndCase.checkOnEveryPath?.(run.results, environment);
   return lastResultOf(run);
 }
 
@@ -119,6 +127,7 @@ async function runAndRecord(
     );
     await endToEndCase.checkLiveRun(lastResultOf(run), run.results);
     endToEndCase.checkRequests?.(run.sentByEachCommand);
+    await endToEndCase.checkOnEveryPath?.(run.results, environment);
     const recording = {
       caseName: endToEndCase.name,
       recordedAt: new Date().toISOString(),
@@ -169,7 +178,7 @@ async function outcomeOf(
     outcome.commandsBefore = run.results.slice(0, -1).map(printedOutcomeOf);
   }
   if (endToEndCase.readStoredRun === undefined) return outcome;
-  return { ...outcome, storedRun: await endToEndCase.readStoredRun(last, environment) };
+  return { ...outcome, storedRun: await endToEndCase.readStoredRun(run.results, environment) };
 }
 
 function printedOutcomeOf(result: CliResult): PrintedOutcome {

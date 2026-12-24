@@ -5,6 +5,7 @@ import {
   EMBEDDINGS_ANSWERING,
   HIGH_CONFIDENCE_HINTS,
   INPUT_OPTIONS,
+  INPUTS,
   modelWriting,
   PASSING_BODY,
 } from "../support/email-graph.ts";
@@ -258,6 +259,7 @@ describe("an email run, through the same commands", () => {
       "write",
       "guards",
       "alignment",
+      "store",
     ]);
   });
 
@@ -315,10 +317,28 @@ describe("an email run, through the same commands", () => {
     expect(helper.received).toHaveLength(0);
   });
 
-  test("show-email shows the email the run saved", async () => {
-    const runKey = await aFinishedEmailRun();
-    const result = await emailCli(["show-email", runKey]);
+  test("show-email shows the email from the row the run stored: the inputs it was written from, then the email exactly as it was printed", async () => {
+    const written = await emailCli(["write-email", ...INPUT_OPTIONS]);
+    const result = await emailCli(["show-email", runKeyIn(written)]);
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain(PASSING_BODY);
+    expect(result.stdout).toContain(`To: ${INPUTS.recipientName}, ${INPUTS.companyName}\n`);
+    expect(result.stdout).not.toMatch(/^Prompt: /m);
+    expect(`${result.stdout}\n`.endsWith(`\n\n${written.stdout}`)).toBe(true);
+  });
+
+  test("show-email reads the email's row and not the run's checkpoints: a row stored later is the one shown", async () => {
+    const runKey = await aFinishedEmailRun();
+    await runQuery(
+      databaseUrl,
+      `insert into emails (run_key, recipient_name, company_name, tone, company_description,
+         hints_used, body, word_count, provider, model)
+       select run_key, recipient_name, company_name, tone, company_description, hints_used,
+         'Only the table holds this body.', 6, provider, model
+       from emails where run_key = $1`,
+      [runKey],
+    );
+    const result = await emailCli(["show-email", runKey]);
+    expect(result.stdout.endsWith("\n\nOnly the table holds this body.")).toBe(true);
+    expect(result.stdout).not.toContain(PASSING_BODY);
   });
 });

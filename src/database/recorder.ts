@@ -41,19 +41,6 @@ export interface StoredResponse {
   answeredAt: Date;
 }
 
-/** What the helper gave towards an email: no answer, or its hints and what was made of them. */
-export type HelperPartOfEmail =
-  | { kind: "no answer" }
-  | {
-      kind: "answered";
-      /** The helper's answer as it was used. */
-      hints: unknown;
-      /** Whether the hints shaped the email. */
-      used: boolean;
-      /** The confidence that decided it. Absent when the helper answered without one. */
-      confidence?: number;
-    };
-
 /** One email a run produced, with the brief's four answers it was written from. */
 export interface ProducedEmail {
   runKey: string;
@@ -61,7 +48,12 @@ export interface ProducedEmail {
   companyName: string;
   tone: (typeof emails.$inferInsert)["tone"];
   companyDescription: string;
-  helper: HelperPartOfEmail;
+  /** The helper's whole answer. */
+  hints: unknown;
+  /** False only when the model was given none of the hints. */
+  hintsUsed: boolean;
+  /** The answer's confidence, which decided it. Absent when the helper answered without one. */
+  hintsConfidence?: number;
   /** The email as the person was shown it. */
   body: string;
   /** The provider and the model that wrote the body. */
@@ -221,28 +213,15 @@ export class RunRecorder {
   }
 
   private emailRowOf(email: ProducedEmail): typeof emails.$inferInsert {
-    const { helper, ...asGiven } = email;
     const body = this.withoutSecretValues(email.body);
     return {
-      ...asGiven,
+      ...email,
       recipientName: this.withoutSecretValues(email.recipientName),
       companyName: this.withoutSecretValues(email.companyName),
       companyDescription: this.withoutSecretValues(email.companyDescription),
-      ...this.hintColumnsOf(helper),
+      hints: this.withoutSecrets(email.hints),
       body,
       wordCount: wordsOf(body).length,
-    };
-  }
-
-  private hintColumnsOf(
-    helper: HelperPartOfEmail,
-  ): Pick<typeof emails.$inferInsert, "hints" | "hintsUsed" | "hintsConfidence"> {
-    if (helper.kind === "no answer")
-      return { hints: null, hintsUsed: false, hintsConfidence: null };
-    return {
-      hints: this.withoutSecrets(helper.hints),
-      hintsUsed: helper.used,
-      hintsConfidence: helper.confidence ?? null,
     };
   }
 

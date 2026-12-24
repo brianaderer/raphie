@@ -815,9 +815,6 @@ From the review of the email command:
 - The alignment score's embeddings call is not stored in the database, the checkpoint tables
   skip the removal of secrets, and error bodies from a service are printed to the terminal
   without it.
-- Nothing writes the `emails` table yet, so `show-email` shows an email run as its recorded
-  input and the email, not with the `To:`, `Tone:` and `Description:` lines that step 6 of
-  Getting started describes.
 - Cleanups: the smoke suite repeats the model-handler wiring and a tone helper, the guards
   import from the evals module, the config module has grown to hold the smoke settings, and a
   few comments in the agent module describe an earlier state.

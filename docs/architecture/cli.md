@@ -120,15 +120,18 @@ standard output; the model's, with each attempt and the same command; a model th
 with no text, or a condition that raised, by its message, with the same; every draft
 rejected, with the last draft labelled as rejected and not an email, line by line, and its issues.
 Any other error is raised. The key and the log's path are printed last, on every ending once the
-run is named. The email is not written to the `emails` table: nothing in the program writes there
-yet (OPEN-47 in `plans/90-open-questions.md`).
+run is named. The email is in the `emails` table by then: the graph's last step stores it before
+the run is marked succeeded ([agent.md](agent.md)).
 
 **`show-email`** (`src/cli/show-email.ts`) reads through the database's two viewer queries
 ([database.md](database.md)) and, for what only a run's checkpoints hold, through `savedRun`
 ([agent.md](agent.md)), which reads the run with the graph its row names (a hello run's answer, an
 email run's email, or the step either stopped at), on a saver opened with `savedCheckpointsIn`,
 which sets up no table, so it writes nothing. `list-checkpoints` reads the history the same way. It makes no model handler and reads no OpenAI key. The body is written
-with `process.stdout.write`, so no line end is added after it.
+with `process.stdout.write`, so no line end is added after it. An email run that stored its
+email is shown from its row, under `To:`, `Tone:` and `Description:` lines; only a run with no
+row (a hello run, or an email run recorded before the graph stored its email) is shown from what
+its graph saved, under a `Prompt:` line.
 
 **A command** is an object with a name, its usage, a summary and a `run` function that answers with
 the exit code (`src/cli/command.ts`). A new command is added to the list in `src/cli.ts`.

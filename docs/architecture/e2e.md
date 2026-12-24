@@ -25,14 +25,15 @@ recording of it. There are three paths:
 | Name | File | What it does |
 |---|---|---|
 | `readEndToEndPath(environment)` | `tests/e2e/support/mode.ts` | The path from `E2E_MODE` (cold when unset), with the key for hot and record. Raises `EndToEndModeError` for another value, for hot or record when `CI` is set, and for hot or record with no `OPENAI_API_KEY`. |
-| `runEndToEndCase(case, path, environment)` | `tests/e2e/support/end-to-end-case.ts` | Runs an `EndToEndCase` (a name, a command line, the checks of a live run, and optionally: the commands that follow it, `followedBy`, each made from what the ones before it printed; what each command was to send the provider, `checkRequests`; how to read its stored run) on the path, with the settings given, checks it as that path does, and answers with the last command's result. |
+| `runEndToEndCase(case, path, environment)` | `tests/e2e/support/end-to-end-case.ts` | Runs an `EndToEndCase` (a name, a command line, the checks of a live run, and optionally: the commands that follow it, `followedBy`, each made from what the ones before it printed; what each command was to send the provider, `checkRequests`; what must hold on every path of what was printed and stored, `checkOnEveryPath`; how to read its stored run, from every command's result) on the path, with the settings given, checks it as that path does, and answers with the last command's result. |
 | `ReplayServer` | `tests/e2e/support/replay-server.ts` | Serves a recording. `requests` holds every request it received, matched or not, in order. `checkTheRunMatchedTheRecording()` raises `StaleRecordingError` when a request matched nothing or an exchange was never asked for. |
-| `RIVERLINE`, `APEXPAY`, `STEADY_SETTINGS`, `writeEmailCommandLine(scenario, inputs)`, `checkEveryEmailHolds(result, inputs)` | `tests/e2e/support/email-case.ts` | What the email cases share: the brief's two examples, the settings that keep a replay steady, the `write-email` command line with the helper's stand-in, and what holds of every email. |
+| `RIVERLINE`, `APEXPAY`, `RIVERLINE_HINTS_CONFIDENT`, `APEXPAY_HINTS_UNSURE`, `STATUS_EVERY_HINT_GIVEN`, `STATUS_NO_HINT_GIVEN`, `hintLinesOf(inputs, hints)`, `draftRequestInputs(sent)`, `STEADY_SETTINGS`, `writeEmailCommandLine(scenario, inputs)`, `checkEveryEmailHolds(result, inputs)` | `tests/e2e/support/email-case.ts` | What the email cases share: the brief's two examples, the settings that keep a replay steady, the `write-email` command line with the helper's stand-in, and what holds of every email. |
 | `RecordingServer` | `tests/e2e/support/recording-server.ts` | Forwards to an address and keeps each exchange in `exchanges`. |
 | `readRecording`, `writeRecording` | `tests/e2e/support/recording-file.ts` | Read a case's file, or refuse with `NoRecordingError` and the command that records it; write one through a temporary file, or refuse with `RecordingHoldsSecretError` naming the setting whose value it holds. |
 | `outcomeLines(printed)`, `placeholdersIn(lines)` | `tests/e2e/support/outcome.ts` | What was printed, by line, with ids, durations (a fraction included), a checkpoint's time, the log's path and a local server's port as placeholders; the second applies them to lines already split, and changes nothing already replaced. |
-| `storedRunOf(databaseUrl, runKey)`, `runKeyPrinted(result)` | `tests/e2e/support/stored-run.ts` | What the database holds of a run, without what differs by run; the run's key from standard error. |
-| `checkRunAndItsEmailAreStored(databaseUrl, { runKey, inputs, standardOutput })` | `tests/e2e/support/stored-email.ts` | Asserts from Postgres itself, not from a recording: one run row under the key, succeeded, with no failure, holding the four inputs; and exactly one email row whose body, with the line end the program prints after it, is standard output, and whose recipient, company, tone and description are the inputs. No end-to-end case calls it yet; `tests/e2e/stored-email.test.ts` holds it against rows it plants. |
+| `storedRunOf(databaseUrl, runKey)`, `runKeyPrinted(result)` | `tests/e2e/support/stored-run.ts` | What the database holds of a run, without what differs by run (the run with its graph, each email row with its tone, each attempt); the run's key from standard error. |
+| `checkRunAndItsEmailAreStored(databaseUrl, { runKey, inputs, standardOutput, helper })`, `checkRunFailedWithNoEmail(databaseUrl, runKey)`, `checkEmailsStoredAre(databaseUrl, runKey, standardOutputs)`, `helperAttemptsStoredFor(databaseUrl, runKey)` | `tests/e2e/support/stored-email.ts` | Assert from Postgres itself, not from a recording. The first: one run row under the key, succeeded, with no failure, holding the four inputs; and exactly one email row whose body, with the line end the program prints after it, is standard output, whose recipient, company, tone and description are the inputs, and whose hints, whether they were used and confidence are what the helper answered. The second: the run is failed, with why, and has no email row. The third: the run's email rows, oldest first, are exactly the standard outputs given. The fourth reads each attempt on the helper stored under the run, with its status. Held by `tests/e2e/stored-email.test.ts` against rows it plants. |
+| `checkShownIsTheStoredEmail(shown, { runKey, inputs, standardOutput })` | `tests/e2e/support/shown-email.ts` | What `show-email <key>` printed is the email's row: exit code 0, the run, then `To:`, `Tone:` and `Description:` with the inputs, then the email exactly as it was printed when written. The viewer shows a run with no row under a `Prompt:` line instead, which this refuses. Held by `tests/e2e/shown-email.test.ts`. |
 | `secretShapesIn(text)` | `tests/e2e/support/secret-shapes.ts` | Which shapes of a secret a text holds: an Authorization field, a block of headers, a value of the form of an OpenAI key. |
 | `firstDifference(recorded, sent)` | `tests/e2e/support/first-difference.ts` | Where two bodies first differ, and a stretch of each side there. |
 | `Recording` and its parts | `tests/e2e/support/recording.ts` | The shape of a recording file. |
@@ -60,14 +61,32 @@ to record again; then it gives the case the requests each command sent, for `che
 then it compares the outcome with the recording's. A resume that sends a request the recording
 does not hold, such as a finished run resumed that calls the model, is such a miss.
 
+**On every path**, after the commands have run, the case's `checkOnEveryPath` is given every
+command's result and the settings, and asserts from the run itself and the database the settings
+name, never from the recording. The cold path compares a run with its recording, so on its own
+it can only show that nothing changed since the recording was made: a recording made while a
+defect was present pins the defect. For the email cases this check holds what the recording
+cannot be trusted with: the run's row and its one email row equal what was printed
+(`checkRunAndItsEmailAreStored`), the helper's attempts stored under the run, the status line
+that says what was made of the helper's answer, and that `show-email`, run for the key in a
+process of its own, shows that row (`checkShownIsTheStoredEmail`). The case whose helper is
+unavailable has a failed run, no email row, and its two attempts answered 503. The email-resume
+case has one row for the run and one for each resume whose steps ran, and none for the resume of
+the finished run.
+
 **Hot** gives the program the real key and the provider's own address, and runs the case's live
 checks, which hold whatever the model writes. The case whose helper is always unavailable has
 live checks of its own: exit code 1, nothing on standard output, the line saying no email was
 written because the helper was unavailable, and no draft. It makes no model request, so its
 recording holds no exchange and the cold path compares its outcome alone.
 
-**Record** puts a `RecordingServer` in front of the real provider, runs the live checks and
-`checkRequests`, and only then writes the file. Before writing, the text is searched for every secret value the program's
+**Record** puts a `RecordingServer` in front of the real provider, runs the live checks,
+`checkRequests` and `checkOnEveryPath`, and only then writes the file. `writeRecording` also
+refuses, with `RecordingLacksItsEmailError`, a recording whose stored run is an email run that
+succeeded with no email row, so the defect cannot be recorded as the expected outcome. On the
+cold and record paths, where a server on this machine sees the requests, the email cases'
+`checkRequests` holds that the model's request carries the helper's hint lines when the
+confidence gives them and none of them when it does not. Before writing, the text is searched for every secret value the program's
 settings name (`readSettings` in `src/config/config.ts`); one found means nothing is written.
 
 **Where the runs are collected.** `vitest.config.ts` leaves out `tests/**/*.e2e.test.ts`;

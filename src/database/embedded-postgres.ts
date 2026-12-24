@@ -4,6 +4,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
+import { keepingTheFirstFailure } from "../failures/first-failure.ts";
 import { DatabaseStartUpError } from "./start-up-error.ts";
 
 /**
@@ -95,8 +96,10 @@ async function createDatabaseOrStop(
   try {
     await createDatabaseIfMissing(options.port);
   } catch (error) {
-    await server.stop();
-    throw new DatabaseStartError(options, error instanceof Error ? error.message : String(error));
+    const whatWasSaid = error instanceof Error ? error.message : String(error);
+    const startFailure = new DatabaseStartError(options, whatWasSaid);
+    await keepingTheFirstFailure(startFailure, () => server.stop());
+    throw startFailure;
   }
 }
 

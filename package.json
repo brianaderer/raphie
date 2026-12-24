@@ -9,7 +9,7 @@
   },
   "scripts": {
     "cli": "tsx src/cli.ts",
-    "dev": "concurrently --names test,types --kill-others \"vitest --watch\" \"tsc --noEmit --watch --preserveWatchOutput\"",
+    "dev": "exec concurrently --names test,types --kill-others \"vitest --watch\" \"tsc --noEmit --watch --preserveWatchOutput\"",
     "test": "vitest run --coverage",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "test:e2e:hot": "E2E_MODE=hot vitest run --config vitest.e2e.config.ts",

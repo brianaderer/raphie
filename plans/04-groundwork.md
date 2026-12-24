@@ -184,6 +184,10 @@ The choices marked *(proposed)* follow from the decisions below and await sign-o
 
 ## Change log
 
+- 2026-12-23: `npm run dev` replaces the shell npm starts it in (`exec`), so that stopping npm
+  alone reaches the test tool and its Postgres on Linux, where that shell does not pass a stop
+  on. Found by the run on GitHub and reproduced in a Linux container. The script's tests now
+  match its output without colour codes, which GitHub's machines print.
 - 2026-12-24: Marked as built on the owner's instruction. Checked: `package.json` holds the scripts, `src/config/` reads every setting and the key, and `npm run check` (lint, type check, tests, build) exits 0. OPEN-18, `npm run dev` not watching, stays open. Items marked proposed in this plate were built as written and stand as built.
 What changed in this plate or in the build of it, newest first.
 

@@ -238,7 +238,7 @@ As built, the client is `src/helper/helper-client.ts`: one `POST` of `{ "name": 
 `HELPER_URL`, through the requester, each attempt reported to the alerter as `helper` and
 judged slow past `HELPER_SLOW_ALERT_MS`, 5000 by default *(proposed: no plan set the helper's slow
 limit)*, and the finished call stored under the step `hints`. An answer that is not an object
-counts as the helper failing, which since 2026-12-23 ends the run with no email (OPEN-43), and
+counts as the helper failing, which since 2026-12-23 ends the run with no email (OPEN-49), and
 a field of the wrong type is left out *(proposed)*. The step
 chooses the confidence's treatment when the helper answers and keeps it with the answer in the
 state, so a resumed run builds the same prompt even if the lines changed meanwhile; the prompt
@@ -414,7 +414,7 @@ Written first, against a local server speaking the provider's wire format
 ## Open in this plan
 
 - OPEN-36: whether the `alert` segment keeps its name.
-- OPEN-43: whether a helper answer that is not an object of hints ends the run, as it does now,
+- OPEN-49: whether a helper answer that is not an object of hints ends the run, as it does now,
   or is treated as an answer with no confidence.
 
 The items marked *(proposed)* await sign-off.
@@ -576,6 +576,13 @@ The items marked *(proposed)* await sign-off.
   section markers; unknown hints left out; the drafts carry issues, not verdicts; the tools
   layout's placeholder sentence; the salutation's blank lines and its refusal by shape. Nothing
   calls these yet; no model was asked.
+- 2026-12-23: The commits of the entries below: the hello graph and the chat model of our own are
+  `64799de`; the email graph's plan, the prompt drafts and the confidence strategy in `README.md`
+  arrived in `7df169a`. `742cfa6` added a second graph to `src/agent/`, the helper mock's company
+  analysis (`plans/14-helper-mock.md`). Of the tests this plate lists, `tests/agent/hello.test.ts`
+  and `tests/cli/test-model.test.ts` exist and pass; the others wait for the email graph, of which no
+  code is built. The ruling that the model be given sports betting's working knowledge, in the
+  decision log since `42bdcf6`, is not yet carried into this plate.
 - 2026-12-23: The strategy for confidence written into `README.md`, and the push chain and
   the prompt-review skill told to keep it up to date. One real call was made with the
   drafted prompt through `test-model`, for the brief's first example with the direct tone; the

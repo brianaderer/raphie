@@ -8,13 +8,14 @@
 #
 #   finished-branches.sh [<base>]     <base> is `main` when not given
 #
-# A branch is ready when a worktree has it checked out with nothing uncommitted and no
-# push chain open in it. Everything else is held: this script cannot tell finished work
-# from abandoned work, so it offers only what somebody is plainly keeping in order.
+# A branch is ready when the agent that worked on it has marked its newest commit ready
+# (mark-ready.sh) and, if a worktree has it checked out, nothing there is uncommitted
+# and no push chain is open in it. Nothing is guessed: a branch nobody marked is held.
 # It reads; it merges nothing. Exit 2 when the base is unknown or git cannot list or
 # count the branches, so an error is never read as "nothing".
 set -euo pipefail
 
+hooks_dir=$(cd "$(dirname "$0")" && pwd)
 error_exit_code=2
 never_leaves_this_machine='local/*'
 made_by_an_earlier_run='release/*'
@@ -29,10 +30,10 @@ git rev-parse --verify --quiet "$base^{commit}" >/dev/null || exit_with_error "n
 
 list_branches_ahead_of_base() {
   local branches branch new_commits
-  branches=$(git for-each-ref --format='%(refname:short)' refs/heads) \
+  branches=$(git for-each-ref --format='%(refname:lstrip=2)' refs/heads) \
     || exit_with_error "could not list the branches"
   for branch in $branches; do
-    new_commits=$(git rev-list --count "$base..$branch" 2>/dev/null) \
+    new_commits=$(git rev-list --count "$base..refs/heads/$branch" 2>/dev/null) \
       || exit_with_error "could not count the commits on $branch"
     [ "$new_commits" -gt 0 ] || continue
     describe_branch "$branch" "$new_commits"
@@ -49,20 +50,46 @@ describe_branch() {
   fi
 }
 
-# Prints why the branch is left out, or nothing when it may be gathered.
+# Prints the first reason the branch is left out, or nothing when it may be gathered.
 reason_to_hold() {
-  local branch=$1 worktree changes
+  local branch=$1 reason
+  reason=$(reason_in_its_name "$branch")
+  [ -n "$reason" ] || reason=$(reason_in_its_mark "$branch")
+  [ -n "$reason" ] || reason=$(reason_in_its_worktree "$branch")
+  echo "$reason"
+}
+
+reason_in_its_name() {
   # shellcheck disable=SC2254  # the two names are patterns on purpose
-  case "$branch" in
-    $never_leaves_this_machine) echo "its name starts with local/, so it never leaves this machine"; return ;;
-    $made_by_an_earlier_run)    echo "it is a release branch an earlier run made"; return ;;
+  case "$1" in
+    $never_leaves_this_machine) echo "its name starts with local/, so it never leaves this machine" ;;
+    $made_by_an_earlier_run)    echo "it is a release branch an earlier run made" ;;
   esac
-  worktree=$(worktree_holding "$branch")
-  if [ -z "$worktree" ]; then
-    echo "not checked out in any worktree, so nobody is vouching for it"
+}
+
+reason_in_its_mark() {
+  local branch=$1 marked tip
+  marked=$(git rev-parse --verify --quiet "refs/chain/ready/$branch" || true)
+  tip=$(git rev-parse "refs/heads/$branch")
+  if [ -z "$marked" ]; then
+    echo "no agent has marked it ready (.claude/hooks/mark-ready.sh)"
+  elif [ "$marked" != "$tip" ]; then
+    echo "it has moved since it was marked ready at $(git rev-parse --short "$marked")"
+  fi
+}
+
+# With no worktree on the branch, the mark alone decides.
+reason_in_its_worktree() {
+  local worktree changes
+  if ! worktree=$("$hooks_dir/worktree-of-branch.sh" "$1"); then
+    echo "git cannot list the worktrees"
+    return
+  fi
+  [ -n "$worktree" ] || return 0
+  # Without its own .git, git would answer for whatever checkout encloses the folder.
   # The list is kept whole before it is judged: a reader that stops at the first line
   # ends git early, and a git ended early would read as "nothing uncommitted".
-  elif ! changes=$(git -C "$worktree" status --porcelain 2>/dev/null); then
+  if [ ! -e "$worktree/.git" ] || ! changes=$(git -C "$worktree" status --porcelain 2>/dev/null); then
     echo "git cannot read its worktree, $worktree"
   elif [ -n "$changes" ]; then
     echo "uncommitted work in $worktree"
@@ -71,15 +98,9 @@ reason_to_hold() {
   fi
 }
 
-worktree_holding() {
-  git worktree list --porcelain | awk -v ref="refs/heads/$1" '
-    $1 == "worktree" { path = substr($0, 10) }
-    $1 == "branch" && $2 == ref { print path }'
-}
-
 # chain-worktree.sh keeps each open chain in a folder of its own under .chain-worktrees/.
 has_a_push_chain_open() {
-  [ -d "$1/.chain-worktrees" ] && find "$1/.chain-worktrees" -mindepth 1 -maxdepth 1 -type d | grep -q .
+  [ -n "$(find "$1/.chain-worktrees" -mindepth 1 -maxdepth 1 -type d 2>/dev/null)" ]
 }
 
 list_branches_ahead_of_base

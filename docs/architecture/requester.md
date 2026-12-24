@@ -65,7 +65,8 @@ retry (OPEN-12 in `plans/90-open-questions.md`).
 **Marks.** Each request gets a random `X-Request-Id` and `Idempotency-Key`, the same on every
 attempt. The HTTP exchange sends both as headers.
 
-**The record.** Every event goes to the log; an attempt's line also holds the whole answer, and the
+**The record.** Every event goes to the log; an attempt's line also holds the whole answer, its
+marks and its two times, and the
 first line holds what was sent and the limits in force. Successes are `info` or `debug`, a failed
 attempt is `warn`, a failed request is `error`. Each piece of text is logged at `trace`, which the
 default level leaves out. When a streamed answer breaks off, the text that had arrived is
@@ -82,8 +83,8 @@ in its response, which the attempt's line holds.
 
 ## Used by
 
-- [The command line](cli.md): `test-endpoint` calls `send`; `test-model` creates the requester for
-  the model request handler; `src/cli/attempts.ts` prints the attempts of a failure.
+- [The command line](cli.md): `test-endpoint` calls `send`; `src/cli/model-handler.ts`
+  creates the requester for the model request handler, for `test-model` and the helper mock; `src/cli/attempts.ts` prints the attempts of a failure.
 - [Model requests](model.md): the handler calls `run`, and the OpenAI provider supplies the
   operation.
 - [The helper client](helper.md): runs `httpExchange` with `run`.

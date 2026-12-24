@@ -44,7 +44,9 @@ when there is one, such as the reason OpenAI gave for ending an answer early.
 
 - [Model requests](model.md): the handler reports each attempt.
 - [The helper client](helper.md): reports each attempt on the helper, as `helper`, against `HELPER_SLOW_ALERT_MS`.
-- [The command line](cli.md): `test-model` creates the alerter with the terminal channel.
+- [The command line](cli.md): `src/cli/model-handler.ts` is handed the alerter; `test-model` and
+  `write-email` create it with the terminal channel, and so does the helper mock's composition
+  (`src/cli/helper-stand-in.ts`).
 
 `test-endpoint` does not report its requests to it.
 

@@ -251,6 +251,9 @@ tested against a local server.
 - 2026-12-23: OPEN-12 resolved; the build already matches, so nothing changes in the code.
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Built (`dbb4ed7`): each attempt's record carries the two marks it was sent with and the
+  times it was sent and answered, to the millisecond, so the database can store them
+  (`plans/09-database.md`). The test is in `tests/requester/requester.test.ts` and passes.
 - 2026-12-23: Built (`e41042d`): a request rejected without an HTTP status, as when the service cuts a
   model's answer short, fails with the service's reason in its message (OPEN-20 resolved). The test is in
   `tests/model/handler.test.ts` and passes.

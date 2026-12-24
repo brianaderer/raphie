@@ -10,7 +10,7 @@ import { applyMigrations } from "../../src/database/migrations.ts";
 import { RunRecorder } from "../../src/database/recorder.ts";
 import { EventName, type RequestEvent } from "../../src/events/events.ts";
 import { RequestBudgetSpentError } from "../../src/requester/requester.ts";
-import { createTestDatabase, runQuery } from "../support/database.ts";
+import { createTestDatabase, failOnConnectionLost, runQuery } from "../support/database.ts";
 import { LocalServer, replyWith, replyWithEvents } from "../support/local-server.ts";
 import { type HandlerAndItsRecords, handlerAgainst } from "../support/model-handler.ts";
 import { eventsOfAnAnswer } from "../support/openai-stream.ts";
@@ -27,7 +27,7 @@ let server: LocalServer | undefined;
 
 beforeAll(async () => {
   databaseUrl = await createTestDatabase();
-  database = await Database.connect(databaseUrl);
+  database = await Database.connect(databaseUrl, failOnConnectionLost);
   await applyMigrations(database);
   checkpointer = await checkpointerFor(database);
 });

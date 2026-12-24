@@ -56,7 +56,7 @@ No data. The parts of the project:
 | Secret | `OPENAI_API_KEY`, in `.env`, read through one configuration module |
 | Reading `.env` | `dotenv`, called only in `src/config/`; a variable already set in the environment wins over the file, so a limit can be changed for one run *(proposed)* |
 | Other settings | the requester's four limits (plate 01), and the log's folder and least level (plate 03), each optional with a default, read through the same module and listed, commented out, in `.env.example` |
-| Ignored by git | `.env`, `node_modules/`, `dist/`, `coverage/`, `logs/` (plate 03) |
+| Ignored by git | `.env`, `node_modules/`, `dist/`, `coverage/`, `logs/` (plate 03), `data/` (plate 09) |
 | Checks on every push | decided; see [05 Continuous integration](05-continuous-integration.md) |
 
 Packages are chosen as the best available for the job; avoiding a dependency is not counted in
@@ -177,6 +177,11 @@ OPEN-18: `npm run dev` runs the tests once and stops; it does not watch. The cho
 
 What changed in this plate or in the build of it, newest first.
 
+- 2026-12-23: Built since the last entry: `npm ci` also installs a Postgres, git ignores `data/`, and
+  `npm run database:migration` writes a migration (`03505c0`, `plans/09-database.md`); `npm run build`
+  also copies the prompts into `dist/`, through `scripts/copy-prompts.js` (`742cfa6`); and Biome
+  leaves Markdown under `src/` alone (`da0a583`, `plans/05-continuous-integration.md`). The tests in
+  `tests/groundwork/` and `tests/config/config.test.ts` pass. `npm run dev` is still as OPEN-18 says.
 - 2026-12-23: Built (`660890c`): the configuration module refuses a key that is not one line without
   spaces, and an address that carries a name and password, without repeating either. It also gives
   the log the values it must hide. The tests are in `tests/config/config.test.ts` and pass.

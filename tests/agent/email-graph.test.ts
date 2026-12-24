@@ -13,7 +13,7 @@ import { EventName } from "../../src/events/events.ts";
 import { BRIEF_CONDITIONS } from "../../src/guards/conditions/brief-conditions.ts";
 import { ConditionCouldNotRunError, Guards } from "../../src/guards/guards.ts";
 import { HelperUnavailableError } from "../../src/helper/helper-client.ts";
-import { createTestDatabase, runQuery } from "../support/database.ts";
+import { createTestDatabase, failOnConnectionLost, runQuery } from "../support/database.ts";
 import {
   EM_DASH_BODY,
   EMBEDDING_MODEL,
@@ -47,7 +47,7 @@ let rig: EmailGraphRig;
 
 beforeAll(async () => {
   databaseUrl = await createTestDatabase();
-  database = await Database.connect(databaseUrl);
+  database = await Database.connect(databaseUrl, failOnConnectionLost);
   await applyMigrations(database);
   checkpointer = await checkpointerFor(database);
 });

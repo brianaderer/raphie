@@ -96,7 +96,8 @@ invented company names. Each request was allowed 3 attempts, 20 s per attempt an
 
 ## The log of each run
 
-What follows is the program's log for each request, complete and unedited, in the readable form
+What follows is the program's log for each request, complete and unedited apart from the
+identifiers removed as the top of this page says, in the readable form
 printed by `npm run cli -- show-log`. The log itself is JSON, one line per event; every entry
 of a request is here, with the request sent, and each answer's status, headers and whole body.
 

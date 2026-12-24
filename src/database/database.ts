@@ -18,6 +18,9 @@ export class DatabaseUnreachableError extends DatabaseStartUpError {
   }
 }
 
+/** Told of a connection the server ended while it waited unused in the pool. */
+export type ConnectionLostListener = (error: Error) => void;
+
 /** One pool of connections to the tool's database, shared by everything that uses it. */
 export class Database {
   private constructor(
@@ -26,9 +29,16 @@ export class Database {
     readonly orm: NodePgDatabase<typeof schema>,
   ) {}
 
-  /** Connects, and proves the connection with one query before anything relies on it. */
-  static async connect(url: string): Promise<Database> {
+  /**
+   * Connects, and proves the connection with one query before anything relies on it.
+   *
+   * The pool drops a connection it loses while unused and opens another for the next query,
+   * so the loss is reported and not raised. Unheard, the pool would raise it as an error
+   * nothing catches, and the program would die mid-run.
+   */
+  static async connect(url: string, onConnectionLost: ConnectionLostListener): Promise<Database> {
     const pool = new pg.Pool({ connectionString: url });
+    pool.on("error", onConnectionLost);
     try {
       await pool.query("select 1");
     } catch (error) {

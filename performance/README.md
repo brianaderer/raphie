@@ -42,7 +42,7 @@ The `smoke-it` skill (`.claude/skills/smoke-it/SKILL.md`) does these steps.
   when the helper fails (`plans/10-agent.md`, decided 2026-12-23), the tool no longer writes
   such an email: a suite run against the real endpoint, while it answers as it does today,
   ends every pass with no email, and the runs above cannot be repeated on a later commit
-  without a helper that answers (`plans/90-open-questions.md`, OPEN-42).
+  without a helper that answers (`plans/90-open-questions.md`, OPEN-48).
 
 This is a first version, kept by hand. A fuller one would have the suite write the entry
 itself and refuse a run from a working tree that differs from its commit.

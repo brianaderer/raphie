@@ -54,6 +54,7 @@ With the flag and no scenario, the scenario is `as-specified`. The scenarios:
 | `always-unavailable` | Every valid request gets the 503 body the real endpoint sent on 2026-12-23 |
 | `high-confidence` | Always 200 at once, `confidence` 0.85 |
 | `low-confidence` | Always 200 at once, `confidence` 0.15 |
+| `modelled` | Not the stub: the helper mock (`plans/14-helper-mock.md`), served by the stub's server, which has a real model make up the hints for any company, for testing, and draws the `confidence` at random. One real model call per helper request; needs `OPENAI_API_KEY`. A body with a `description` and no `name` is accepted. |
 
 **The hints.** The response has the brief's shape: `vertical`, `companyType`,
 `operatingRegions`, `supportMotion`, `isCryptoRelated`, `kycAmlIntensity`, `confidence`. The
@@ -129,6 +130,16 @@ Nothing logged. The flag's spelling is *(proposed)*.
 
 ## Change log
 
+- 2026-12-23: The commits of the two entries below: the scenario `modelled` and the server that takes
+  any responder were built in `742cfa6`, and the made-up hints and random `confidence` in `42bdcf6`.
+  The tests in `tests/helper-stub/` and `tests/cli/` pass.
+- 2026-12-23: The `modelled` scenario's row says what the helper mock now does: a real model
+  makes up the hints for testing and the mock draws the `confidence` at random
+  (`plans/14-helper-mock.md`). The stub's own scenarios are unchanged.
+- 2026-12-23: The scenario `modelled` added, for the helper mock (`plans/14-helper-mock.md`). The
+  server now takes any responder (`startHelperServer`), sends an answer that is worked out over
+  time, ends a held answer's wait when its asker goes, and, for the mock only, accepts a body with
+  a `description` and no `name`. The stub's four scenarios and their tests are unchanged.
 - 2026-12-23: Built (`e41042d`): a slow answer's wait ends when the asker goes or the stand-in closes. The
   timer left behind had kept the program running for up to eight seconds, and that was why the flag's
   test had timed out (OPEN-17). A program that abandons an hour-long answer was run and ended at once.

@@ -336,7 +336,7 @@ running it against a scratch folder holding a file with a planted key.
   the email's body does not appear on standard error; the run read from the test database
   (`tests/support/database.ts`) has the case's inputs, the email printed, and each draft's
   guard verdicts, equal to the recording's *(resuming waits as above; as built, the stored run
-  holds no email row, OPEN-41)*;
+  holds no email row, OPEN-47)*;
 - **hot and record**: exit code 0; standard output is one email: the greeting for the tone, a
   body of three paragraphs (an introduction tailored to the company, the problems Raphie can
   solve for it, a call to action, as `plans/10-agent.md` and the `email_form` segment
@@ -425,7 +425,7 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
   stream's comment blocks, so the replayed stream failed and the program asked again; the
   recorder now keeps such blocks, and the cases were recorded again (six more requests). The
   helper stand-in's port joined the placeholders. Test names are written out, because the test
-  runner reads them as written, so `-t "<name>"` finds them. OPEN-41 logged: no email row is
+  runner reads them as written, so `-t "<name>"` finds them. OPEN-47 logged: no email row is
   written.
 - 2026-12-23: Built, in the commit that adds this entry: Rollout stages 1 and 2 and the CI step
   of stage 6, proved with one case of the `test-model` command in place of the email command,

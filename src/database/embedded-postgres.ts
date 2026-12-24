@@ -68,8 +68,7 @@ const LINES_KEPT_FOR_THE_ERROR = 5;
 // Postgres is usually ready in about a second; a first start on a slow disk can take far longer.
 const READY_WITHIN_MS = 60_000;
 const OUT_OF_TIME = Symbol("out of time");
-// How often a stop looks for a process the package is still about to spawn.
-const SPAWN_CHECK_EVERY_MS = 5;
+const SPAWN_CHECK_EVERY_MS = 1;
 
 export async function bringUpEmbeddedDatabase(
   options: EmbeddedDatabaseOptions,
@@ -130,7 +129,8 @@ async function createDatabaseIfMissing(port: number): Promise<void> {
 /** The package's server, with its output sent to the log file and kept for an error. */
 class EmbeddedServer {
   private server: EmbeddedPostgres | undefined;
-  private starting: Promise<void> = Promise.resolve();
+  private spawnedOrFailed: Promise<void> = Promise.resolve();
+  private outputRead: Promise<void> = Promise.resolve();
   private readonly lastLines: string[] = [];
 
   constructor(private readonly options: EmbeddedDatabaseOptions) {}
@@ -143,26 +143,23 @@ class EmbeddedServer {
     if (ready === OUT_OF_TIME) await this.stopForBeingLate();
   }
 
-  /**
-   * Resolves once the server has exited and the last of what it printed is in the log. A start
-   * still under way is first let reach the point where its process exists, or fail, so that a
-   * process spawned late is stopped too.
-   */
+  /** Resolves once the server has exited and the last of what it printed is in the log. */
   async stop(): Promise<void> {
-    if (this.server === undefined) return;
-    await untilSpawnedOrEnded(this.server, this.starting);
-    const spawned = processOf(this.server);
-    if (spawned === undefined || hasExited(spawned)) return;
-    await this.server.stop();
-    await outputClosed(spawned);
+    // The package stops nothing when asked before it has spawned its process, and the process
+    // it spawns a moment later would then run on with no one left to stop it.
+    await this.spawnedOrFailed;
+    await this.server?.stop();
+    await this.outputRead;
   }
 
   private async startedServer(): Promise<"ready" | typeof OUT_OF_TIME> {
     const server = await this.created();
     if (!this.isInitialised()) await server.initialise();
-    this.starting = server.start();
+    const started = server.start();
+    this.spawnedOrFailed = whenSpawnedOrFailed(server, started);
+    this.outputRead = this.spawnedOrFailed.then(() => whenOutputIsRead(server));
     return withinWait(
-      this.starting.then(() => "ready" as const),
+      started.then(() => "ready" as const),
       this.readyWithinMs(),
     );
   }
@@ -213,40 +210,38 @@ class EmbeddedServer {
 }
 
 /**
- * The package keeps its server's process to itself, so it is reached here, in these functions
- * alone. It is needed twice: the package spawns it a moment after start() is called, after steps
- * of its own, and says it has stopped on the process's exit, which Node may report before the
- * last of its output has been read.
+ * The package keeps its server's process to itself and says it has stopped on the process's
+ * exit, which Node may report before the last of its output has been read. A line read after
+ * that would reach the log after its caller had moved on, so the process is reached here, in
+ * this one place, for the event that comes once its output has closed.
  */
+async function whenOutputIsRead(server: EmbeddedPostgres): Promise<void> {
+  // Nothing spawned (the start failed before it could) means there is no output to wait for.
+  const output = [processOf(server)?.stdout, processOf(server)?.stderr];
+  await Promise.all(
+    output.map((stream) => (stream && !stream.closed ? once(stream, "close") : null)),
+  );
+}
+
 function processOf(server: EmbeddedPostgres): ChildProcess | undefined {
   return (server as unknown as { process?: ChildProcess }).process;
 }
 
-/** Until the package has spawned its process, or its start has ended without one. */
-async function untilSpawnedOrEnded(server: EmbeddedPostgres, starting: Promise<void>) {
-  let hasEnded = false;
-  const ended = starting.then(
-    () => undefined,
-    () => undefined,
-  );
-  ended.then(() => {
-    hasEnded = true;
+/**
+ * The package spawns the process once it has found its binaries, some moments after start().
+ * Resolves when it has, or when the start failed before it could.
+ */
+async function whenSpawnedOrFailed(
+  server: EmbeddedPostgres,
+  started: Promise<void>,
+): Promise<void> {
+  let hasFailed = false;
+  started.catch(() => {
+    hasFailed = true;
   });
-  while (processOf(server) === undefined && !hasEnded) {
-    await Promise.race([ended, new Promise((later) => setTimeout(later, SPAWN_CHECK_EVERY_MS))]);
+  while (processOf(server) === undefined && !hasFailed) {
+    await new Promise((resolveCheck) => setTimeout(resolveCheck, SPAWN_CHECK_EVERY_MS));
   }
-}
-
-function hasExited(spawned: ChildProcess): boolean {
-  return spawned.exitCode !== null || spawned.signalCode !== null;
-}
-
-/** Once everything the process printed has been read, and so is in the log. */
-async function outputClosed(spawned: ChildProcess): Promise<void> {
-  const output = [spawned.stdout, spawned.stderr];
-  await Promise.all(
-    output.map((stream) => (stream && !stream.closed ? once(stream, "close") : null)),
-  );
 }
 
 /** The work's result, or OUT_OF_TIME if the wait ran out first. */

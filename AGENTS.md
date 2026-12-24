@@ -325,6 +325,11 @@ No change is finished until its documentation is. It is written with the code, n
    the chain itself. A *should fix* is fixed in that same commit if it is in code the commit
    touches, and listed otherwise. A *consider* is reported. After two rounds on the same finding,
    stop and explain it to the owner, who decides whether to push.
+   In the chain's fast mode (`/push-chain --fast`, ruled 2026-12-23) there is one review pass
+   and only a critical finding is fixed before the push; the skill says what critical means.
+   What is listed and not fixed goes on the laundry list, in `README.md` under "Known gaps",
+   and never holds a release: after each release it is handed to subagents in one batch, each
+   on its own branch, and the next release gathers what they finished.
 5. **The guards are never weakened.**
    - Every documentation commit carries a `Docs-Sync:` trailer, never added or removed by hand.
    - `.claude/hooks/is-skippable-commit.sh` is the one check for "needs no documentation or

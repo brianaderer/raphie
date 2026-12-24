@@ -27,6 +27,8 @@ Newest first. A ruling that answered no logged question has `—` for its ID.
 
 | ID | Decision | Date |
 |---|---|---|
+| — | Plate 05: findings that do not hold a release go on a laundry list in `README.md` under "Known gaps"; after each release subagents clear it in one batch, each on its own branch, and the next release gathers what they finished. | 2026-12-23 |
+| — | Plate 05: the push chain has a fast mode, `/push-chain --fast`, with one review pass in which only a critical finding is fixed before the push. | 2026-12-23 |
 | — | Plate 10: the closing paragraph asks whether the offer as a whole is worth the reader's time and repeats none of the email's details; the direct tone gives how long the call takes, the warm tone presents it as informal and names the result for the reader's team; no day or time for the call is named in either tone. | 2026-12-23 |
 | — | Plate 15: smoke suite runs are kept in the repository, in a `performance` folder, each pinned to its commit, its date and its figures. | 2026-12-23 |
 | — | Plate 15: the smoke suite's cases that set the helper's answer, and a limit on a suite run's first pass, are left out for now and noted in `README.md` under "With more time". | 2026-12-23 |

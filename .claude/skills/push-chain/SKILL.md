@@ -49,13 +49,21 @@ stage 3 changes:
   second pass. See below.
 - **The boot test runs once**, from GitHub after `main` has moved (stage 6), not before the
   push as well.
+- **`main` does not wait for the run on GitHub** (ruled 2026-12-23). Stage 4 is left out: no
+  release branch is pushed. Once 3.8 has recorded HEAD, the release goes straight to `main`
+  (stage 5), through git's own check, which has just run the whole of the project's checks on
+  this machine. The push starts the run on GitHub, on `main`; it is watched in the background
+  and its result reported when it arrives, while the boot test and the next release go ahead.
+  A red run there is told to the owner at once with the failing step and its output, and is
+  then handled as a defect in the full way, outside fast mode: reproduced, a failing test, a
+  fix on a branch, and a run of the chain that does wait for GitHub.
 - **Reviewers and boot tests make no copy of the project** and install nothing; they run what
   they need in the release worktree, one test file at a time. Each copy is about 676 MB, and
   copies filled the disk on 2026-12-23.
 
 What fast mode never skips: the build and the tests of stage 2, git's own check on the push,
-the run on GitHub before `main` moves, and the check that no branch with a held-back commit
-is gathered.
+and the check that no branch with a held-back commit is gathered. The run on GitHub still
+happens and is still reported; fast mode only stops waiting for it.
 
 ## The laundry list
 
@@ -114,6 +122,14 @@ git merge --no-edit <branch>
 - **A merge that conflicts is undone** (`git merge --abort`) and the branch is left out, named
   with the files that conflicted. A conflict is never resolved here: the session that owns the
   branch resolves it, on that branch.
+- **Plates and the decision log do not conflict** when two branches each add a line at the
+  same place: `.gitattributes` has git keep both (ruled 2026-12-23). Two branches can
+  therefore each have given a different question the same `OPEN` number. After gathering,
+  look for a number that now names two questions in `plans/90-open-questions.md`; the chain
+  renumbers it itself, and asks nobody: the question of the branch gathered later takes the
+  next free number, in the decision log and everywhere under `plans/`, `docs/` and
+  `README.md` that the later branch refers to it, in a documentation-only commit that says
+  which number became which. The report names each renumbering.
 - A merge that brings in nothing is said so.
 - If every branch was left out, remove the worktree and the release branch, say so and stop.
 

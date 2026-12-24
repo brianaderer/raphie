@@ -8,8 +8,8 @@ brief is kept word for word in `docs/challenge-brief.md`.
 built: `npm run cli` with nothing after it starts it. So are the commands it is built on, which can
 be run by hand: one that calls an endpoint, one that sends a prompt to the model, and one that shows
 the log. Three more look back at a run by its key: one shows the email it wrote, one lists its
-checkpoints, and one resumes it from a checkpoint. A written email is stored with its run and checkpoints, but not yet as a row of the
-database's `emails` table.
+checkpoints, and one resumes it from a checkpoint. A written email is stored with its run and
+checkpoints, and as a row of the database's `emails` table, which is what the viewer reads.
 
 ## Getting started
 
@@ -437,6 +437,20 @@ address of a managed Postgres in `DATABASE_URL`, and would start nothing. Run on
 uses the database at a time: a second one started meanwhile shares the first one's Postgres, and cannot store its run once
 the first ends and stops it (OPEN-44 in `plans/90-open-questions.md`). Docker is not used:
 the tool is not production-ready, and a container makes the data harder to get in and out.
+
+Every clone and git worktree on one machine uses port `54329` unless `DATABASE_PORT` says
+otherwise. A run that is killed, not ended, leaves its Postgres running and holding that port,
+and the next run from any other folder stops with `Address already in use`
+(OPEN-53 in `plans/90-open-questions.md`). To find the server holding the port:
+
+```bash
+lsof -nP -iTCP:54329 -sTCP:LISTEN
+ps -o command= -p <pid>
+```
+
+The second command prints the server's command line, and the folder after `-D` is the clone it
+belongs to. Stop it with `kill <pid>`, which shuts Postgres down in order and deletes nothing,
+or run on another port for one command: `DATABASE_PORT=54330 npm run cli -- ...`.
 
 The tables are declared in `src/database/schema.ts`. After changing that file, run
 `npm run database:migration`, which writes the change as a new numbered SQL file in
@@ -912,6 +926,15 @@ From the review of the stored email row:
   the agent's architecture page leave out the new `store` step.
 - With no key set, `resume` with an unknown run key prints the missing-key line, and that line
   never says that the default stand-in is what needs the key.
+
+From the review of the merge setting for plates and the decision log:
+
+- The setting keeps both sides' lines and so can put back a line one branch deleted: a question
+  one branch resolved can reappear in the Open table, and a line two branches both edited
+  appears twice. I would have the push chain look, after gathering, for a number in both
+  tables and for doubled lines, and leave `plans/TEMPLATE.md` out of the setting.
+- A run that is killed leaves the tool's own Postgres holding the shared port, which blocks
+  every other clone and worktree (OPEN-53 in `plans/90-open-questions.md`).
 
 ### Infrastructure
 

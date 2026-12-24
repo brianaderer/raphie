@@ -278,6 +278,12 @@ reason for holding a branch has a test, and so has every reason for refusing a m
 change to `.claude/hooks/` or `.githooks/`.
 `tests/run-all.sh` runs it together with the tests of the other modules.
 
+**Plates merge without conflict.** `.gitattributes` gives `plans/*.md` git's union merge: when
+two branches each add a line at the same place in a plate or in the decision log, both lines
+are kept. `tests/hooks/test_plans_merge.sh` holds that, and that a source file still
+conflicts. The push chain renumbers any `OPEN` number two gathered branches gave to
+different questions.
+
 ## Uses
 
 - `git` 2.36 or newer, for everything. The version is set by `--remerge-diff`, which

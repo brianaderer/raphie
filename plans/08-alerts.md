@@ -1,4 +1,4 @@
-# 08 — Alerts (DRAFT)
+# 08 — Alerts
 
 [← Index](00-index.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [03 Request log](03-request-log.md) · [Open questions](90-open-questions.md)
 
@@ -78,8 +78,9 @@ output, and names the source, the kind, the subject and the duration.
 1. The module and its tests. Nothing uses it yet.
 2. The agentic request handler is handed it (`plans/07-agentic-request-handler.md`).
 
-The helper's requester is not connected to it yet *(proposed: connect it when the helper is
-integrated)*.
+The helper's client is handed it too (`src/helper/helper-client.ts`), and reports each attempt
+on the helper as `helper`, judged slow past `HELPER_SLOW_ALERT_MS`. *(Superseded: "The helper's
+requester is not connected to it yet (proposed: connect it when the helper is integrated).")*
 
 ## Open in this plan
 
@@ -94,6 +95,8 @@ Nothing logged. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: The rollout's note that the helper is not connected is marked superseded: the helper's client has reported to the alerter since the email graph was built.
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/alerts/` reports a failed or slow call at the terminal and in the log, the model request handler and the helper's client are both handed it, and `tests/alerts/` passes. Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-23: Built (`e41042d`): an alert for a model call gives the failure's text, such as the service's
   reason for ending an answer early (OPEN-20 resolved), and is raised even when the caller's listener
   throws. The tests for both are in `tests/model/handler.test.ts` and pass.

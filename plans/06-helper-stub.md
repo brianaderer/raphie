@@ -1,4 +1,4 @@
-# 06 — Helper stub (DRAFT)
+# 06 — Helper stub
 
 [← Index](00-index.md) · [01 Requester](01-requester.md) · [02 Command line](02-command-line.md) · [Open questions](90-open-questions.md)
 
@@ -164,6 +164,7 @@ Nothing logged. The flag's spelling is *(proposed)*.
 
 ## Change log
 
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/helper-stub/` serves the four scenarios on a local port, `src/cli.ts` starts the stand-in by the flag, by `HELPER_STUB` or by default, and `tests/helper-stub/` and `tests/cli/helper-stub-flag.test.ts` pass. Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-24: Wording brought into line with the tool as built, in the commit that adds this entry, with no change in behaviour: the Goal
   says the stand-in is the helper the tool asks by default, and no longer that a flag starts it
   while another endpoint is down; the flow, the scenario table and the edge contracts speak of

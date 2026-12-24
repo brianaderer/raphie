@@ -1,4 +1,4 @@
-# 13 — Email viewer (DRAFT)
+# 13 — Email viewer
 
 [← Index](00-index.md) · [02 Command line](02-command-line.md) · [09 Database](09-database.md) · [11 Checkpointer](11-checkpointer.md) · [Open questions](90-open-questions.md)
 
@@ -116,6 +116,7 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/cli/show-email.ts` lists the recorded prompts and prints the chosen run's email or its error, and `tests/cli/show-email.test.ts` passes. It reads the `emails` table, which nothing writes yet (OPEN-47, plate 09). Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-23: Built, in the commit that adds this entry: the viewer removes the settings'
   secret values from everything it prints (the listed prompts, the prompt, the saved answer,
   the email and a failure), since a saved checkpoint is stored with its secrets in place and a

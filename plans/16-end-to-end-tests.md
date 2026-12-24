@@ -426,6 +426,8 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: Wording brought into line with the tool as built (`10e9c33`), with no change in behaviour: the fuller version is said to add a check against a helper at an address of a person's own, in place of "the real helper".
+- 2026-12-24: Checked on the owner's instruction to mark the plates that are built; this one keeps its draft mark, because it is built in part. Not built: the case `rewrite-after-rejection` is not built (rollout step 5), and no hot run by hand of every case is recorded (rollout step 7). The three paths, the replay and recording servers, the email, `test-model` and resume cases, and the step in `npm run check` are built.
 - 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
   commit that adds this entry. The cold path failed two cases: `write-email riverline direct
   helper unavailable`, whose printed resume line is now `resume <key>`, and `resume a

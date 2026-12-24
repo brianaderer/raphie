@@ -1,4 +1,4 @@
-# 04 — Groundwork (DRAFT)
+# 04 — Groundwork
 
 [← Index](00-index.md) · [01 Requester](01-requester.md) · [02 Command line](02-command-line.md) · [03 Request log](03-request-log.md) · [Open questions](90-open-questions.md)
 
@@ -175,6 +175,7 @@ OPEN-18: `npm run dev` runs the tests once and stops; it does not watch. The cho
 
 ## Change log
 
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `package.json` holds the scripts, `src/config/` reads every setting and the key, and `npm run check` (lint, type check, tests, build) exits 0. OPEN-18, `npm run dev` not watching, stays open. Items marked proposed in this plate were built as written and stand as built.
 What changed in this plate or in the build of it, newest first.
 
 - 2026-12-23: The settings that are whole numbers read only when set (the requester's limits, a

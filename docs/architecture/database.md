@@ -6,9 +6,10 @@
 
 `src/database/` is the tool's Postgres: what the program itself reads back about a run of the
 model pipeline. It brings the database up, keeps its tables up to date, and records each run and
-the responses outside services gave it (`plans/09-database.md`). Today the only run is
-`test-model`'s, so the only responses stored are the model's answers to it: calls to the helper, and
-the helper mock's model calls, are in the request log alone. The request log stays the
+the responses outside services gave it (`plans/09-database.md`). Two graphs make runs,
+`test-model`'s hello graph and the email graph, and each stores its model calls; the email graph
+stores its calls to the helper too. The helper mock's model calls (OPEN-43) and the alignment
+score's embeddings request (OPEN-50) are in the request log alone. The request log stays the
 full account for a person to read; the database is for the program.
 
 ## Public interface

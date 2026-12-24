@@ -611,6 +611,7 @@ await sign-off.
 
 ## Change log
 
+- 2026-12-24: Checked on the owner's instruction to mark the plates that are built; this one keeps its draft mark, because it is built in part. Not built: six of the eleven cases exist under `evals/cases/` (the three confidence cases, `confidence-missing`, `helper-fails` and `rewrite` do not), and no baseline is kept: there is no `--accept-baseline` and no comparison against one (rollout step 5). The command, the spending limit, the scores, the aggregate and `smoke:compare` are built.
 - 2026-12-24: Wording brought into line with the tool as built, in the commit that adds this entry, with no change in behaviour: the
   `--real-helper` flag and the sentence promising it are marked superseded (the suite asks only
   the stand-in), and so is the earlier as-built paragraph about a `helperStub` field. That

@@ -1,4 +1,4 @@
-# 12 — Guards (DRAFT)
+# 12 — Guards
 
 [← Index](00-index.md) · [01 Requester](01-requester.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [10 Agent](10-agent.md) · [11 Checkpointer](11-checkpointer.md) · [15 Smoke and evaluation suite](15-smoke-and-evals.md) · [Open questions](90-open-questions.md)
 
@@ -356,6 +356,7 @@ Nothing is logged as open. The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/guards/` holds the sentence splitting, the brief's six conditions, the condition against a greeting in the body, the wrapper with its events and the alignment score; the email graph runs them on every draft; `tests/guards/` passes. OPEN-50, the score's embeddings request not being stored, stays open under plate 09. Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-24: A move with no change in behaviour, in the commit that adds this entry:
   `cosineSimilarity` moved from `src/evals/cosine.ts` to `src/similarity/cosine.ts`, so
   `src/guards/alignment.ts` no longer imports the smoke suite's module.

@@ -1,4 +1,4 @@
-# 10 — Agent (DRAFT)
+# 10 — Agent
 
 [← Index](00-index.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [11 Checkpointer](11-checkpointer.md) · [12 Guards](12-guards.md) · [02 Command line](02-command-line.md) · [17 Moving further onto LangGraph](17-moving-further-onto-langgraph.md) · [Open questions](90-open-questions.md)
 
@@ -502,6 +502,8 @@ The items marked *(proposed)* await sign-off.
 
 ## Change log
 
+- 2026-12-24: Wording brought into line with the tool as built (`10e9c33`), with no change in behaviour: the note on where the two confidence lines sit no longer says what the outside endpoint answered; that is in `docs/helper-endpoint-outage.md`.
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/agent/` holds the hello graph, the prompt's segments, the tool module's stub, and the email graph with its hints, prompt, write, guards and alignment steps, checkpointed; `tests/agent/` and the end-to-end cases pass. Rollout step 8, a person reading one real run's record, is not something the code shows. OPEN-36, the `alert` segment's name, stays open. Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-23: The release line (`release/2026-12-23-f104812`) joined this one, in the merge
   commit that adds this entry. The email graph keeps both: the hints step lets
   `HelperUnavailableError` end the run, and the write step asks the handler kept to the model

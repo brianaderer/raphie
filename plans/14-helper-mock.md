@@ -1,4 +1,4 @@
-# 14 — Helper mock (DRAFT)
+# 14 — Helper mock
 
 [← Index](00-index.md) · [06 Helper stub](06-helper-stub.md) · [07 Agentic request handler](07-agentic-request-handler.md) · [10 Agent](10-agent.md) · [01 Requester](01-requester.md) · [Open questions](90-open-questions.md)
 
@@ -421,6 +421,7 @@ working mock is enough.
 
 ## Change log
 
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/helper-mock/` refuses, holds and answers through the company analysis of `src/agent/company-analysis.ts`, it is the stand-in's `modelled` scenario, and `tests/helper-mock/` and `tests/agent/company-analysis.test.ts` pass. OPEN-43, whether its model calls are stored in the database, stays open. Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-24: Wording brought into line with the tool as built, in the commit that adds this entry, with no change in behaviour: the
   rollout's line about a run naming the flag when another endpoint fails is marked superseded,
   since the stand-in is the helper by default. The comments in

@@ -1,4 +1,4 @@
-# 03 — Request log (DRAFT)
+# 03 — Request log
 
 [← Index](00-index.md) · [01 Requester](01-requester.md) · [02 Command line](02-command-line.md) · [04 Groundwork](04-groundwork.md) · [Open questions](90-open-questions.md)
 
@@ -127,6 +127,8 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 ## Open in this plan
 
 - OPEN-19 is resolved: see Decided.
+- OPEN-21 *(gap, not an owner call)*: a secret can still reach the log in pieces or in another
+  form, since each finished line is searched for the key's exact value.
 
 ## Decided
 
@@ -148,6 +150,8 @@ The requester's tests (plate 01) prove the sequence of events for a request.
 
 ## Change log
 
+- 2026-12-24: OPEN-21, open in the decision log, is now listed under Open in this plan.
+- 2026-12-24: Marked as built on the owner's instruction. Checked: `src/logger/` writes the dated log files with levels and every request, attempt and response, `show-log` renders them, and `tests/logger/` passes. OPEN-21, a secret that reaches the log in pieces or in another form, stays open. Items marked proposed in this plate were built as written and stand as built.
 - 2026-12-23: In the commit that adds this entry: the password in `DATABASE_URL`, and the whole
   address, are among the secret values removed from every line; the same removal now applies to
   the database's stored rows (`plans/09-database.md`).

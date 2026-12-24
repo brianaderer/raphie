@@ -11,6 +11,8 @@ it ran, so a change to the prompt or the code can be set beside what came before
 
 ## Adding a run
 
+The `smoke-it` skill (`.claude/skills/smoke-it/SKILL.md`) does these steps.
+
 1. Commit the change to be measured, so there is a commit to pin the run to.
 2. Run the suite on the same cases and passes as the rows it will be compared with:
    `npm run smoke -- --cases brief-operator,brief-payments --passes 5`. It needs a key, a

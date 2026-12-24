@@ -18,6 +18,11 @@ export class DatabaseUnreachableError extends DatabaseStartUpError {
   }
 }
 
+// The driver would close a connection unused for 10 seconds, and a program that forgot to close
+// its database would then end late, with nothing to show for the mistake. Kept, such a program
+// never ends, which a test's limit catches. The cost: an unused connection is held until close.
+const KEPT_UNTIL_CLOSED = 0;
+
 /** Told of a connection the server ended while it waited unused in the pool. */
 export type ConnectionLostListener = (error: Error) => void;
 
@@ -37,7 +42,7 @@ export class Database {
    * nothing catches, and the program would die mid-run.
    */
   static async connect(url: string, onConnectionLost: ConnectionLostListener): Promise<Database> {
-    const pool = new pg.Pool({ connectionString: url });
+    const pool = new pg.Pool({ connectionString: url, idleTimeoutMillis: KEPT_UNTIL_CLOSED });
     pool.on("error", onConnectionLost);
     try {
       await pool.query("select 1");
